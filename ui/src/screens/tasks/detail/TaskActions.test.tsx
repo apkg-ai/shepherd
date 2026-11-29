@@ -7,6 +7,7 @@ import { I18nextProvider } from "react-i18next";
 import i18next from "i18next";
 import { http, HttpResponse } from "msw";
 import { TaskActions } from "./TaskActions";
+import { LeaseProvider } from "../../../components/LeaseProvider";
 import { problemResponse, server } from "../../../test/msw";
 import { makeTask } from "../../../test/fixtures";
 import { createQueryClient } from "../../../lib/queryClient";
@@ -49,7 +50,9 @@ function renderActions(
     <I18nextProvider i18n={i18next}>
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <TaskActions projectId="p1" taskId="t1" revision={1} eligibility={eligibility} />
+          <LeaseProvider>
+            <TaskActions projectId="p1" taskId="t1" revision={1} eligibility={eligibility} />
+          </LeaseProvider>
         </MemoryRouter>
       </QueryClientProvider>
     </I18nextProvider>,

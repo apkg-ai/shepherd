@@ -3,6 +3,7 @@ import { render, type RenderResult } from "@testing-library/react";
 import type { RequestHandler } from "msw";
 import { useState, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
+import { LeaseProvider } from "../components/LeaseProvider";
 import { ToastProvider, useToast } from "../components/Toast";
 import { createQueryClient } from "../lib/queryClient";
 import { routes } from "../router";
@@ -49,7 +50,9 @@ export function renderRoute(
   const result = render(
     <ToastProvider>
       <TestQueryProvider keepUnusedQueries={keepUnusedQueries}>
-        <RouterProvider router={router} />
+        <LeaseProvider>
+          <RouterProvider router={router} />
+        </LeaseProvider>
       </TestQueryProvider>
     </ToastProvider>,
   );

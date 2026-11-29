@@ -250,7 +250,8 @@
       "reportSuccess": "Report success",
       "unblock": "Unblock",
       "waive": "Waive task",
-      "waiveTitle": "Waive task"
+      "waiveTitle": "Waive task",
+      "renew": "Renew"
     },
     "detail": {
       "edit": "Edit",
@@ -291,6 +292,15 @@
       "typeLabel": "Type",
       "updateSubmit": "Save changes",
       "workReviewLabel": "Work review"
+    },
+    "lease": {
+      "heldExecute": "You hold the execution claim until {{time}}.",
+      "heldPlan": "You hold the planning claim until {{time}}."
+    },
+    "report": {
+      "failureReasonLabel": "Failure reason",
+      "submit": "Submit report",
+      "summaryLabel": "Summary"
     }
   },
   "project": {

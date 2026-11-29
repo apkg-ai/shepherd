@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createHashRouter, RouterProvider } from "react-router";
+import { LeaseProvider } from "./components/LeaseProvider";
 import { ToastProvider } from "./components/Toast";
 import { AppQueryProvider } from "./lib/queryClient";
 import { routes } from "./router";
@@ -13,7 +14,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ToastProvider>
       <AppQueryProvider>
-        <RouterProvider router={router} />
+        <LeaseProvider>
+          <RouterProvider router={router} />
+        </LeaseProvider>
       </AppQueryProvider>
     </ToastProvider>
   </StrictMode>,
