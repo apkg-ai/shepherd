@@ -106,10 +106,11 @@ async fn reopening_v1_database_preserves_data_without_new_migrations() {
         .fetch_one(store.pool())
         .await
         .unwrap();
-    // Baseline, the step 005 project-scope indexes, the step 007 task page
-    // index, the step 011 document page indexes, the step 012 submissions
-    // page index; a reopen adds nothing.
-    assert_eq!(migrations, 5);
+    // Every shipped migration applied once; a reopen adds nothing.
+    let shipped = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"))
+        .unwrap()
+        .count();
+    assert_eq!(migrations, shipped as i64);
 }
 
 async fn assert_rejection_leaves_bytes_untouched(dir: &tempfile::TempDir, db_name: &str) {

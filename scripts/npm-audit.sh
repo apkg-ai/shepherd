@@ -9,13 +9,7 @@ command -v jq >/dev/null 2>&1 || {
   exit 1
 }
 
-ignored=(
-  # GHSA-vfj7-8cjw-p6xm — braces stack-exhaustion DoS via deeply nested glob
-  # patterns. No fix released (braces 3.0.3 is the latest published version);
-  # dev-only path through spectral's globbing of our own static files.
-  # Revisit: remove when braces ships a patched release.
-  GHSA-vfj7-8cjw-p6xm
-)
+ignored=()
 
 is_ignored() {
   local advisory="$1"

@@ -16,25 +16,40 @@ pub const APPLICATION_ID: i64 = 1_397_248_068;
 pub const SCHEMA_VERSION: i64 = 1;
 pub const EXPORT_VERSION: &str = "2.0.0";
 
-pub(crate) const BASELINE_SQL: &str = include_str!("../../migrations/20260914000001_baseline.sql");
-const BASELINE_VERSION: i64 = 20_260_914_000_001;
-// Applied migrations are checksum-locked; schema additions land as new files.
-const PROJECT_SCOPE_INDEXES_SQL: &str =
-    include_str!("../../migrations/20260926000001_project_scope_indexes.sql");
-const PROJECT_SCOPE_INDEXES_VERSION: i64 = 20_260_926_000_001;
-// Serves the unfiltered default task page order; tasks_project puts
-// status/phase first, so a plain page list needed a temp B-tree sort.
-const TASKS_PAGE_INDEX_SQL: &str =
-    include_str!("../../migrations/20261002000001_tasks_page_index.sql");
-const TASKS_PAGE_INDEX_VERSION: i64 = 20_261_002_000_001;
-// Page order for document lists; documents_owner leads with owner columns.
-const DOCUMENTS_PAGE_INDEXES_SQL: &str =
-    include_str!("../../migrations/20261012000001_documents_page_indexes.sql");
-const DOCUMENTS_PAGE_INDEXES_VERSION: i64 = 20_261_012_000_001;
-// Page order for submission lists; submissions_queue leads with status/policy.
-const SUBMISSIONS_PAGE_INDEX_SQL: &str =
-    include_str!("../../migrations/20261023000001_submissions_page_index.sql");
-const SUBMISSIONS_PAGE_INDEX_VERSION: i64 = 20_261_023_000_001;
+// Applied migrations are checksum-locked; schema changes land as new files.
+const MIGRATIONS: &[(i64, &str, &str)] = &[
+    (
+        20_260_914_000_001,
+        "baseline",
+        include_str!("../../migrations/20260914000001_baseline.sql"),
+    ),
+    (
+        20_260_926_000_001,
+        "project_scope_indexes",
+        include_str!("../../migrations/20260926000001_project_scope_indexes.sql"),
+    ),
+    // Unfiltered default task page order; tasks_project leads with status/phase.
+    (
+        20_261_002_000_001,
+        "tasks_page_index",
+        include_str!("../../migrations/20261002000001_tasks_page_index.sql"),
+    ),
+    (
+        20_261_012_000_001,
+        "documents_page_indexes",
+        include_str!("../../migrations/20261012000001_documents_page_indexes.sql"),
+    ),
+    (
+        20_261_023_000_001,
+        "submissions_page_index",
+        include_str!("../../migrations/20261023000001_submissions_page_index.sql"),
+    ),
+    (
+        20_261_025_000_001,
+        "immutable_event_revision",
+        include_str!("../../migrations/20261025000001_immutable_event_revision.sql"),
+    ),
+];
 const SQLITE_MAGIC: &[u8] = b"SQLite format 3\0";
 // SQLite file format: 100-byte header, application_id big-endian at offset 68.
 const HEADER_LEN: usize = 100;
@@ -300,44 +315,18 @@ async fn build_pool(path: &Path) -> Result<SqlitePool, StorageError> {
         .await?)
 }
 
+fn migration(&(version, name, sql): &(i64, &'static str, &'static str)) -> Migration {
+    Migration::new(
+        version,
+        name.into(),
+        MigrationType::Simple,
+        sql.into_sql_str(),
+        false,
+    )
+}
+
 fn migrator() -> Migrator {
-    Migrator::with_migrations(vec![
-        Migration::new(
-            BASELINE_VERSION,
-            "baseline".into(),
-            MigrationType::Simple,
-            BASELINE_SQL.into_sql_str(),
-            false,
-        ),
-        Migration::new(
-            PROJECT_SCOPE_INDEXES_VERSION,
-            "project_scope_indexes".into(),
-            MigrationType::Simple,
-            PROJECT_SCOPE_INDEXES_SQL.into_sql_str(),
-            false,
-        ),
-        Migration::new(
-            TASKS_PAGE_INDEX_VERSION,
-            "tasks_page_index".into(),
-            MigrationType::Simple,
-            TASKS_PAGE_INDEX_SQL.into_sql_str(),
-            false,
-        ),
-        Migration::new(
-            DOCUMENTS_PAGE_INDEXES_VERSION,
-            "documents_page_indexes".into(),
-            MigrationType::Simple,
-            DOCUMENTS_PAGE_INDEXES_SQL.into_sql_str(),
-            false,
-        ),
-        Migration::new(
-            SUBMISSIONS_PAGE_INDEX_VERSION,
-            "submissions_page_index".into(),
-            MigrationType::Simple,
-            SUBMISSIONS_PAGE_INDEX_SQL.into_sql_str(),
-            false,
-        ),
-    ])
+    Migrator::with_migrations(MIGRATIONS.iter().map(migration).collect())
 }
 
 async fn verify_identity(pool: &SqlitePool) -> Result<(), StorageError> {
@@ -394,6 +383,25 @@ mod tests {
             .await
             .unwrap();
         conn.close().await.unwrap();
+    }
+
+    // RUSTSEC-2026-0459: SQLite before 3.54.0 can leak page-cache memory
+    // through a crafted database/WAL pair.
+    #[tokio::test]
+    async fn bundled_sqlite_includes_the_page_cache_fix() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = open(store_options(dir.path(), "shepherd.db", test_clock()))
+            .await
+            .unwrap();
+        let version: String = sqlx::query_scalar("SELECT sqlite_version()")
+            .fetch_one(store.pool())
+            .await
+            .unwrap();
+        let parts: Vec<u32> = version.split('.').map(|p| p.parse().unwrap()).collect();
+        assert!(
+            parts[..2] >= [3, 54][..],
+            "bundled SQLite {version} predates 3.54.0"
+        );
     }
 
     #[tokio::test]
@@ -461,10 +469,7 @@ mod tests {
             .fetch_one(pool)
             .await
             .unwrap();
-        // Baseline, the step 005 project-scope indexes, the step 007 task page
-        // index, the step 011 document page indexes, the step 012 submissions
-        // page index.
-        assert_eq!(applied, 5);
+        assert_eq!(applied, MIGRATIONS.len() as i64);
     }
 
     // A database created before the index migration existed upgrades in place:
@@ -473,23 +478,17 @@ mod tests {
     async fn index_migration_applies_over_an_existing_baseline() {
         let dir = tempfile::tempdir().unwrap();
         let pool = build_pool(&dir.path().join("shepherd.db")).await.unwrap();
-        Migrator::with_migrations(vec![Migration::new(
-            BASELINE_VERSION,
-            "baseline".into(),
-            MigrationType::Simple,
-            BASELINE_SQL.into_sql_str(),
-            false,
-        )])
-        .run(&pool)
-        .await
-        .unwrap();
+        Migrator::with_migrations(vec![migration(&MIGRATIONS[0])])
+            .run(&pool)
+            .await
+            .unwrap();
 
         migrator().run(&pool).await.unwrap();
         let applied: i64 = sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations")
             .fetch_one(&pool)
             .await
             .unwrap();
-        assert_eq!(applied, 5);
+        assert_eq!(applied, MIGRATIONS.len() as i64);
         for name in [
             "epics_project",
             "tasks_project_page",
@@ -1019,41 +1018,96 @@ mod tests {
 
 #[cfg(test)]
 mod migration_tests {
+    use super::*;
+    use crate::commands::CommandContext;
+    use crate::model::{ActorKind, CommandId, EventType, ProjectCreate};
+    use crate::queries::ListParams;
+    use crate::storage::testing::{seed_actor, store_options, test_clock};
+
+    #[test]
+    fn every_migration_file_is_registered() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+        let mut on_disk: Vec<i64> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| {
+                let name = entry.unwrap().file_name().into_string().unwrap();
+                name.split('_').next().unwrap().parse().unwrap()
+            })
+            .collect();
+        on_disk.sort_unstable();
+        let registered: Vec<i64> = MIGRATIONS.iter().map(|(version, _, _)| *version).collect();
+        assert_eq!(registered, on_disk);
+    }
+
+    // Upgrade path through the production open: a database whose immutable
+    // events predate the revision floor is repaired on the next start.
     #[tokio::test]
-    async fn legacy_immutable_event_revisions_are_migrated_to_one() {
-        // The migration targets databases written before step 015; prove its
-        // statement on a minimal events table seeded with the legacy shape.
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .connect("sqlite::memory:")
+    async fn open_repairs_legacy_immutable_event_revisions() {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = test_clock();
+        let store = open(store_options(dir.path(), "shepherd.db", clock.clone()))
             .await
             .unwrap();
-        sqlx::raw_sql(
-            "CREATE TABLE events (id INTEGER PRIMARY KEY, type TEXT NOT NULL, \
-             resource_revision INTEGER NOT NULL); \
-             INSERT INTO events (type, resource_revision) VALUES \
-             ('session.recorded', 0), ('review.recorded', 0), ('task.changed', 2);",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
-        sqlx::raw_sql(include_str!(
-            "../../migrations/20261025000001_immutable_event_revision.sql"
-        ))
-        .execute(&pool)
-        .await
-        .unwrap();
-        let rows: Vec<(String, i64)> =
-            sqlx::query_as("SELECT type, resource_revision FROM events ORDER BY id")
-                .fetch_all(&pool)
-                .await
-                .unwrap();
-        assert_eq!(
-            rows,
-            vec![
-                ("session.recorded".into(), 1),
-                ("review.recorded".into(), 1),
-                ("task.changed".into(), 2),
-            ]
-        );
+        let owner = seed_actor(&store, ActorKind::Human, "owner").await;
+        let now = store.clock().now();
+        let project = store
+            .create_project(
+                CommandContext {
+                    actor: owner.clone(),
+                    command_id: CommandId::generate(now),
+                    idempotency_key: uuid::Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
+                    request_hash: Some("legacy-fixture".into()),
+                    expected_revision: None,
+                    now,
+                },
+                ProjectCreate {
+                    name: "P".into(),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap()
+            .value
+            .id;
+        for event_type in ["session.recorded", "review.recorded"] {
+            sqlx::query(
+                "INSERT INTO events (action, reason, project_id, actor_id, command_id, type, \
+                 resource_id, resource_revision, occurred_at, affected_ids) \
+                 VALUES ('legacy', '', ?1, ?2, ?3, ?4, ?5, 0, '2026-09-14T00:00:00.000Z', '[]')",
+            )
+            .bind(project.to_string())
+            .bind(owner.id.to_string())
+            .bind(CommandId::generate(now).to_string())
+            .bind(event_type)
+            .bind(uuid::Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)).to_string())
+            .execute(store.pool())
+            .await
+            .unwrap();
+        }
+        sqlx::query("DELETE FROM _sqlx_migrations WHERE version = 20261025000001")
+            .execute(store.pool())
+            .await
+            .unwrap();
+        store.pool().close().await;
+
+        let store = open(store_options(dir.path(), "shepherd.db", clock))
+            .await
+            .unwrap();
+        let history = store
+            .list_history(&project, None, &ListParams::default())
+            .await
+            .unwrap();
+        let immutable: Vec<i64> = history
+            .items
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event.event_type,
+                    EventType::SessionRecorded | EventType::ReviewRecorded
+                )
+            })
+            .map(|event| event.resource_revision)
+            .collect();
+        assert_eq!(immutable, vec![1, 1]);
     }
 }
