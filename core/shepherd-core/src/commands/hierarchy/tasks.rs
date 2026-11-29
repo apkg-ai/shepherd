@@ -961,8 +961,9 @@ mod tests {
         // Direct-SQL fixture: claim and submission commands land in steps 009/011.
         sqlx::query(
             "INSERT INTO claims (id, task_id, actor_id, phase, acquired_at, expires_at, \
-         status, task_revision, lease_hash) VALUES (?1, ?2, ?3, 'execute', ?4, ?5, \
-         'active', 1, 'hash')",
+         status, task_revision, lease_hash, project_id) VALUES (?1, ?2, ?3, 'execute', ?4, ?5, \
+         'active', 1, 'hash', \
+             (SELECT project_id FROM tasks WHERE id = ?2))",
         )
         .bind(Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)).to_string())
         .bind(t.id.to_string())

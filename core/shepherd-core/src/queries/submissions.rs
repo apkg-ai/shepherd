@@ -11,7 +11,7 @@ use crate::storage::{StorageError, Store};
 
 use super::hierarchy::{parse_review_policy, project_exists, task_exists};
 use super::{
-    ListParams, Page, decode_after, effective_limit, encode_cursor, push_keyset_tail, split_page,
+    BY_CREATED, Keyset, ListParams, Page, decode_after, effective_limit, encode_cursor, split_page,
 };
 
 pub(crate) fn submission_from_row(
@@ -178,19 +178,7 @@ impl Store {
             builder.push(" AND s.policy = ").push_bind(policy.as_str());
         }
         // Submissions list newest first (plan/07).
-        if let Some((created_at, id)) = &after {
-            builder
-                .push(" AND (s.created_at < ")
-                .push_bind(created_at.clone())
-                .push(" OR (s.created_at = ")
-                .push_bind(created_at.clone())
-                .push(" AND s.id < ")
-                .push_bind(id.clone())
-                .push("))");
-        }
-        builder
-            .push(" ORDER BY s.created_at DESC, s.id DESC LIMIT ")
-            .push_bind(limit + 1);
+        Keyset::descending("s.created_at", "s.id").push_page(&mut builder, " AND ", &after, limit);
 
         let rows = builder.build().fetch_all(&mut *tx).await?;
         tx.commit().await.map_err(StorageError::from)?;
@@ -238,7 +226,7 @@ impl Store {
              FROM reviews WHERE submission_id = ",
         );
         builder.push_bind(submission.to_string());
-        push_keyset_tail(&mut builder, " AND ", &after, limit);
+        BY_CREATED.push_page(&mut builder, " AND ", &after, limit);
 
         let rows = builder.build().fetch_all(&mut *tx).await?;
         tx.commit().await.map_err(StorageError::from)?;

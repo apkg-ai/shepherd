@@ -60,6 +60,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "system_actor",
         include_str!("../../migrations/20261129000002_system_actor.sql"),
     ),
+    (
+        20_261_129_000_003,
+        "claims_project_scope",
+        include_str!("../../migrations/20261129000003_claims_project_scope.sql"),
+    ),
 ];
 const SQLITE_MAGIC: &[u8] = b"SQLite format 3\0";
 // SQLite file format: 100-byte header, application_id big-endian at offset 68.

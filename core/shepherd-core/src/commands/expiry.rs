@@ -21,8 +21,7 @@ impl Store {
                     "UPDATE claims SET status = 'expired', closed_at = ?1, close_reason = '' \
                      WHERE id IN (SELECT id FROM claims WHERE status = 'active' \
                      AND expires_at <= ?1 ORDER BY expires_at LIMIT ?2) \
-                     RETURNING id, task_id, task_revision, \
-                     (SELECT project_id FROM tasks WHERE tasks.id = claims.task_id)",
+                     RETURNING id, task_id, task_revision, project_id",
                 )
                 .bind(&now_text)
                 .bind(batch)
@@ -44,7 +43,7 @@ impl Store {
                     now,
                 };
                 for (project, events) in by_project {
-                    let project = ProjectId::from_uuid(parse_uuid("tasks.project_id", project)?);
+                    let project = ProjectId::from_uuid(parse_uuid("claims.project_id", project)?);
                     append_events(tx, &project, &stamp, EXPIRE_ACTION, "", events).await?;
                 }
                 Ok(expired.len())

@@ -1150,3 +1150,81 @@ async fn execute_claim_pins_the_selected_plan_revision() {
             .unwrap();
     assert_eq!(pinned, Some(second.to_string()));
 }
+
+// The claims table before it carried its project.
+const PRE_SCOPE_CLAIMS: &str = "
+ALTER TABLE claims RENAME TO claims_scoped;
+CREATE TABLE claims (
+  id TEXT PRIMARY KEY NOT NULL,
+  task_id TEXT NOT NULL REFERENCES tasks(id) DEFERRABLE INITIALLY DEFERRED,
+  actor_id TEXT NOT NULL REFERENCES actors(id) DEFERRABLE INITIALLY DEFERRED,
+  phase TEXT NOT NULL CHECK (phase IN ('plan','execute','review')),
+  submission_id TEXT REFERENCES submissions(id) DEFERRABLE INITIALLY DEFERRED,
+  acquired_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('active','released','expired','revoked','reported')),
+  task_revision INTEGER NOT NULL,
+  plan_revision_id TEXT REFERENCES document_revisions(id) DEFERRABLE INITIALLY DEFERRED,
+  lease_hash TEXT NOT NULL,
+  closed_at TEXT,
+  close_reason TEXT NOT NULL DEFAULT ''
+) STRICT;
+INSERT INTO claims SELECT id, task_id, actor_id, phase, submission_id, acquired_at, expires_at,
+  status, task_revision, plan_revision_id, lease_hash, closed_at, close_reason FROM claims_scoped;
+DROP TABLE claims_scoped;
+CREATE UNIQUE INDEX one_active_claim_per_task ON claims(task_id) WHERE status='active';
+CREATE INDEX claims_expiry ON claims(status,expires_at);
+DELETE FROM _sqlx_migrations WHERE version = 20261129000003;
+";
+
+#[tokio::test]
+async fn claims_from_before_the_project_scope_are_backfilled_on_open() {
+    let s = setup().await;
+    let project = create_project(&s, "P").await;
+    let other = create_project(&s, "Q").await;
+    let goal = create_goal(&s, project.id, "G").await;
+    let epic = create_epic(&s, project.id, goal.id, "E").await;
+    let task = create_task(&s, project.id, epic.id, "T").await;
+    let grant = s
+        .store
+        .claim_task(
+            ctx(&s.owner, s.clock.now(), Some(task.revision.value())),
+            project.id,
+            task.id,
+            claim_input(ClaimPhase::Execute, None),
+            "claim-hash",
+        )
+        .await
+        .unwrap()
+        .into_inner();
+    sqlx::raw_sql(PRE_SCOPE_CLAIMS)
+        .execute(s.store.pool())
+        .await
+        .unwrap();
+    s.store.pool().close().await;
+
+    let store = open_store(&s.dir, s.clock.clone()).await;
+    let scope: String = sqlx::query_scalar("SELECT project_id FROM claims WHERE id = ?1")
+        .bind(grant.claim.id.to_string())
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+    assert_eq!(scope, project.id.to_string());
+    let listed = |project| {
+        let store = &store;
+        async move {
+            store
+                .list_claims(
+                    &project,
+                    &ClaimListFilters::default(),
+                    &ListParams::default(),
+                )
+                .await
+                .unwrap()
+                .items
+                .len()
+        }
+    };
+    assert_eq!(listed(project.id).await, 1);
+    assert_eq!(listed(other.id).await, 0);
+}

@@ -7,7 +7,7 @@ use crate::storage::{StorageError, Store};
 
 use super::context::session_from_row;
 use super::hierarchy::{project_exists, task_exists};
-use super::{ListParams, Page, decode_after, effective_limit, encode_cursor, split_page};
+use super::{Keyset, ListParams, Page, decode_after, effective_limit, encode_cursor, split_page};
 
 fn sessions_filter(project: &ProjectId, task: &TaskId) -> String {
     format!("project={project}&task={task}")
@@ -39,19 +39,7 @@ impl Store {
         );
         builder.push_bind(task.to_string());
         // Sessions list newest first (plan/07), on the same stamp context assembly uses.
-        if let Some((ended_at, id)) = &after {
-            builder
-                .push(" AND (ended_at < ")
-                .push_bind(ended_at.clone())
-                .push(" OR (ended_at = ")
-                .push_bind(ended_at.clone())
-                .push(" AND id < ")
-                .push_bind(id.clone())
-                .push("))");
-        }
-        builder
-            .push(" ORDER BY ended_at DESC, id DESC LIMIT ")
-            .push_bind(limit + 1);
+        Keyset::descending("ended_at", "id").push_page(&mut builder, " AND ", &after, limit);
 
         let rows = builder.build().fetch_all(&mut *tx).await?;
         tx.commit().await.map_err(StorageError::from)?;

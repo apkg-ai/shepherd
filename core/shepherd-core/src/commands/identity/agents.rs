@@ -13,7 +13,9 @@ use crate::model::{
     REASON_MAX_CHARS, generate_token, require_capability, token_digest, validate_required_text,
 };
 use crate::model::{EpicId, ProjectId, TaskId};
-use crate::queries::{ListParams, Page, decode_cursor, effective_limit, encode_cursor, split_page};
+use crate::queries::{
+    BY_CREATED, ListParams, Page, decode_cursor, effective_limit, encode_cursor, split_page,
+};
 use crate::storage::rows::{format_ts, insert_actor, parse_uuid};
 use crate::storage::{StorageError, Store};
 
@@ -220,19 +222,7 @@ impl Store {
         let mut builder = QueryBuilder::<Sqlite>::new(
             "SELECT id, kind, label, revoked, created_at FROM actors WHERE kind = 'agent'",
         );
-        if let Some((created_at, id)) = &after {
-            builder
-                .push(" AND (created_at > ")
-                .push_bind(created_at.clone())
-                .push(" OR (created_at = ")
-                .push_bind(created_at.clone())
-                .push(" AND id > ")
-                .push_bind(id.clone())
-                .push("))");
-        }
-        builder
-            .push(" ORDER BY created_at ASC, id ASC LIMIT ")
-            .push_bind(limit + 1);
+        BY_CREATED.push_page(&mut builder, " AND ", &after, limit);
         let rows = builder
             .build()
             // The held connection: acquiring a second one here could hold every

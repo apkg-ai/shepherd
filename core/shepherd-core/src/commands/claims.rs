@@ -232,8 +232,8 @@ impl Store {
                 sqlx::query(
                     "INSERT INTO claims (id, task_id, actor_id, phase, submission_id, \
                      acquired_at, expires_at, status, task_revision, plan_revision_id, \
-                     lease_hash) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'active', ?8, ?9, ?10)",
+                     lease_hash, project_id) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'active', ?8, ?9, ?10, ?11)",
                 )
                 .bind(claim_id.to_string())
                 .bind(task_id.to_string())
@@ -245,6 +245,7 @@ impl Store {
                 .bind(task_rev)
                 .bind(plan_revision_id.map(|id| id.to_string()))
                 .bind(&hash)
+                .bind(project.to_string())
                 .execute(&mut **tx)
                 .await?;
 

@@ -990,8 +990,9 @@ mod tests {
         let hash = crate::lease::lease_hash("seed-token");
         sqlx::query(
             "INSERT INTO claims (id, task_id, actor_id, phase, acquired_at, expires_at, \
-             status, task_revision, lease_hash) VALUES (?1, ?2, ?3, 'execute', ?4, ?5, \
-             'active', ?6, ?7)",
+             status, task_revision, lease_hash, project_id) VALUES (?1, ?2, ?3, 'execute', ?4, ?5, \
+             'active', ?6, ?7, \
+             (SELECT project_id FROM tasks WHERE id = ?2))",
         )
         .bind(claim_id.to_string())
         .bind(f.task.id.to_string())
@@ -1088,8 +1089,9 @@ mod tests {
         let hash = crate::lease::lease_hash("seed-token");
         sqlx::query(
             "INSERT INTO claims (id, task_id, actor_id, phase, acquired_at, expires_at, \
-             status, task_revision, lease_hash) VALUES (?1, ?2, ?3, 'review', ?4, ?5, \
-             'active', ?6, ?7)",
+             status, task_revision, lease_hash, project_id) VALUES (?1, ?2, ?3, 'review', ?4, ?5, \
+             'active', ?6, ?7, \
+             (SELECT project_id FROM tasks WHERE id = ?2))",
         )
         .bind(claim_id.to_string())
         .bind(f.task.id.to_string())

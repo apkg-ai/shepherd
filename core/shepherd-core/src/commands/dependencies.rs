@@ -5,13 +5,12 @@ use super::{
     CommandContext, CommandResult, PendingEvent, Stamp, append_events, epic_has_active_work,
     live_actor, missing_after_write, require_revision, task_has_active_work,
 };
-use crate::dag;
 use crate::error::DomainError;
 use crate::model::{
     ActorKind, Capability, Dependency, DependencyCreate, DependencyId, DependencyLevel, EpicId,
     ProjectId, Revision, require_capability,
 };
-use crate::queries::graph::{dependency_table, find_dependency, scoped_dependent_clause};
+use crate::queries::graph::{dependency_table, find_dependency};
 use crate::queries::hierarchy::{epic_row, goal_row, project_archived, task_row};
 use crate::storage::rows::format_ts;
 use crate::storage::{StorageError, Store};
@@ -277,26 +276,8 @@ impl Store {
                         message: "dependency already exists".into(),
                     });
                 }
-                // Acyclicity over the scoped edge list, inside the serialized
-                // write transaction — this is what makes the cycle race safe.
-                let edges_query = AssertSqlSafe(format!(
-                    "SELECT dependent_id, prerequisite_id FROM {table} WHERE {}",
-                    scoped_dependent_clause(level, "?1"),
-                ));
-                let edges: Vec<(String, String)> = sqlx::query_as(edges_query)
-                    .bind(dependent.scope.to_string())
-                    .fetch_all(&mut **tx)
-                    .await?;
-                let edges = edges
-                    .iter()
-                    .map(|(from, to)| {
-                        Ok((
-                            crate::storage::rows::parse_uuid("dependencies.dependent_id", from)?,
-                            crate::storage::rows::parse_uuid("dependencies.prerequisite_id", to)?,
-                        ))
-                    })
-                    .collect::<Result<Vec<(Uuid, Uuid)>, DomainError>>()?;
-                if dag::would_create_cycle(&edges, dependent.id, prerequisite.id) {
+                // Inside the serialized write transaction, so no concurrent link races a cycle in.
+                if reaches(tx, table, prerequisite.id, dependent.id).await? {
                     return Err(DomainError::DependencyCycle);
                 }
 
@@ -422,6 +403,27 @@ impl Store {
         })
         .await
     }
+}
+
+/// Whether `to` is reachable from `from` along dependent → prerequisite links.
+async fn reaches(
+    conn: &mut SqliteConnection,
+    table: &str,
+    from: Uuid,
+    to: Uuid,
+) -> Result<bool, DomainError> {
+    // AssertSqlSafe: interpolates a compile-time table name only.
+    let query = AssertSqlSafe(format!(
+        "WITH RECURSIVE reach(id) AS (SELECT ?1 UNION \
+         SELECT d.prerequisite_id FROM {table} d JOIN reach ON d.dependent_id = reach.id) \
+         SELECT 1 FROM reach WHERE id = ?2 LIMIT 1"
+    ));
+    let found = sqlx::query(query)
+        .bind(from.to_string())
+        .bind(to.to_string())
+        .fetch_optional(&mut *conn)
+        .await?;
+    Ok(found.is_some())
 }
 
 #[cfg(test)]
@@ -615,8 +617,9 @@ mod tests {
     async fn seed_active_claim(f: &Fixture, task: TaskId, expires_at: &str) {
         sqlx::query(
             "INSERT INTO claims (id, task_id, actor_id, phase, acquired_at, expires_at, \
-             status, task_revision, lease_hash) VALUES (?1, ?2, ?3, 'execute', ?4, ?5, \
-             'active', 1, 'hash')",
+             status, task_revision, lease_hash, project_id) VALUES (?1, ?2, ?3, 'execute', ?4, ?5, \
+             'active', 1, 'hash', \
+             (SELECT project_id FROM tasks WHERE id = ?2))",
         )
         .bind(Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)).to_string())
         .bind(task.to_string())
@@ -1423,5 +1426,62 @@ mod tests {
             }
         }
         assert_eq!(dependent_events, vec![revision]);
+    }
+
+    #[tokio::test]
+    async fn reachability_rejects_exactly_the_links_that_close_a_loop() {
+        let f = fixture().await;
+        let s = scope(&f).await;
+        let mut tasks = vec![s.a.id, s.b.id];
+        for title in ["c", "d", "e", "f"] {
+            tasks.push(task(&f, s.project.id, s.epic.id, title).await.id);
+        }
+        let [a, b, c, d, e, g] = tasks[..] else {
+            unreachable!()
+        };
+        let link = |dependent, prerequisite| link_tasks(&f, s.project.id, dependent, prerequisite);
+
+        // Two-node loop.
+        link(a, b).await.unwrap();
+        assert!(matches!(
+            link(b, a).await,
+            Err(DomainError::DependencyCycle)
+        ));
+        // Diamond a → b → d, a → c → d: two paths, no loop until d → a.
+        link(a, c).await.unwrap();
+        link(b, d).await.unwrap();
+        link(c, d).await.unwrap();
+        assert!(matches!(
+            link(d, a).await,
+            Err(DomainError::DependencyCycle)
+        ));
+        // A separate component never interacts; joining it extends the chain.
+        link(e, g).await.unwrap();
+        link(g, a).await.unwrap();
+        assert!(matches!(
+            link(d, e).await,
+            Err(DomainError::DependencyCycle)
+        ));
+        link(e, d).await.unwrap();
+
+        // Epic links walk their own table.
+        let goal = goal(&f, s.project.id, "G2").await;
+        let first = epic(&f, s.project.id, goal.id, "E1").await;
+        let second = epic(&f, s.project.id, goal.id, "E2").await;
+        let link_epics = |dependent: EpicId, prerequisite: EpicId| {
+            f.store.create_dependency(
+                ctx(&f.owner, &f.clock, None),
+                s.project.id,
+                DependencyCreate::Epic {
+                    dependent_id: dependent,
+                    prerequisite_id: prerequisite,
+                },
+            )
+        };
+        link_epics(first.id, second.id).await.unwrap();
+        assert!(matches!(
+            link_epics(second.id, first.id).await,
+            Err(DomainError::DependencyCycle)
+        ));
     }
 }

@@ -1,5 +1,4 @@
 pub mod commands;
-mod dag;
 pub mod error;
 pub mod lease;
 pub mod model;

@@ -371,7 +371,9 @@ pub mod testing {
         let id = test_uuid();
         sqlx::query(
             "INSERT INTO claims (id, task_id, actor_id, phase, acquired_at, expires_at, \
-             status, task_revision, lease_hash) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, 'hash')",
+             status, task_revision, lease_hash, project_id) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, 'hash', \
+             (SELECT project_id FROM tasks WHERE id = ?2))",
         )
         .bind(&id)
         .bind(task.to_string())

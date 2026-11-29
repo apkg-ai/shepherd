@@ -2,7 +2,9 @@ use sqlx::sqlite::SqliteRow;
 use sqlx::{AssertSqlSafe, QueryBuilder, Row, Sqlite, SqliteConnection};
 use uuid::Uuid;
 
-use super::{ListParams, Page, decode_after, effective_limit, encode_cursor, split_page};
+use super::{
+    BY_CREATED, ListParams, Page, decode_after, effective_limit, encode_cursor, split_page,
+};
 use crate::error::DomainError;
 use crate::model::{
     Actor, Counts, Dependency, DependencyId, DependencyLevel, EntityStatus, EpicId, GoalId,
@@ -360,19 +362,7 @@ impl Store {
             }
         }
         builder.push(")");
-        if let Some((created_at, id)) = &after {
-            builder
-                .push(" WHERE (created_at > ")
-                .push_bind(created_at.clone())
-                .push(" OR (created_at = ")
-                .push_bind(created_at.clone())
-                .push(" AND id > ")
-                .push_bind(id.clone())
-                .push("))");
-        }
-        builder
-            .push(" ORDER BY created_at ASC, id ASC LIMIT ")
-            .push_bind(limit + 1);
+        BY_CREATED.push_page(&mut builder, " WHERE ", &after, limit);
         let rows = builder.build().fetch_all(&mut *tx).await?;
         let mut items = Vec::with_capacity(rows.len());
         for row in &rows {

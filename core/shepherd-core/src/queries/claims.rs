@@ -6,7 +6,7 @@ use crate::queries::hierarchy::project_exists;
 use crate::storage::rows::{format_ts, parse_ts, parse_uuid};
 use crate::storage::{StorageError, Store};
 
-use super::{ListParams, Page, decode_after, effective_limit, encode_cursor, split_page};
+use super::{Keyset, ListParams, Page, decode_after, effective_limit, encode_cursor, split_page};
 
 #[derive(Debug, Clone, Default)]
 pub struct ClaimListFilters {
@@ -90,11 +90,9 @@ pub(crate) async fn list_claims(
         .push_bind(now_ts.to_string())
         .push(
             " THEN 'expired' ELSE status END AS effective_status, \
-               task_revision, plan_revision_id FROM claims WHERE task_id IN \
-               (SELECT id FROM tasks WHERE project_id = ",
+               task_revision, plan_revision_id FROM claims WHERE project_id = ",
         )
-        .push_bind(project.to_string())
-        .push(")");
+        .push_bind(project.to_string());
 
     if let Some(task_id) = &filters.task_id {
         builder
@@ -112,19 +110,7 @@ pub(crate) async fn list_claims(
     if let Some(phase) = &filters.phase {
         builder.push(" AND phase = ").push_bind(phase.as_str());
     }
-    if let Some((acquired_at, id)) = &after {
-        builder
-            .push(" AND (acquired_at > ")
-            .push_bind(acquired_at.clone())
-            .push(" OR (acquired_at = ")
-            .push_bind(acquired_at.clone())
-            .push(" AND id > ")
-            .push_bind(id.clone())
-            .push("))");
-    }
-    builder
-        .push(" ORDER BY acquired_at ASC, id ASC LIMIT ")
-        .push_bind(limit + 1);
+    Keyset::ascending("acquired_at", "id").push_page(&mut builder, " AND ", &after, limit);
 
     let rows = builder.build().fetch_all(&mut *conn).await?;
     let items = rows

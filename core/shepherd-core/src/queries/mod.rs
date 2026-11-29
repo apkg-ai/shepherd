@@ -96,32 +96,80 @@ fn push_page_clauses(
         builder.push(prefix).push("archived = 0");
         prefix = " AND ";
     }
-    push_keyset_tail(builder, prefix, after, limit);
+    BY_CREATED.push_page(builder, prefix, after, limit);
 }
 
-// The ascending keyset tail every list shares: cursor predicate, sort order,
-// and one extra row to learn whether a next page exists.
-pub(crate) fn push_keyset_tail(
-    builder: &mut QueryBuilder<Sqlite>,
-    prefix: &str,
-    after: &Option<(String, String)>,
-    limit: i64,
-) {
-    if let Some((created_at, id)) = after {
-        builder
-            .push(prefix)
-            .push("(created_at > ")
-            .push_bind(created_at.clone())
-            .push(" OR (created_at = ")
-            .push_bind(created_at.clone())
-            .push(" AND id > ")
-            .push_bind(id.clone())
-            .push("))");
-    }
-    builder
-        .push(" ORDER BY created_at ASC, id ASC LIMIT ")
-        .push_bind(limit + 1);
+/// Keyset pagination over `(sort, id)`. The row-value predicate lets SQLite
+/// seek straight to the cursor in the matching index; the expanded
+/// `a > x OR (a = x AND id > y)` form makes every later page rescan earlier rows.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Keyset {
+    sort: &'static str,
+    id: &'static str,
+    descending: bool,
 }
+
+impl Keyset {
+    pub(crate) const fn ascending(sort: &'static str, id: &'static str) -> Self {
+        Self {
+            sort,
+            id,
+            descending: false,
+        }
+    }
+
+    pub(crate) const fn descending(sort: &'static str, id: &'static str) -> Self {
+        Self {
+            sort,
+            id,
+            descending: true,
+        }
+    }
+
+    /// Resumes strictly after the cursor's `(sort, id)`, when there is one.
+    pub(crate) fn push_after(
+        self,
+        builder: &mut QueryBuilder<Sqlite>,
+        prefix: &str,
+        after: &Option<(String, String)>,
+    ) {
+        if let Some((sort_value, id_value)) = after {
+            let op = if self.descending { "<" } else { ">" };
+            builder
+                .push(format!("{prefix}({}, {}) {op} (", self.sort, self.id))
+                .push_bind(sort_value.clone())
+                .push(", ")
+                .push_bind(id_value.clone())
+                .push(")");
+        }
+    }
+
+    pub(crate) fn push_order(self, builder: &mut QueryBuilder<Sqlite>, limit: i64) {
+        let dir = if self.descending { "DESC" } else { "ASC" };
+        builder
+            .push(format!(
+                " ORDER BY {} {dir}, {} {dir} LIMIT ",
+                self.sort, self.id
+            ))
+            .push_bind(limit);
+    }
+
+    /// Cursor predicate, matching order, and one look-ahead row that tells
+    /// whether a next page exists.
+    pub(crate) fn push_page(
+        self,
+        builder: &mut QueryBuilder<Sqlite>,
+        prefix: &str,
+        after: &Option<(String, String)>,
+        limit: i64,
+    ) {
+        self.push_after(builder, prefix, after);
+        self.push_order(builder, limit + 1);
+    }
+}
+
+/// The order every list shares unless its contract says otherwise.
+pub(crate) const BY_CREATED: Keyset = Keyset::ascending("created_at", "id");
 
 pub(crate) fn split_page<T>(
     mut items: Vec<T>,
@@ -497,5 +545,72 @@ mod tests {
                 Err(DomainError::Validation { field: "limit", .. })
             ));
         }
+    }
+
+    async fn late_page_plan(keyset: Keyset, select: &str) -> Vec<String> {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = crate::storage::testing::test_clock();
+        let options = crate::storage::testing::store_options(dir.path(), "shepherd.db", clock);
+        let store = crate::storage::open(options).await.unwrap();
+        let mut builder = QueryBuilder::<Sqlite>::new(format!("EXPLAIN QUERY PLAN {select}"));
+        let after = Some((
+            "2026-09-14T00:00:00.000Z".to_string(),
+            Uuid::nil().to_string(),
+        ));
+        keyset.push_page(&mut builder, " AND ", &after, 50);
+        let rows: Vec<(i64, i64, i64, String)> = builder
+            .build_query_as()
+            .fetch_all(store.pool())
+            .await
+            .unwrap();
+        rows.into_iter().map(|row| row.3).collect()
+    }
+
+    #[tokio::test]
+    async fn late_pages_seek_the_index_instead_of_rescanning() {
+        let plan = late_page_plan(
+            BY_CREATED,
+            "SELECT id FROM tasks WHERE project_id = 'p' AND archived = 0",
+        )
+        .await;
+        assert!(
+            plan.iter().any(|step| step.contains("tasks_project_page")
+                && step.contains("(created_at,id)>(?,?)")),
+            "{plan:?}"
+        );
+        assert!(
+            !plan.iter().any(|step| step.contains("TEMP B-TREE")),
+            "{plan:?}"
+        );
+
+        let plan = late_page_plan(
+            Keyset::ascending("acquired_at", "id"),
+            "SELECT id FROM claims WHERE project_id = 'p'",
+        )
+        .await;
+        assert!(
+            plan.iter().any(|step| step.contains("claims_project_page")
+                && step.contains("(acquired_at,id)>(?,?)")),
+            "{plan:?}"
+        );
+        assert!(
+            !plan.iter().any(|step| step.contains("TEMP B-TREE")),
+            "{plan:?}"
+        );
+
+        let plan = late_page_plan(
+            Keyset::descending("ended_at", "id"),
+            "SELECT id FROM sessions WHERE task_id = 't'",
+        )
+        .await;
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("sessions_task") && step.contains("(ended_at,id)<(?,?)")),
+            "{plan:?}"
+        );
+        assert!(
+            !plan.iter().any(|step| step.contains("TEMP B-TREE")),
+            "{plan:?}"
+        );
     }
 }

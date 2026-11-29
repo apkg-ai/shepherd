@@ -5,7 +5,7 @@ use sqlx::{AssertSqlSafe, QueryBuilder, Row, Sqlite, SqliteConnection};
 use uuid::Uuid;
 
 use super::{
-    ListParams, Page, decode_after, effective_limit, encode_cursor, projects_filter,
+    BY_CREATED, ListParams, Page, decode_after, effective_limit, encode_cursor, projects_filter,
     push_page_clauses, scoped_filter, split_page,
 };
 use crate::error::DomainError;
@@ -731,19 +731,7 @@ pub(crate) async fn list_epics(
     if !params.include_archived {
         builder.push(" AND archived = 0");
     }
-    if let Some((created_at, id)) = &after {
-        builder
-            .push(" AND (created_at > ")
-            .push_bind(created_at.clone())
-            .push(" OR (created_at = ")
-            .push_bind(created_at.clone())
-            .push(" AND id > ")
-            .push_bind(id.clone())
-            .push("))");
-    }
-    builder
-        .push(" ORDER BY created_at ASC, id ASC LIMIT ")
-        .push_bind(limit + 1);
+    BY_CREATED.push_page(&mut builder, " AND ", &after, limit);
     let rows = builder.build().fetch_all(&mut *conn).await?;
     let items = rows
         .iter()
@@ -798,19 +786,7 @@ pub(crate) async fn list_tasks(
     if !params.include_archived {
         builder.push(" AND archived = 0");
     }
-    if let Some((created_at, id)) = &after {
-        builder
-            .push(" AND (created_at > ")
-            .push_bind(created_at.clone())
-            .push(" OR (created_at = ")
-            .push_bind(created_at.clone())
-            .push(" AND id > ")
-            .push_bind(id.clone())
-            .push("))");
-    }
-    builder
-        .push(" ORDER BY created_at ASC, id ASC LIMIT ")
-        .push_bind(limit + 1);
+    BY_CREATED.push_page(&mut builder, " AND ", &after, limit);
     let rows = builder.build().fetch_all(&mut *conn).await?;
     let items = rows
         .iter()
