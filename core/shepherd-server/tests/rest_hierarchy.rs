@@ -277,6 +277,27 @@ async fn whitespace_only_titles_are_rejected_after_trimming() {
     assert_eq!(body["code"], "validation_error");
 }
 
+// Both 422 producers point into the request body, the shape forms key on.
+#[tokio::test]
+async fn validation_errors_point_at_the_body_field_for_schema_and_domain_failures() {
+    let w = world().await;
+    for (name, origin) in [("", "schema"), ("   ", "domain")] {
+        let (status, _, body) = w
+            .owner(Method::POST, "/api/v1/projects")
+            .idempotency()
+            .json(json!({ "name": name }))
+            .send(&w.app)
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{origin}: {body}");
+        assert_eq!(body["errors"][0]["field"], "/name", "{origin}: {body}");
+        assert!(
+            body["errors"][0]["message"]
+                .as_str()
+                .is_some_and(|m| !m.is_empty())
+        );
+    }
+}
+
 #[tokio::test]
 async fn agent_cannot_create_projects_but_can_read_them() {
     let w = world().await;
@@ -390,4 +411,30 @@ async fn create_goal_retries_replay_and_reused_keys_conflict() {
         .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(listed["items"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_project_at_the_int32_revision_limit_refuses_further_writes() {
+    let w = world().await;
+    let project = create_project(&w, "P").await;
+    sqlx::query("UPDATE projects SET revision = ?1 WHERE id = ?2")
+        .bind(i32::MAX)
+        .bind(&project)
+        .execute(w.store.pool())
+        .await
+        .unwrap();
+    let path = format!("/api/v1/projects/{project}");
+
+    let (status, _, body) = w
+        .owner(Method::PATCH, &path)
+        .idempotency()
+        .if_match(i32::MAX.into())
+        .json(json!({ "description": "one more" }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "invalid_state");
+    let (_, _, current) = w.owner(Method::GET, &path).send(&w.app).await;
+    assert_eq!(current["revision"], i32::MAX);
+    assert_ne!(current["description"], "one more");
 }

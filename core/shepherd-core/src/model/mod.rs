@@ -53,6 +53,7 @@ use uuid::timestamp::context::ContextV7;
 use uuid::{Timestamp, Uuid};
 
 use crate::error::DomainError;
+use crate::storage::StorageError;
 
 macro_rules! typed_uuid {
     ($name:ident) => {
@@ -280,13 +281,30 @@ pub struct Revision(i64);
 
 impl Revision {
     pub const INITIAL: Revision = Revision(1);
+    /// Contract revisions are int32 (openapi maximum 2147483647).
+    pub const MAX: Revision = Revision(i32::MAX as i64);
 
-    pub fn from_stored(value: i64) -> Option<Self> {
-        (value >= 1).then_some(Self(value))
+    /// A stored value above MAX can only come from an increment inside the
+    /// running command, which must then roll back.
+    pub(crate) fn from_stored(column: &str, value: i64) -> Result<Self, DomainError> {
+        if value > Self::MAX.0 {
+            return Err(Self::limit_reached());
+        }
+        if value < 1 {
+            return Err(StorageError::Corrupt(format!("{column}: {value}")).into());
+        }
+        Ok(Self(value))
     }
 
-    pub fn next(self) -> Self {
-        Self(self.0 + 1)
+    pub fn next(self) -> Result<Self, DomainError> {
+        if self == Self::MAX {
+            return Err(Self::limit_reached());
+        }
+        Ok(Self(self.0 + 1))
+    }
+
+    pub(crate) fn limit_reached() -> DomainError {
+        DomainError::InvalidState("revision limit reached".into())
     }
 
     pub fn value(self) -> i64 {
@@ -315,6 +333,12 @@ impl ActorKind {
             _ => None,
         }
     }
+}
+
+impl ActorId {
+    /// The revoked, credential-less System actor that system.expire events
+    /// are attributed to (plan/08); seeded by the system_actor migration.
+    pub const SYSTEM: ActorId = ActorId(Uuid::from_u128(1));
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -428,135 +452,4 @@ impl Clock for TestClock {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn ts(value: &str) -> DateTime<Utc> {
-        value.parse().unwrap()
-    }
-
-    #[test]
-    fn generated_ids_are_uuid_v7_ordered_by_time() {
-        let earlier = ActorId::generate(ts("2026-09-14T00:00:00Z"));
-        let later = ActorId::generate(ts("2026-09-15T00:00:00Z"));
-        assert_eq!(earlier.as_uuid().get_version_num(), 7);
-        assert!(earlier < later);
-    }
-
-    #[test]
-    fn typed_ids_round_trip_through_text() {
-        let id = CommandId::generate(ts("2026-09-14T00:00:00Z"));
-        let parsed: CommandId = id.to_string().parse().unwrap();
-        assert_eq!(parsed, id);
-        assert!("not-a-uuid".parse::<CommandId>().is_err());
-    }
-
-    #[test]
-    fn pre_epoch_timestamps_do_not_panic() {
-        let id = ActorId::generate(ts("1969-01-01T00:00:00Z"));
-        assert_eq!(id.as_uuid().get_version_num(), 7);
-    }
-
-    #[test]
-    fn same_millisecond_ids_are_monotonic() {
-        let now = ts("2026-09-14T00:00:00Z");
-        let first = ActorId::generate(now);
-        let second = ActorId::generate(now);
-        let third = ActorId::generate(now);
-        assert!(first < second);
-        assert!(second < third);
-    }
-
-    #[test]
-    fn revision_starts_at_one_and_increments() {
-        assert_eq!(Revision::INITIAL.value(), 1);
-        assert_eq!(Revision::INITIAL.next().value(), 2);
-        assert_eq!(
-            Revision::from_stored(3),
-            Some(Revision::INITIAL.next().next())
-        );
-        assert_eq!(Revision::from_stored(0), None);
-        assert_eq!(Revision::from_stored(-1), None);
-    }
-
-    #[test]
-    fn dependency_level_round_trips_stored_strings() {
-        for level in [DependencyLevel::Epic, DependencyLevel::Task] {
-            assert_eq!(DependencyLevel::parse(level.as_str()), Some(level));
-        }
-        assert_eq!(DependencyLevel::parse("goal"), None);
-    }
-
-    #[test]
-    fn dependency_create_reports_its_level() {
-        let now = ts("2026-09-14T00:00:00Z");
-        let epic_link = DependencyCreate::Epic {
-            dependent_id: EpicId::generate(now),
-            prerequisite_id: EpicId::generate(now),
-        };
-        assert_eq!(epic_link.level(), DependencyLevel::Epic);
-        let task_link = DependencyCreate::Task {
-            dependent_id: TaskId::generate(now),
-            prerequisite_id: TaskId::generate(now),
-        };
-        assert_eq!(task_link.level(), DependencyLevel::Task);
-    }
-
-    #[test]
-    fn entity_status_converts_from_both_levels() {
-        assert_eq!(
-            EntityStatus::from(EpicStatus::Proposed).as_str(),
-            "proposed"
-        );
-        assert_eq!(EntityStatus::from(EpicStatus::Open).as_str(), "open");
-        assert_eq!(EntityStatus::from(EpicStatus::Active).as_str(), "active");
-        assert_eq!(EntityStatus::from(EpicStatus::Done).as_str(), "done");
-        assert_eq!(
-            EntityStatus::from(EpicStatus::Cancelled).as_str(),
-            "cancelled"
-        );
-        assert_eq!(
-            EntityStatus::from(TaskStatus::Proposed).as_str(),
-            "proposed"
-        );
-        assert_eq!(EntityStatus::from(TaskStatus::Open).as_str(), "open");
-        assert_eq!(EntityStatus::from(TaskStatus::Active).as_str(), "active");
-        assert_eq!(EntityStatus::from(TaskStatus::Done).as_str(), "done");
-        assert_eq!(
-            EntityStatus::from(TaskStatus::Cancelled).as_str(),
-            "cancelled"
-        );
-    }
-
-    #[test]
-    fn actor_kind_round_trips_stored_strings() {
-        for kind in [ActorKind::Human, ActorKind::Agent] {
-            assert_eq!(ActorKind::parse(kind.as_str()), Some(kind));
-        }
-        assert_eq!(ActorKind::parse("owner"), None);
-    }
-
-    #[test]
-    fn system_clock_truncates_to_milliseconds() {
-        let now = SystemClock.now();
-        assert_eq!(now.timestamp_subsec_nanos() % 1_000_000, 0);
-    }
-
-    #[test]
-    fn test_clock_is_controllable() {
-        let clock = TestClock::new(ts("2026-09-14T00:00:00Z"));
-        assert_eq!(clock.now(), ts("2026-09-14T00:00:00Z"));
-        clock.advance(chrono::TimeDelta::seconds(90));
-        assert_eq!(clock.now(), ts("2026-09-14T00:01:30Z"));
-        clock.set(ts("2026-09-14T12:00:00.5Z"));
-        assert_eq!(clock.now(), ts("2026-09-14T12:00:00.500Z"));
-    }
-
-    #[test]
-    fn test_clock_advance_keeps_millisecond_precision() {
-        let clock = TestClock::new(ts("2026-09-14T00:00:00Z"));
-        clock.advance(chrono::TimeDelta::microseconds(1500));
-        assert_eq!(clock.now(), ts("2026-09-14T00:00:00.001Z"));
-        assert_eq!(clock.now().timestamp_subsec_nanos() % 1_000_000, 0);
-    }
-}
+mod tests;

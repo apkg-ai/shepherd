@@ -10,8 +10,16 @@ import {
   epicHandler,
   taskListHandler,
   epicGraphHandler,
+  pagedListHandler,
 } from "../../test/msw";
-import { makeProject, makeGoal, makeEpic, makeTask } from "../../test/fixtures";
+import {
+  makeProject,
+  makeGoal,
+  makeEpic,
+  makeTask,
+  makeGraph,
+  makeGraphNode,
+} from "../../test/fixtures";
 import { renderRoute } from "../../test/test-utils";
 
 const project = makeProject({ id: "p1", name: "Space Game" });
@@ -25,6 +33,14 @@ const epic = makeEpic({
   status: "active",
   task_counts: { total: 3, done: 1, cancelled: 0, waived: 0 },
 });
+
+// The graph holds every listed task, as the API does.
+function graphOf(tasks: { id: string; title: string }[]) {
+  return makeGraph({
+    level: "task",
+    nodes: tasks.map((task) => makeGraphNode({ id: task.id, title: task.title })),
+  });
+}
 
 const baseHandlers = [
   sessionHandler(),
@@ -82,6 +98,24 @@ describe("EpicDetailScreen", () => {
 
     expect(await screen.findByText("No tasks yet")).toBeInTheDocument();
     expect(screen.getByText("Tasks will appear here once created.")).toBeInTheDocument();
+  });
+
+  it("opens the graph of an epic whose tasks are all archived", async () => {
+    renderRoute("/projects/p1/epics/e1", {
+      handlers: [
+        sessionHandler(),
+        projectHandler(project),
+        goalHandler(goal),
+        epicHandler(epic),
+        taskListHandler([]),
+        epicGraphHandler(
+          makeGraph({ level: "task", nodes: [makeGraphNode({ title: "Archived task" })] }),
+        ),
+      ],
+    });
+
+    expect(await screen.findByRole("button", { name: /List view/ })).toBeInTheDocument();
+    expect(screen.queryByText("No tasks yet")).not.toBeInTheDocument();
   });
 
   it("shows eligibility panel", async () => {
@@ -144,7 +178,7 @@ describe("EpicDetailScreen", () => {
         goalHandler(goal),
         epicHandler(epic),
         taskListHandler(tasks),
-        epicGraphHandler(),
+        epicGraphHandler(graphOf(tasks)),
       ],
     });
 
@@ -203,7 +237,7 @@ describe("EpicDetailScreen", () => {
         goalHandler(goal),
         epicHandler(epic),
         taskListHandler(tasks),
-        epicGraphHandler(),
+        epicGraphHandler(graphOf(tasks)),
       ],
     });
 
@@ -233,7 +267,7 @@ describe("EpicDetailScreen", () => {
         goalHandler(goal),
         epicHandler(epic),
         taskListHandler(tasks),
-        epicGraphHandler(),
+        epicGraphHandler(graphOf(tasks)),
       ],
     });
 
@@ -265,7 +299,7 @@ describe("EpicDetailScreen", () => {
         goalHandler(goal),
         epicHandler(epic),
         taskListHandler(tasks),
-        epicGraphHandler(),
+        epicGraphHandler(graphOf(tasks)),
       ],
     });
 
@@ -290,7 +324,7 @@ describe("EpicDetailScreen", () => {
         goalHandler(goal),
         epicHandler(epic),
         taskListHandler(tasks),
-        epicGraphHandler(),
+        epicGraphHandler(graphOf(tasks)),
       ],
     });
 
@@ -299,6 +333,34 @@ describe("EpicDetailScreen", () => {
     await user.click(screen.getByRole("button", { name: /Done/ }));
 
     expect(await screen.findByText("No items match this filter.")).toBeInTheDocument();
+  });
+
+  it("says a filter has no loaded matches yet and loads the next page", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      makeTask({ id: "t1", project_id: "p1", epic_id: "e1", title: "Shipped", status: "done" }),
+      makeTask({ id: "t2", project_id: "p1", epic_id: "e1", title: "Still open", status: "open" }),
+    ];
+
+    renderRoute("/projects/p1/epics/e1", {
+      handlers: [
+        sessionHandler(),
+        projectHandler(project),
+        goalHandler(goal),
+        epicHandler(epic),
+        pagedListHandler("/api/v1/projects/:projectId/tasks", tasks, 1),
+        epicGraphHandler(graphOf(tasks)),
+      ],
+    });
+
+    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    expect(await screen.findByText("No loaded items match this filter yet.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Active/ })).toHaveTextContent("0+");
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+
+    expect(await screen.findByText("Still open")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Active/ })).toHaveTextContent("1");
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   });
 
   it("shows error when goal fails to load", async () => {

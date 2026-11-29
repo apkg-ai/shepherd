@@ -121,7 +121,6 @@ async fn store_with_owner() -> (tempfile::TempDir, Store, Actor) {
                 idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
                 request_hash: Some("test-request".into()),
                 expected_revision: None,
-                now: clock.now(),
             },
             ProjectCreate {
                 name: "P".to_string(),

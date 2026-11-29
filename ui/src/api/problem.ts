@@ -45,12 +45,19 @@ export function errorSlug(err: ShepherdError): string {
   return err.type.replace(/^urn:shepherd:error:/, "");
 }
 
-// JSON Pointer `/settings/review_gate` → `settings.review_gate`.
+// JSON Pointer `/settings/review_gate` → `settings.review_gate`; the body itself (``) → `_form`.
 export function fieldErrors(err: ShepherdError): Record<string, string> {
   const map: Record<string, string> = {};
   for (const e of err.errors ?? []) {
-    const key = e.field.replace(/^\//, "").replace(/\//g, ".");
+    const key = e.field.replace(/^\//, "").replace(/\//g, ".") || "_form";
     if (!(key in map)) map[key] = e.message;
   }
+  return map;
+}
+
+/** Field errors for a 422, falling back to the detail so a failure never shows nothing. */
+export function validationErrors(err: ShepherdError): Record<string, string> {
+  const map = fieldErrors(err);
+  if (Object.keys(map).length === 0) map["_form"] = err.detail ?? err.title;
   return map;
 }

@@ -2,7 +2,11 @@ import { defineConfig } from "orval";
 
 export default defineConfig({
   shepherd: {
-    input: { target: "../openapi/shepherd.yaml" },
+    input: {
+      target: "../openapi/shepherd.yaml",
+      // text/event-stream is not JSON; the SSE consumer is hand-written (step 020).
+      filters: { mode: "exclude", tags: ["events"], includeUnreferencedSchemas: true },
+    },
     output: {
       mode: "tags-split",
       target: "src/api/generated",

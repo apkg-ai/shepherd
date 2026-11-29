@@ -77,7 +77,7 @@ pub(crate) async fn recompute(
                     .execute(&mut *conn)
                     .await?;
             } else {
-                let next = current.revision.next();
+                let next = current.revision.next()?;
                 sqlx::query(
                     "UPDATE epics SET revision = ?1, updated_at = ?2, status = ?3 WHERE id = ?4",
                 )

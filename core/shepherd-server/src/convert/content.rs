@@ -2,11 +2,13 @@ use shepherd_core::model as core;
 
 use crate::generated::types as wire;
 
+use super::int32;
+
 pub(crate) fn document_revision(revision: core::DocumentRevision) -> wire::DocumentRevision {
     wire::DocumentRevision {
         id: revision.id.as_uuid(),
         document_id: revision.document_id.as_uuid(),
-        number: revision.number as i32,
+        number: int32(revision.number),
         body: revision.body,
         links: revision.links,
         actor_id: revision.actor_id.as_uuid(),
@@ -57,7 +59,7 @@ pub(crate) fn session(session: core::Session) -> wire::Session {
 pub(crate) fn submission(submission: core::Submission) -> wire::Submission {
     wire::Submission {
         id: submission.id,
-        revision: submission.revision.value() as i32,
+        revision: int32(submission.revision.value()),
         created_at: submission.created_at,
         updated_at: submission.updated_at,
         task_id: submission.task_id.as_uuid(),
@@ -79,7 +81,7 @@ pub(crate) fn submission(submission: core::Submission) -> wire::Submission {
             core::SubmissionStatus::Rejected => wire::SubmissionStatus::Rejected,
             core::SubmissionStatus::Withdrawn => wire::SubmissionStatus::Withdrawn,
         },
-        created_context_revision: submission.created_context_revision as i32,
+        created_context_revision: int32(submission.created_context_revision),
     }
 }
 
@@ -119,7 +121,7 @@ pub(crate) fn owner_kind(kind: core::DocumentOwnerKind) -> wire::DocumentOwnerKi
 pub(crate) fn document(document: core::Document) -> wire::Document {
     wire::Document {
         id: document.id.as_uuid(),
-        revision: document.revision.value() as i32,
+        revision: int32(document.revision.value()),
         created_at: document.created_at,
         updated_at: document.updated_at,
         project_id: document.project_id.as_uuid(),

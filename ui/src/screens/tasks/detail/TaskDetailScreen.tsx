@@ -4,7 +4,6 @@ import { useGetProject } from "../../../api/generated/projects/projects";
 import { useGetEpic } from "../../../api/generated/epics/epics";
 import { useGetGoal } from "../../../api/generated/goals/goals";
 import { useGetTask } from "../../../api/generated/tasks/tasks";
-import { useListTaskTypes } from "../../../api/generated/task-types/task-types";
 import { Breadcrumbs } from "../../../components/Breadcrumbs";
 import { EligibilityPanel } from "../../../components/EligibilityPanel";
 import { LinkButton } from "../../../components/LinkButton";
@@ -13,6 +12,7 @@ import { PhaseBadge } from "../../../components/PhaseBadge";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { ErrorState, LoadingState } from "../../../components/states";
 import { formatDateTime } from "../../../lib/format";
+import { useAllTaskTypes } from "../../../lib/paging";
 import { TaskActions } from "./TaskActions";
 import styles from "./TaskDetailScreen.module.css";
 
@@ -34,7 +34,7 @@ export function TaskDetailScreen() {
   const goal = useGetGoal(projectId!, epic.data?.goal_id ?? "", {
     query: { enabled: Boolean(epic.data?.goal_id) },
   });
-  const taskTypes = useListTaskTypes(projectId!);
+  const taskTypes = useAllTaskTypes(projectId!);
 
   if (project.isPending || task.isPending) return <LoadingState />;
   if (task.isError) {
@@ -46,7 +46,7 @@ export function TaskDetailScreen() {
 
   const taskData = task.data;
   const typeLabel =
-    taskTypes.data?.items.find((tt) => tt.key === taskData.type_key)?.label ?? taskData.type_key;
+    taskTypes.data?.find((tt) => tt.key === taskData.type_key)?.label ?? taskData.type_key;
 
   return (
     <>

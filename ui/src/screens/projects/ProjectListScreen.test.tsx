@@ -3,7 +3,12 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { makeProject, makePage } from "../../test/fixtures";
-import { sessionHandler, projectListHandler, problemResponse } from "../../test/msw";
+import {
+  sessionHandler,
+  pagedListHandler,
+  projectListHandler,
+  problemResponse,
+} from "../../test/msw";
 import { renderRoute } from "../../test/test-utils";
 
 const project1 = makeProject({ name: "Space Game", description: "A galactic adventure" });
@@ -18,6 +23,19 @@ describe("ProjectListScreen", () => {
     expect(await screen.findByText("Space Game")).toBeInTheDocument();
     expect(screen.getByText("Website Redesign")).toBeInTheDocument();
     expect(screen.getByText("A galactic adventure")).toBeInTheDocument();
+  });
+
+  it("reaches the 51st project through Load more", async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 51 }, (_, i) => makeProject({ name: `Project ${i + 1}` }));
+    renderRoute("/", { handlers: [sessionHandler(), pagedListHandler("/api/v1/projects", many)] });
+
+    expect(await screen.findByText("Project 50")).toBeInTheDocument();
+    expect(screen.queryByText("Project 51")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+
+    expect(await screen.findByText("Project 51")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   });
 
   it("shows empty state with CTA when no projects exist", async () => {
@@ -103,6 +121,27 @@ describe("ProjectListScreen", () => {
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows the detail of a 422 that names no field in the create dialog", async () => {
+    const user = userEvent.setup();
+    renderRoute("/", {
+      handlers: [
+        sessionHandler(),
+        projectListHandler([]),
+        http.post("/api/v1/projects", () =>
+          problemResponse(422, "validation_error", { detail: "name must not be blank" }),
+        ),
+      ],
+    });
+
+    expect(await screen.findByText("No projects yet")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "New project" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Name"), "x");
+    await user.click(within(dialog).getByRole("button", { name: "Create project" }));
+
+    expect(await within(dialog).findByText("name must not be blank")).toBeInTheDocument();
   });
 
   it("shows generic error in create dialog on non-422 failure", async () => {

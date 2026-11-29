@@ -36,7 +36,6 @@ impl Fixture {
             idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
             request_hash: None,
             expected_revision: None,
-            now,
         }
     }
 
@@ -63,6 +62,15 @@ impl Fixture {
 
     async fn count(&self, table: &str) -> i64 {
         sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+            .fetch_one(self.store.pool())
+            .await
+            .unwrap()
+    }
+
+    // The seeded System actor is not an identity anyone registered.
+    async fn registered_actors(&self) -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM actors WHERE id != ?1")
+            .bind(crate::model::ActorId::SYSTEM.to_string())
             .fetch_one(self.store.pool())
             .await
             .unwrap()
@@ -128,7 +136,7 @@ async fn ensure_owner_never_duplicates_a_revoked_owner_actor() {
 
     assert_locked_out(f.store.ensure_owner(&f.paths()).await.unwrap_err());
     assert_eq!(
-        f.count("actors").await,
+        f.registered_actors().await,
         1,
         "a second owner actor must never be bootstrapped"
     );
@@ -136,7 +144,7 @@ async fn ensure_owner_never_duplicates_a_revoked_owner_actor() {
     // Reissue recovers by reusing the existing actor.
     let reissued = f.store.reissue_owner_token(&f.paths()).await.unwrap();
     assert_eq!(reissued.actor.id, owner.id);
-    assert_eq!(f.count("actors").await, 1);
+    assert_eq!(f.registered_actors().await, 1);
     f.store.ensure_owner(&f.paths()).await.unwrap();
     let token = f.owner_token().await;
     assert_eq!(
@@ -178,7 +186,7 @@ async fn reissue_invalidates_existing_owner_browser_sessions() {
     let f = fixture().await;
     f.owner().await;
     let stolen = f.owner_token().await;
-    let login = f.store.login_browser(&stolen, f.clock.now()).await.unwrap();
+    let login = f.store.login_browser(&stolen).await.unwrap();
     f.store.reissue_owner_token(&f.paths()).await.unwrap();
     // The compromised token's session must not survive the rotation.
     assert!(matches!(
@@ -190,7 +198,7 @@ async fn reissue_invalidates_existing_owner_browser_sessions() {
     ));
     assert_eq!(f.count("browser_sessions").await, 0);
     let fresh = f.owner_token().await;
-    f.store.login_browser(&fresh, f.clock.now()).await.unwrap();
+    f.store.login_browser(&fresh).await.unwrap();
 }
 
 #[tokio::test]
@@ -261,7 +269,7 @@ async fn create_agent_is_owner_only_and_returns_token_once() {
         err,
         DomainError::Validation { field: "label", .. }
     ));
-    assert_eq!(f.count("actors").await, 2);
+    assert_eq!(f.registered_actors().await, 2);
     assert_eq!(f.audit_actions().await.last().unwrap(), "createAgent");
 }
 
@@ -287,7 +295,7 @@ async fn forged_owner_role_in_context_never_grants_rights() {
         .await
         .unwrap_err();
     assert!(matches!(err, DomainError::Forbidden(_)));
-    assert_eq!(f.count("actors").await, 2);
+    assert_eq!(f.registered_actors().await, 2);
 }
 
 #[tokio::test]
@@ -338,7 +346,6 @@ async fn revoke_agent_atomically_closes_everything_and_replays() {
         idempotency_key: key,
         request_hash: None,
         expected_revision: None,
-        now: f.clock.now(),
     };
     let replayed = f
         .store
@@ -355,7 +362,6 @@ async fn revoke_agent_atomically_closes_everything_and_replays() {
         idempotency_key: key,
         request_hash: None,
         expected_revision: None,
-        now: f.clock.now(),
     };
     let err = f
         .store
@@ -401,7 +407,7 @@ async fn revoked_actor_fails_before_replay_lookup() {
     let key = ctx.idempotency_key;
     let stored = f
         .store
-        .idempotent_transaction(&ctx, "hash-1", 200, |_tx| {
+        .idempotent_transaction(&ctx, "hash-1", 200, |_tx, _now| {
             Box::pin(async { Ok(Ack { ok: true }) })
         })
         .await
@@ -417,11 +423,10 @@ async fn revoked_actor_fails_before_replay_lookup() {
         idempotency_key: key,
         request_hash: None,
         expected_revision: None,
-        now: f.clock.now(),
     };
     let err = f
         .store
-        .idempotent_transaction::<Ack, _>(&retry, "hash-1", 200, |_tx| {
+        .idempotent_transaction::<Ack, _>(&retry, "hash-1", 200, |_tx, _now| {
             Box::pin(async { Ok(Ack { ok: true }) })
         })
         .await
@@ -450,11 +455,12 @@ async fn same_key_different_actor_does_not_replay_foreign_response() {
         idempotency_key: key,
         request_hash: None,
         expected_revision: None,
-        now: f.clock.now(),
     };
     let value = f
         .store
-        .idempotent_transaction::<i64, _>(&ctx, "hash-1", 200, |_tx| Box::pin(async { Ok(1) }))
+        .idempotent_transaction::<i64, _>(&ctx, "hash-1", 200, |_tx, _now| {
+            Box::pin(async { Ok(1) })
+        })
         .await
         .unwrap();
     assert!(matches!(value, Replay::Fresh(1)));
@@ -464,11 +470,12 @@ async fn same_key_different_actor_does_not_replay_foreign_response() {
         idempotency_key: key,
         request_hash: None,
         expected_revision: None,
-        now: f.clock.now(),
     };
     let value = f
         .store
-        .idempotent_transaction::<i64, _>(&ctx, "hash-1", 200, |_tx| Box::pin(async { Ok(2) }))
+        .idempotent_transaction::<i64, _>(&ctx, "hash-1", 200, |_tx, _now| {
+            Box::pin(async { Ok(2) })
+        })
         .await
         .unwrap();
     // The second actor executes fresh; it never sees the first response.
@@ -481,7 +488,7 @@ async fn undecryptable_session_fails_authentication_not_the_server() {
     let f = fixture().await;
     f.owner().await;
     let token = f.owner_token().await;
-    let login = f.store.login_browser(&token, f.clock.now()).await.unwrap();
+    let login = f.store.login_browser(&token).await.unwrap();
     // A mismatched replay-key restore leaves ciphertext the current key
     // cannot open; simulate by corrupting the stored CSRF ciphertext.
     sqlx::query("UPDATE browser_sessions SET csrf_ciphertext = x'00010203'")
@@ -501,7 +508,7 @@ async fn browser_sessions_are_fixed_ttl_without_sliding() {
     let f = fixture().await;
     f.owner().await;
     let token = f.owner_token().await;
-    let login = f.store.login_browser(&token, f.clock.now()).await.unwrap();
+    let login = f.store.login_browser(&token).await.unwrap();
     let expected_expiry = login.session.expires_at;
     f.clock.advance(chrono::TimeDelta::hours(11));
     let session = f
@@ -528,23 +535,15 @@ async fn login_rejects_agents_and_unknown_tokens_and_prunes_expired_rows() {
     let f = fixture().await;
     let owner = f.owner().await;
     let grant = f.agent(&owner, "builder").await;
-    let err = f
-        .store
-        .login_browser(&grant.token, f.clock.now())
-        .await
-        .unwrap_err();
+    let err = f.store.login_browser(&grant.token).await.unwrap_err();
     assert!(matches!(err, DomainError::Forbidden(_)));
-    let err = f
-        .store
-        .login_browser(&generate_token(), f.clock.now())
-        .await
-        .unwrap_err();
+    let err = f.store.login_browser(&generate_token()).await.unwrap_err();
     assert!(matches!(err, DomainError::Unauthenticated));
 
     let token = f.owner_token().await;
-    f.store.login_browser(&token, f.clock.now()).await.unwrap();
+    f.store.login_browser(&token).await.unwrap();
     f.clock.advance(chrono::TimeDelta::hours(13));
-    f.store.login_browser(&token, f.clock.now()).await.unwrap();
+    f.store.login_browser(&token).await.unwrap();
     assert_eq!(f.count("browser_sessions").await, 1);
 }
 
@@ -553,12 +552,8 @@ async fn logout_deletes_the_session_row() {
     let f = fixture().await;
     f.owner().await;
     let token = f.owner_token().await;
-    let login = f.store.login_browser(&token, f.clock.now()).await.unwrap();
-    let ack = f
-        .store
-        .logout_browser(&login.session_token, f.clock.now())
-        .await
-        .unwrap();
+    let login = f.store.login_browser(&token).await.unwrap();
+    let ack = f.store.logout_browser(&login.session_token).await.unwrap();
     assert!(ack.ok);
     assert!(matches!(
         f.store
@@ -569,7 +564,7 @@ async fn logout_deletes_the_session_row() {
     ));
     assert!(matches!(
         f.store
-            .logout_browser(&login.session_token, f.clock.now())
+            .logout_browser(&login.session_token)
             .await
             .unwrap_err(),
         DomainError::NotFound

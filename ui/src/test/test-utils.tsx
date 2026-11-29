@@ -3,12 +3,19 @@ import { render, type RenderResult } from "@testing-library/react";
 import type { RequestHandler } from "msw";
 import { useState, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
+import { LeaseProvider } from "../components/LeaseProvider";
 import { ToastProvider, useToast } from "../components/Toast";
 import { createQueryClient } from "../lib/queryClient";
 import { routes } from "../router";
 import { server } from "./msw";
 
-function TestQueryProvider({ children }: { children: ReactNode }) {
+function TestQueryProvider({
+  children,
+  keepUnusedQueries,
+}: {
+  children: ReactNode;
+  keepUnusedQueries: boolean;
+}) {
   const { toast } = useToast();
   const [client] = useState(() => {
     const queryClient = createQueryClient({
@@ -18,7 +25,7 @@ function TestQueryProvider({ children }: { children: ReactNode }) {
       queries: {
         ...queryClient.getDefaultOptions().queries,
         retry: false,
-        gcTime: 0,
+        gcTime: keepUnusedQueries ? Infinity : 0,
       },
       mutations: { retry: false },
     });
@@ -29,14 +36,23 @@ function TestQueryProvider({ children }: { children: ReactNode }) {
 
 export function renderRoute(
   path: string,
-  { handlers = [] }: { handlers?: RequestHandler[] } = {},
+  {
+    handlers = [],
+    keepUnusedQueries = false,
+  }: {
+    handlers?: RequestHandler[];
+    /** Keep unmounted queries cached as the app does, to exercise stale-cache paths. */
+    keepUnusedQueries?: boolean;
+  } = {},
 ): RenderResult & { router: ReturnType<typeof createMemoryRouter> } {
   if (handlers.length > 0) server.use(...handlers);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const result = render(
     <ToastProvider>
-      <TestQueryProvider>
-        <RouterProvider router={router} />
+      <TestQueryProvider keepUnusedQueries={keepUnusedQueries}>
+        <LeaseProvider>
+          <RouterProvider router={router} />
+        </LeaseProvider>
       </TestQueryProvider>
     </ToastProvider>,
   );

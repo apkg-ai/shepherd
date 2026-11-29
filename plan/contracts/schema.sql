@@ -167,6 +167,7 @@ CREATE TABLE document_revisions (
 
 CREATE TABLE claims (
   id TEXT PRIMARY KEY NOT NULL,
+  project_id TEXT NOT NULL REFERENCES projects(id) DEFERRABLE INITIALLY DEFERRED,
   task_id TEXT NOT NULL REFERENCES tasks(id) DEFERRABLE INITIALLY DEFERRED,
   actor_id TEXT NOT NULL REFERENCES actors(id) DEFERRABLE INITIALLY DEFERRED,
   phase TEXT NOT NULL CHECK (phase IN ('plan','execute','review')),
@@ -308,6 +309,8 @@ CREATE INDEX tasks_project_page ON tasks(project_id,archived,created_at,id);
 
 CREATE INDEX claims_expiry ON claims(status,expires_at);
 
+CREATE INDEX claims_project_page ON claims(project_id,acquired_at,id);
+
 CREATE INDEX sessions_task ON sessions(task_id,ended_at,id);
 
 CREATE INDEX documents_owner ON documents(project_id,owner_kind,owner_id,created_at,id);
@@ -317,6 +320,8 @@ CREATE INDEX documents_project_page ON documents(project_id,created_at,id);
 CREATE INDEX submissions_queue ON submissions(status,policy,kind,created_at,id);
 
 CREATE INDEX submissions_task_page ON submissions(task_id,created_at,id);
+
+CREATE INDEX idempotency_expiry ON idempotency(expires_at);
 
 CREATE INDEX events_project ON events(project_id,id);
 

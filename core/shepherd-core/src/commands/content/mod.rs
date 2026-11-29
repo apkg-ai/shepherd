@@ -12,14 +12,14 @@ use crate::queries::hierarchy::{
     epic_exists, filter_token, project_archived, project_exists, task_exists, task_row,
 };
 use crate::queries::{
-    ListParams, Page, decode_after, effective_limit, encode_cursor, push_keyset_tail, split_page,
+    BY_CREATED, ListParams, Page, decode_after, effective_limit, encode_cursor, split_page,
 };
 use crate::storage::rows::{format_ts, parse_ts, parse_uuid};
 use crate::storage::{StorageError, Store};
 
 use super::{
-    CommandContext, CommandResult, PendingEvent, Replay, append_events, epic_scope, live_actor,
-    missing_after_write, require_revision, task_scope,
+    CommandContext, CommandResult, PendingEvent, Replay, Stamp, append_events, epic_scope,
+    live_actor, missing_after_write, require_revision, task_scope,
 };
 
 /// Validate that every UUID in `revision_ids` is a revision of a document
@@ -251,8 +251,7 @@ fn document_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Document, DomainEr
     let latest_revision_id: String = row.try_get("latest_revision_id")?;
     Ok(Document {
         id: DocumentId::from_uuid(parse_uuid("documents.id", &id)?),
-        revision: Revision::from_stored(revision)
-            .ok_or_else(|| StorageError::Corrupt(format!("documents.revision: {revision}")))?,
+        revision: Revision::from_stored("documents.revision", revision)?,
         created_at: parse_ts("documents.created_at", &created_at)?,
         updated_at: parse_ts("documents.updated_at", &updated_at)?,
         project_id: ProjectId::from_uuid(parse_uuid("documents.project_id", &project_id)?),

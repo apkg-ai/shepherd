@@ -62,7 +62,7 @@ impl Store {
         if let Some(kind) = &filters.kind {
             builder.push(" AND kind = ").push_bind(kind.as_str());
         }
-        push_keyset_tail(&mut builder, " AND ", &after, limit);
+        BY_CREATED.push_page(&mut builder, " AND ", &after, limit);
 
         let rows = builder.build().fetch_all(&mut *tx).await?;
         tx.commit().await.map_err(StorageError::from)?;

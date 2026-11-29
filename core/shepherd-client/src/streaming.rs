@@ -2,10 +2,8 @@ use serde::Deserialize;
 
 use crate::error::Error;
 use crate::generated::types::Event;
+use crate::sse::{Frame, SseDecoder};
 use crate::transport::Transport;
-
-// Matches the contract's 2 MiB body bound; valid event frames are far smaller.
-const MAX_FRAME_BYTES: usize = 2 * 1024 * 1024;
 
 /// One item from the project event stream.
 #[derive(Debug)]
@@ -27,13 +25,6 @@ struct ResyncData {
     reason: String,
 }
 
-#[derive(Default)]
-struct Frame {
-    event: Option<String>,
-    id: Option<String>,
-    data: Vec<String>,
-}
-
 /// Resumable consumer for getEvents (SSE). Heartbeat comments are consumed
 /// silently; the last seen event id is retained for reconnection.
 pub struct EventStream {
@@ -42,7 +33,7 @@ pub struct EventStream {
     initial_after: Option<String>,
     last_event_id: Option<String>,
     response: reqwest::Response,
-    buffer: Vec<u8>,
+    decoder: SseDecoder,
     ended: bool,
 }
 
@@ -71,7 +62,7 @@ impl EventStream {
             initial_after: after,
             last_event_id: None,
             response,
-            buffer: Vec::new(),
+            decoder: SseDecoder::default(),
             ended: false,
         })
     }
@@ -93,7 +84,7 @@ impl EventStream {
                 self.last_event_id.as_deref(),
             )
             .await?;
-        self.buffer.clear();
+        self.decoder = SseDecoder::default();
         self.ended = false;
         Ok(())
     }
@@ -104,60 +95,38 @@ impl EventStream {
             return None;
         }
         loop {
-            // Chunks split at arbitrary byte boundaries, so UTF-8 is only
-            // validated once a complete frame has been accumulated.
-            while let Some(end) = self.buffer.windows(2).position(|w| w == b"\n\n") {
-                let raw: Vec<u8> = self.buffer.drain(..end + 2).collect();
-                let frame = match std::str::from_utf8(&raw) {
-                    Ok(frame) => frame,
-                    Err(err) => {
-                        self.ended = true;
-                        return Some(Err(Error::Decode {
-                            status: 200,
-                            message: format!("event frame is not valid UTF-8: {err}"),
-                        }));
-                    }
-                };
-                match self.handle_frame(frame) {
+            match self.decoder.next_frame() {
+                Ok(Some(frame)) => match self.handle_frame(frame) {
                     Ok(Some(item)) => return Some(Ok(item)),
-                    Ok(None) => {}
-                    Err(err) => {
-                        self.ended = true;
-                        return Some(Err(err));
-                    }
-                }
+                    Ok(None) => continue,
+                    Err(err) => return Some(Err(self.fail(err))),
+                },
+                Ok(None) => {}
+                Err(err) => return Some(Err(self.fail(err))),
             }
             match self.response.chunk().await {
-                Ok(Some(chunk)) => {
-                    if self.buffer.len() + chunk.len() > MAX_FRAME_BYTES {
-                        self.ended = true;
-                        return Some(Err(Error::Decode {
-                            status: 200,
-                            message: format!(
-                                "event frame exceeds {MAX_FRAME_BYTES} bytes without terminating"
-                            ),
-                        }));
-                    }
-                    self.buffer.extend_from_slice(&chunk);
-                }
+                Ok(Some(chunk)) => self.decoder.push(&chunk),
                 Ok(None) => {
                     self.ended = true;
                     return None;
                 }
                 Err(err) => {
-                    self.ended = true;
-                    return Some(Err(Error::Transport {
+                    return Some(Err(self.fail(Error::Transport {
                         message: err.to_string(),
                         attempts: 1,
                         source: Some(err),
-                    }));
+                    })));
                 }
             }
         }
     }
 
-    fn handle_frame(&mut self, raw: &str) -> Result<Option<EventStreamItem>, Error> {
-        let frame = parse_frame(raw);
+    fn fail(&mut self, err: Error) -> Error {
+        self.ended = true;
+        err
+    }
+
+    fn handle_frame(&mut self, frame: Frame) -> Result<Option<EventStreamItem>, Error> {
         match frame.event.as_deref() {
             Some("change") => {
                 let data = frame.data.join("\n");
@@ -187,24 +156,4 @@ impl EventStream {
             _ => Ok(None),
         }
     }
-}
-
-fn parse_frame(raw: &str) -> Frame {
-    let mut frame = Frame::default();
-    for line in raw.lines() {
-        if line.starts_with(':') {
-            continue;
-        }
-        let (field, value) = match line.split_once(':') {
-            Some((field, value)) => (field, value.strip_prefix(' ').unwrap_or(value)),
-            None => (line, ""),
-        };
-        match field {
-            "event" => frame.event = Some(value.to_owned()),
-            "id" => frame.id = Some(value.to_owned()),
-            "data" => frame.data.push(value.to_owned()),
-            _ => {}
-        }
-    }
-    frame
 }

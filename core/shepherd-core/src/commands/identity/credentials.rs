@@ -125,7 +125,7 @@ where
     }
     let Some(row) = sqlx::query(
         "SELECT id, kind, label, revoked, created_at FROM actors \
-         WHERE kind = 'human' ORDER BY created_at ASC, id ASC LIMIT 1",
+         WHERE kind = 'human' AND revoked = 0 ORDER BY created_at ASC, id ASC LIMIT 1",
     )
     .fetch_optional(executor)
     .await

@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::credentials::{actor_from_joined_row, insert_credential, security_audit};
 use crate::commands::{
-    ClaimScope, CommandContext, CommandResult, PendingEvent, Replay, append_events, live_actor,
-    missing_after_write, revoke_active_claims,
+    ClaimScope, CommandContext, CommandResult, PendingEvent, Replay, Stamp, append_events,
+    live_actor, missing_after_write, revoke_active_claims,
 };
 use crate::error::DomainError;
 use crate::model::{
@@ -13,7 +13,9 @@ use crate::model::{
     REASON_MAX_CHARS, generate_token, require_capability, token_digest, validate_required_text,
 };
 use crate::model::{EpicId, ProjectId, TaskId};
-use crate::queries::{ListParams, Page, decode_cursor, effective_limit, encode_cursor, split_page};
+use crate::queries::{
+    BY_CREATED, ListParams, Page, decode_cursor, effective_limit, encode_cursor, split_page,
+};
 use crate::storage::rows::{format_ts, insert_actor, parse_uuid};
 use crate::storage::{StorageError, Store};
 
@@ -60,21 +62,21 @@ impl Store {
         ctx: CommandContext,
         input: AgentCreate,
     ) -> Result<CommandResult<AgentTokenGrant>, DomainError> {
-        self.domain_transaction(move |tx| {
+        self.domain_transaction(move |tx, now| {
             Box::pin(async move {
                 let actor = live_actor(tx, &ctx.actor.id).await?;
                 require_capability(&actor, Capability::ManageCredentials)?;
                 let label = validate_required_text("label", &input.label, NAME_MAX_CHARS)?;
                 let agent = Actor {
-                    id: ActorId::generate(ctx.now),
+                    id: ActorId::generate(now),
                     kind: ActorKind::Agent,
                     label,
                     revoked: false,
-                    created_at: ctx.now,
+                    created_at: now,
                 };
                 let token = generate_token();
                 insert_actor(&mut *tx, &agent).await?;
-                insert_credential(&mut *tx, &agent.id, &token_digest(&token), &ctx.now).await?;
+                insert_credential(&mut *tx, &agent.id, &token_digest(&token), &now).await?;
                 security_audit(
                     &mut *tx,
                     &ctx.actor.id,
@@ -82,7 +84,7 @@ impl Store {
                     Some(&agent.id),
                     "",
                     &ctx.command_id,
-                    &ctx.now,
+                    &now,
                 )
                 .await?;
                 Ok(CommandResult {
@@ -108,8 +110,7 @@ impl Store {
     ) -> Result<Replay<Ack>, DomainError> {
         let caller = ctx.actor.id;
         let command_id = ctx.command_id;
-        let at = ctx.now;
-        self.idempotent_transaction(&ctx, request_hash, 200, move |tx| {
+        self.idempotent_transaction(&ctx, request_hash, 200, move |tx, at| {
             Box::pin(async move {
                 let actor = live_actor(tx, &caller).await?;
                 require_capability(&actor, Capability::ManageCredentials)?;
@@ -175,12 +176,15 @@ impl Store {
                         .or_default()
                         .push(PendingEvent::task(task, revision, *epic));
                 }
-                let events_ctx = CommandContext::for_events(actor, command_id, at);
+                let stamp = Stamp {
+                    actor_id: actor.id,
+                    command_id,
+                    now: at,
+                };
                 for (project, events) in by_project {
                     let project_id =
                         ProjectId::from_uuid(parse_uuid("tasks.project_id", &project)?);
-                    append_events(tx, &project_id, &events_ctx, "revokeAgent", &reason, events)
-                        .await?;
+                    append_events(tx, &project_id, &stamp, "revokeAgent", &reason, events).await?;
                 }
                 security_audit(
                     &mut *tx,
@@ -218,19 +222,7 @@ impl Store {
         let mut builder = QueryBuilder::<Sqlite>::new(
             "SELECT id, kind, label, revoked, created_at FROM actors WHERE kind = 'agent'",
         );
-        if let Some((created_at, id)) = &after {
-            builder
-                .push(" AND (created_at > ")
-                .push_bind(created_at.clone())
-                .push(" OR (created_at = ")
-                .push_bind(created_at.clone())
-                .push(" AND id > ")
-                .push_bind(id.clone())
-                .push("))");
-        }
-        builder
-            .push(" ORDER BY created_at ASC, id ASC LIMIT ")
-            .push_bind(limit + 1);
+        BY_CREATED.push_page(&mut builder, " AND ", &after, limit);
         let rows = builder
             .build()
             // The held connection: acquiring a second one here could hold every

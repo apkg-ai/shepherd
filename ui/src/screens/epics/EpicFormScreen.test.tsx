@@ -10,7 +10,14 @@ import {
   taskListHandler,
 } from "../../test/msw";
 import { server } from "../../test/msw";
-import { makeProject, makeGoal, makeEpic, makePage } from "../../test/fixtures";
+import {
+  makeProject,
+  makeGoal,
+  makeEpic,
+  makePage,
+  makeGraph,
+  makeGraphNode,
+} from "../../test/fixtures";
 import { renderRoute } from "../../test/test-utils";
 
 const project = makeProject({ id: "p1", name: "Space Game" });
@@ -32,6 +39,38 @@ describe("EpicFormScreen — create mode", () => {
 
     const submit = await screen.findByRole("button", { name: "Create epic" });
     expect(submit).toBeDisabled();
+  });
+
+  it("creating an epic refreshes its goal's graph", async () => {
+    const user = userEvent.setup();
+    const createdEpic = makeEpic({ id: "new-e", project_id: "p1", goal_id: "g1" });
+    let created = false;
+    const { router } = renderRoute("/projects/p1/goals/g1", {
+      keepUnusedQueries: true,
+      handlers: [
+        ...baseHandlers,
+        http.get("/api/v1/projects/:projectId/epics", () => HttpResponse.json(makePage([]))),
+        http.get("/api/v1/projects/:projectId/goals/g1/graph", () =>
+          HttpResponse.json(
+            makeGraph({ nodes: created ? [makeGraphNode({ id: "new-e", title: "Rules" })] : [] }),
+          ),
+        ),
+        http.post("/api/v1/projects/p1/epics", () => {
+          created = true;
+          return HttpResponse.json(createdEpic, { status: 201 });
+        }),
+      ],
+    });
+
+    expect(await screen.findByText("No epics yet")).toBeInTheDocument();
+    await router.navigate("/projects/p1/goals/g1/epics/new");
+    await user.type(await screen.findByLabelText("Title"), "Rules");
+    await user.click(screen.getByRole("button", { name: "Create epic" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p1/epics/new-e"));
+    await router.navigate("/projects/p1/goals/g1");
+
+    expect(await screen.findByRole("button", { name: /List view/ })).toBeInTheDocument();
+    expect(screen.queryByText("No epics yet")).not.toBeInTheDocument();
   });
 
   it("submits and navigates to new epic on success", async () => {
@@ -80,6 +119,22 @@ describe("EpicFormScreen — create mode", () => {
     await user.click(screen.getByRole("button", { name: "Create epic" }));
 
     expect(await screen.findByText("Title is required")).toBeInTheDocument();
+  });
+
+  it("shows the detail of a 422 that names no field", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("/api/v1/projects/p1/epics", () =>
+        problemResponse(422, "validation_error", { detail: "title must not be blank" }),
+      ),
+    );
+
+    renderRoute("/projects/p1/goals/g1/epics/new", { handlers: baseHandlers });
+
+    await user.type(await screen.findByLabelText("Title"), "x");
+    await user.click(screen.getByRole("button", { name: "Create epic" }));
+
+    expect(await screen.findByText("title must not be blank")).toBeInTheDocument();
   });
 
   it("reuses the idempotency key after a non-422 create failure", async () => {
@@ -226,6 +281,34 @@ describe("EpicFormScreen — edit mode", () => {
     http.get("/api/v1/projects/:projectId/epics/e1", () => HttpResponse.json(existingEpic)),
     taskListHandler([]),
   ];
+
+  it("shows a recoverable error for a missing epic", async () => {
+    renderRoute("/projects/p1/epics/e1/edit", {
+      handlers: [
+        http.get("/api/v1/projects/:projectId/epics/e1", () =>
+          problemResponse(404, "not_found", { title: "Epic not found" }),
+        ),
+        ...baseHandlers,
+      ],
+    });
+
+    expect(await screen.findByText("Epic not found")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("shows a recoverable error when the epic's goal fails", async () => {
+    renderRoute("/projects/p1/epics/e1/edit", {
+      handlers: [
+        http.get("/api/v1/projects/:projectId/goals/g1", () =>
+          problemResponse(500, "internal-error", { title: "Goal Error" }),
+        ),
+        ...editHandlers,
+      ],
+    });
+
+    expect(await screen.findByText("Goal Error")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
 
   it("loads existing epic data into form", async () => {
     renderRoute("/projects/p1/epics/e1/edit", { handlers: editHandlers });

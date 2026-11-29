@@ -15,7 +15,12 @@ interface GraphActionsProps {
   selectedNodeId: string | null;
   addDialogOpen: boolean;
   onAddDialogClose: () => void;
-  removeEdge: { dependencyId: string; dependentTitle: string; prerequisiteTitle: string } | null;
+  removeEdge: {
+    dependencyId: string;
+    revision: number;
+    dependentTitle: string;
+    prerequisiteTitle: string;
+  } | null;
   onRemoveDialogClose: () => void;
   onSuccess: () => void;
 }
@@ -52,9 +57,9 @@ export function GraphActions({
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (dependencyId: string) =>
-      deleteDependency(projectId, dependencyId, {
-        headers: { "Idempotency-Key": newIdempotencyKey() },
+    mutationFn: (edge: { dependencyId: string; revision: number }) =>
+      deleteDependency(projectId, edge.dependencyId, {
+        headers: { "Idempotency-Key": newIdempotencyKey(), "If-Match": `"${edge.revision}"` },
       }),
     onSuccess: () => {
       onSuccess();
@@ -70,7 +75,7 @@ export function GraphActions({
 
   const handleRemoveConfirm = () => {
     if (!removeEdge) return;
-    deleteMutation.mutate(removeEdge.dependencyId);
+    deleteMutation.mutate(removeEdge);
   };
 
   /* v8 ignore start -- dialog close with reset; covered by E2E */

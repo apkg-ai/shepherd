@@ -5,9 +5,9 @@ use std::sync::Arc;
 use shepherd_core::commands::{CommandContext, IdentityPaths};
 use shepherd_core::error::DomainError;
 use shepherd_core::model::{
-    Actor, ActorKind, AgentCreate, Capability, Clock, CommandId, GoalCreate, ProjectCreate,
-    ProjectId, ReviewPolicy, SecretString, TaskCreate, TaskId, TaskPatch, TaskTypePatch, TestClock,
-    base_allow, require_capability,
+    Actor, ActorId, ActorKind, AgentCreate, Capability, Clock, CommandId, GoalCreate,
+    ProjectCreate, ProjectId, ReviewPolicy, SecretString, TaskCreate, TaskId, TaskPatch,
+    TaskTypePatch, TestClock, base_allow, require_capability,
 };
 use shepherd_core::storage::{Store, open, testing};
 use sqlx::sqlite::SqliteConnectOptions;
@@ -33,7 +33,6 @@ impl Fixture {
             idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
             request_hash: Some("test-request".into()),
             expected_revision: None,
-            now,
         }
     }
 
@@ -69,6 +68,18 @@ async fn count(conn: &mut SqliteConnection, table: &str) -> i64 {
         .fetch_one(conn)
         .await
         .unwrap()
+}
+
+// The seeded System actor is not an identity anyone registered.
+async fn registered_actors(conn: &mut SqliteConnection, revoked: Option<bool>) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM actors WHERE id != ?1 AND revoked = coalesce(?2, revoked)",
+    )
+    .bind(ActorId::SYSTEM.to_string())
+    .bind(revoked)
+    .fetch_one(conn)
+    .await
+    .unwrap()
 }
 
 async fn revision_of(conn: &mut SqliteConnection, table: &str, id: Uuid) -> i64 {
@@ -110,7 +121,7 @@ async fn agent_cannot_forge_owner_role_in_body() {
         .unwrap_err();
     assert!(matches!(err, DomainError::Forbidden(_)));
     let mut conn = f.independent_connection().await;
-    assert_eq!(count(&mut conn, "actors").await, 2);
+    assert_eq!(registered_actors(&mut conn, None).await, 2);
     assert_eq!(count(&mut conn, "credentials").await, 2);
     let audit_targets: i64 =
         sqlx::query_scalar("SELECT count(*) FROM security_audit WHERE action = 'createAgent'")
@@ -152,11 +163,8 @@ async fn agent_cannot_create_or_revoke_agents() {
         .unwrap_err();
     assert!(matches!(err, DomainError::Forbidden(_)));
     let mut conn = f.independent_connection().await;
-    assert_eq!(count(&mut conn, "actors").await, 3);
-    let revoked: i64 = sqlx::query_scalar("SELECT count(*) FROM actors WHERE revoked = 1")
-        .fetch_one(&mut conn)
-        .await
-        .unwrap();
+    assert_eq!(registered_actors(&mut conn, None).await, 3);
+    let revoked = registered_actors(&mut conn, Some(true)).await;
     assert_eq!(revoked, 0);
     assert_eq!(count(&mut conn, "idempotency").await, 0);
 }
@@ -286,10 +294,7 @@ async fn same_key_different_actor_does_not_replay_foreign_response() {
     assert!(!second.is_replay());
     let mut conn = f.independent_connection().await;
     assert_eq!(count(&mut conn, "idempotency").await, 2);
-    let revoked: i64 = sqlx::query_scalar("SELECT count(*) FROM actors WHERE revoked = 1")
-        .fetch_one(&mut conn)
-        .await
-        .unwrap();
+    let revoked = registered_actors(&mut conn, Some(true)).await;
     assert_eq!(revoked, 2);
 }
 
@@ -314,10 +319,7 @@ async fn revoked_agent_token_is_unauthorized_everywhere() {
         DomainError::Unauthenticated
     ));
     assert!(matches!(
-        f.store
-            .login_browser(&grant.token, f.clock.now())
-            .await
-            .unwrap_err(),
+        f.store.login_browser(&grant.token).await.unwrap_err(),
         DomainError::Unauthenticated
     ));
 }
@@ -400,7 +402,7 @@ async fn browser_session_expires_at_fixed_12h_without_sliding() {
     let f = fixture().await;
     f.owner().await;
     let token = SecretString::new(std::fs::read_to_string(f.paths().owner_token()).unwrap());
-    let login = f.store.login_browser(&token, f.clock.now()).await.unwrap();
+    let login = f.store.login_browser(&token).await.unwrap();
     let expiry = login.session.expires_at;
     assert_eq!(
         expiry,

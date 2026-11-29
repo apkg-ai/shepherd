@@ -1,11 +1,13 @@
 #![forbid(unsafe_code)]
 
 pub mod error;
+mod secrets;
+mod sse;
 pub mod streaming;
 pub mod transport;
 
-// The generated module trips these style lints by design.
-#[allow(clippy::collapsible_if, clippy::double_must_use)]
+// Generated style lints by design; `secrets` shadows the credential-bearing types.
+#[allow(clippy::collapsible_if, clippy::double_must_use, dead_code)]
 mod generated;
 
 use std::path::Path;
@@ -16,7 +18,13 @@ use serde::de::DeserializeOwned;
 use uuid::Uuid;
 
 pub use error::Error;
-pub use generated::types;
+
+/// Contract wire types; the credential-bearing ones redact their secret in Debug.
+pub mod types {
+    pub use crate::generated::types::*;
+    // Explicit imports shadow the generated glob's versions of these names.
+    pub use crate::secrets::{AgentToken, BrowserSession, ClaimGrant, SessionLogin};
+}
 pub use streaming::{EventStream, EventStreamItem};
 pub use transport::{CallOptions, DEFAULT_BASE_URL, Secret, load_token_file};
 

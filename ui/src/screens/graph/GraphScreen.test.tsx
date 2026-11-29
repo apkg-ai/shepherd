@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   sessionHandler,
   projectHandler,
@@ -19,6 +19,8 @@ import {
   makeGraph,
 } from "../../test/fixtures";
 import { renderRoute } from "../../test/test-utils";
+import { FakeWorker } from "../../test/fakeWorker";
+import { INLINE_LIMIT } from "../../lib/useGraphLayout";
 
 const project = makeProject({ id: "p1", name: "Test Project" });
 const goal = makeGoal({ id: "g1", project_id: "p1", title: "Test Goal" });
@@ -60,12 +62,13 @@ describe("GraphScreen", () => {
     expect(screen.getByRole("button", { name: "List view" })).toBeInTheDocument();
   });
 
-  it("shows empty state when graph has no nodes", async () => {
+  it("leaves an empty graph to the scope's own empty state", async () => {
     renderRoute("/projects/p1/goals/g1", {
       handlers: [...baseHandlers, epicListHandler(epics), goalGraphHandler(emptyGraph)],
     });
 
-    expect(await screen.findByText("No items to display")).toBeInTheDocument();
+    expect(await screen.findByText("No epics yet")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Graph controls" })).not.toBeInTheDocument();
   });
 
   it("toggles between graph and list views", async () => {
@@ -153,5 +156,31 @@ describe("GraphScreen", () => {
     expect(await screen.findByRole("group", { name: "Filter by status" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Node A/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Node B/ })).toBeInTheDocument();
+  });
+});
+
+// Last in the file: the layout module keeps its worker for the file's lifetime.
+describe("GraphScreen with a graph above the inline layout limit", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows the list while the graph lays out off the main thread, then the graph", async () => {
+    FakeWorker.instances = [];
+    vi.stubGlobal("Worker", FakeWorker);
+    const nodes = Array.from({ length: INLINE_LIMIT }, (_, i) =>
+      makeGraphNode({ id: `big${i}`, title: `Big ${i}` }),
+    );
+    const large = makeGraph({ level: "epic", scope_id: "g1", nodes, dependencies: [] });
+    renderRoute("/projects/p1/goals/g1", {
+      handlers: [...baseHandlers, epicListHandler(epics), goalGraphHandler(large)],
+    });
+
+    expect(await screen.findByText("Laying out the graph…")).toHaveAttribute("role", "status");
+    expect(await screen.findByText("Node A")).toBeInTheDocument();
+    expect(screen.queryByTestId("graph-canvas")).not.toBeInTheDocument();
+
+    await act(async () => FakeWorker.instances[0]!.respond());
+
+    expect(await screen.findByTestId("graph-canvas")).toBeInTheDocument();
+    expect(screen.queryByText("Laying out the graph…")).not.toBeInTheDocument();
   });
 });

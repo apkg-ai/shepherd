@@ -587,3 +587,172 @@ async fn replayed_claim_with_failing_context_keeps_the_original_lease() {
     assert_eq!(active["items"][0]["id"], grant["claim"]["id"], "{active}");
     assert_eq!(active["items"][0]["status"], "active");
 }
+
+#[tokio::test]
+async fn the_sweeper_closes_lapsed_claims_batch_after_batch() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    w.clock.advance(chrono::TimeDelta::hours(1));
+
+    // A batch of one comes back full, so the loop runs a second, empty one.
+    let closed = shepherd_server::sweeper::sweep_expired_claims(&w.store, 1)
+        .await
+        .unwrap();
+    assert_eq!(closed, 1);
+    let status: String = sqlx::query_scalar("SELECT status FROM claims WHERE id = ?1")
+        .bind(grant["claim"]["id"].as_str().unwrap())
+        .fetch_one(w.store.pool())
+        .await
+        .unwrap();
+    assert_eq!(status, "expired");
+}
+
+#[tokio::test]
+async fn a_sql_revision_bump_past_the_int32_limit_rolls_the_command_back() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    sqlx::query("UPDATE tasks SET revision = ?1 WHERE id = ?2")
+        .bind(i32::MAX)
+        .bind(&h.task)
+        .execute(w.store.pool())
+        .await
+        .unwrap();
+
+    // Claiming bumps the task in SQL rather than through Revision::next.
+    let (status, _, body) = w
+        .owner(Method::POST, &claims_path(&h.project, &h.task))
+        .idempotency()
+        .if_match(i32::MAX.into())
+        .json(json!({ "phase": "execute" }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "invalid_state");
+    let claims: i64 = sqlx::query_scalar("SELECT count(*) FROM claims")
+        .fetch_one(w.store.pool())
+        .await
+        .unwrap();
+    assert_eq!(claims, 0);
+}
+
+#[tokio::test]
+async fn listing_claims_of_an_unknown_project_is_404_before_cursor_checks() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let (status, _, body) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/claims", h.project),
+        )
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let unknown = fresh_key();
+    for query in ["", "?cursor=not-a-cursor"] {
+        let (status, _, body) = w
+            .owner(
+                Method::GET,
+                &format!("/api/v1/projects/{unknown}/claims{query}"),
+            )
+            .send(&w.app)
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{query}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn the_largest_context_that_succeeds_fits_the_wire_budget() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let (status, _, planned) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/tasks", h.project),
+        )
+        .idempotency()
+        .json(json!({
+            "epic_id": h.epic,
+            "title": "Planned",
+            "type_key": "code",
+            "planning_required": true,
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{planned}");
+    let task = planned["id"].as_str().unwrap().to_string();
+    let (status, _, document) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/documents", h.project),
+        )
+        .idempotency()
+        .json(json!({
+            "owner_kind": "task",
+            "owner_id": task,
+            "kind": "plan",
+            "title": "Plan",
+            "body": "seed",
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{document}");
+    let revision = document["latest_revision_id"].as_str().unwrap().to_string();
+    let (status, _, selected) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/tasks/{task}/plan", h.project),
+        )
+        .idempotency()
+        .if_match(planned["revision"].as_i64().unwrap())
+        .json(json!({ "document_revision_id": revision }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{selected}");
+
+    // The audit's probe: resize the pinned plan offline and read the context.
+    let context_at = async |scalars: usize| {
+        sqlx::query("UPDATE document_revisions SET body = ?1 WHERE id = ?2")
+            .bind("\u{1F980}".repeat(scalars))
+            .bind(&revision)
+            .execute(w.store.pool())
+            .await
+            .unwrap();
+        w.owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/tasks/{task}/context", h.project),
+        )
+        .send_raw(&w.app)
+        .await
+    };
+    let (mut fits, mut overflows) = (0, 65_536);
+    while overflows - fits > 1 {
+        let middle = (fits + overflows) / 2;
+        match context_at(middle).await.0 {
+            StatusCode::OK => fits = middle,
+            StatusCode::UNPROCESSABLE_ENTITY => overflows = middle,
+            other => panic!("unexpected {other} at {middle} scalars"),
+        }
+    }
+    let (status, body) = context_at(fits).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        body.len() <= shepherd_core::queries::CONTEXT_BUDGET_BYTES,
+        "{} bytes at {fits} scalars",
+        body.len()
+    );
+}
+
+#[tokio::test]
+async fn the_sweeper_stops_once_shutdown_fires() {
+    let w = world().await;
+    let shutdown = shepherd_server::shutdown::Shutdown::default();
+    let sweeper = shepherd_server::sweeper::spawn_claim_sweeper(w.store.clone(), shutdown.clone());
+    shutdown.trigger();
+    tokio::time::timeout(std::time::Duration::from_secs(5), sweeper)
+        .await
+        .expect("the sweeper must stop on shutdown")
+        .unwrap();
+}

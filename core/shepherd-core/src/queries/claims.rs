@@ -2,10 +2,11 @@ use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
 
 use crate::error::DomainError;
 use crate::model::{Claim, ClaimPhase, ClaimStatus, ProjectId, TaskId};
-use crate::storage::Store;
+use crate::queries::hierarchy::project_exists;
 use crate::storage::rows::{format_ts, parse_ts, parse_uuid};
+use crate::storage::{StorageError, Store};
 
-use super::{ListParams, Page, decode_after, effective_limit, encode_cursor, split_page};
+use super::{Keyset, ListParams, Page, decode_after, effective_limit, encode_cursor, split_page};
 
 #[derive(Debug, Clone, Default)]
 pub struct ClaimListFilters {
@@ -54,15 +55,13 @@ pub(crate) fn claim_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Claim, Dom
         id: parse_uuid("claims.id", &id)?,
         task_id: TaskId::from_uuid(parse_uuid("claims.task_id", &task_id)?),
         actor_id: crate::model::ActorId::from_uuid(parse_uuid("claims.actor_id", &actor_id)?),
-        phase: ClaimPhase::parse(&phase).ok_or_else(|| {
-            crate::storage::StorageError::Corrupt(format!("claims.phase: {phase}"))
-        })?,
+        phase: ClaimPhase::parse(&phase)
+            .ok_or_else(|| StorageError::Corrupt(format!("claims.phase: {phase}")))?,
         submission_ids,
         acquired_at: parse_ts("claims.acquired_at", &acquired_at)?,
         expires_at: parse_ts("claims.expires_at", &expires_at)?,
-        status: ClaimStatus::parse(&effective_status).ok_or_else(|| {
-            crate::storage::StorageError::Corrupt(format!("claims.status: {effective_status}"))
-        })?,
+        status: ClaimStatus::parse(&effective_status)
+            .ok_or_else(|| StorageError::Corrupt(format!("claims.status: {effective_status}")))?,
         task_revision,
         plan_revision_ids,
     })
@@ -76,6 +75,10 @@ pub(crate) async fn list_claims(
     now_ts: &str,
 ) -> Result<Page<Claim>, DomainError> {
     let limit = effective_limit(params)?;
+    // Route membership before cursor validity (plan/04): an unknown project is 404.
+    if !project_exists(&mut *conn, project).await? {
+        return Err(DomainError::NotFound);
+    }
     let filter = claims_filter(project, filters);
     let after = decode_after(params, "listClaims", &filter)?;
 
@@ -87,11 +90,9 @@ pub(crate) async fn list_claims(
         .push_bind(now_ts.to_string())
         .push(
             " THEN 'expired' ELSE status END AS effective_status, \
-               task_revision, plan_revision_id FROM claims WHERE task_id IN \
-               (SELECT id FROM tasks WHERE project_id = ",
+               task_revision, plan_revision_id FROM claims WHERE project_id = ",
         )
-        .push_bind(project.to_string())
-        .push(")");
+        .push_bind(project.to_string());
 
     if let Some(task_id) = &filters.task_id {
         builder
@@ -109,19 +110,7 @@ pub(crate) async fn list_claims(
     if let Some(phase) = &filters.phase {
         builder.push(" AND phase = ").push_bind(phase.as_str());
     }
-    if let Some((acquired_at, id)) = &after {
-        builder
-            .push(" AND (acquired_at > ")
-            .push_bind(acquired_at.clone())
-            .push(" OR (acquired_at = ")
-            .push_bind(acquired_at.clone())
-            .push(" AND id > ")
-            .push_bind(id.clone())
-            .push("))");
-    }
-    builder
-        .push(" ORDER BY acquired_at ASC, id ASC LIMIT ")
-        .push_bind(limit + 1);
+    Keyset::ascending("acquired_at", "id").push_page(&mut builder, " AND ", &after, limit);
 
     let rows = builder.build().fetch_all(&mut *conn).await?;
     let items = rows
@@ -146,15 +135,9 @@ impl Store {
         params: &ListParams,
     ) -> Result<Page<Claim>, DomainError> {
         let now_ts = format_ts(&self.clock().now());
-        let mut tx = self
-            .pool()
-            .begin()
-            .await
-            .map_err(crate::storage::StorageError::from)?;
+        let mut tx = self.read_transaction().await?;
         let page = list_claims(&mut tx, project, filters, params, &now_ts).await?;
-        tx.commit()
-            .await
-            .map_err(crate::storage::StorageError::from)?;
+        tx.commit().await.map_err(StorageError::from)?;
         Ok(page)
     }
 }

@@ -2,6 +2,7 @@ mod archive;
 mod claims;
 mod content;
 mod dependencies;
+mod expiry;
 mod hierarchy;
 mod identity;
 mod reports;
@@ -27,7 +28,7 @@ use crate::model::{
 use crate::queries::hierarchy::{epic_row, goal_row, project_archived, task_row};
 use crate::queries::history::high_water;
 use crate::storage::rows::format_ts;
-use crate::storage::{IdempotencyAad, StorageError, Store, rows};
+use crate::storage::{EventNotice, IdempotencyAad, StorageError, Store, rows};
 
 #[derive(Debug, Clone)]
 pub struct CommandContext {
@@ -39,22 +40,25 @@ pub struct CommandContext {
     /// idempotent commands, absent on non-replayable ones.
     pub request_hash: Option<String>,
     pub expected_revision: Option<i64>,
-    pub now: DateTime<Utc>,
 }
 
 impl CommandContext {
-    /// append_events reads only the actor, command id and timestamp; the
-    /// idempotency fields are irrelevant to event rows.
-    pub(crate) fn for_events(actor: Actor, command_id: CommandId, now: DateTime<Utc>) -> Self {
-        Self {
-            actor,
-            command_id,
-            idempotency_key: Uuid::nil(),
-            request_hash: None,
-            expected_revision: None,
+    pub(crate) fn stamp(&self, now: DateTime<Utc>) -> Stamp {
+        Stamp {
+            actor_id: self.actor.id,
+            command_id: self.command_id,
             now,
         }
     }
+}
+
+/// Who performs a write and when. `now` is read once the write lock is held,
+/// so expiry checks see the time the command runs, not when it was sent.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Stamp {
+    pub(crate) actor_id: ActorId,
+    pub(crate) command_id: CommandId,
+    pub(crate) now: DateTime<Utc>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -89,21 +93,14 @@ impl<T> Replay<T> {
 impl Store {
     pub(crate) async fn domain_transaction<T, F>(&self, command: F) -> Result<T, DomainError>
     where
-        F: for<'t> FnOnce(&'t mut Transaction<'static, Sqlite>) -> DomainTxFuture<'t, T>,
+        F: for<'t> FnOnce(
+            &'t mut Transaction<'static, Sqlite>,
+            DateTime<Utc>,
+        ) -> DomainTxFuture<'t, T>,
     {
-        let mut tx = self.begin_command().await?;
-        match command(&mut tx).await {
-            Ok(value) => {
-                let high = high_water(&mut tx).await?;
-                tx.commit().await.map_err(StorageError::from)?;
-                self.notify_events(high);
-                Ok(value)
-            }
-            Err(err) => {
-                tx.rollback().await.ok();
-                Err(err)
-            }
-        }
+        let (mut tx, now, before) = self.begin_write().await?;
+        let outcome = command(&mut tx, now).await;
+        self.finish_write(tx, before, outcome).await
     }
 
     // Plan/05 command algorithm step 2: revocation check strictly before the
@@ -117,24 +114,44 @@ impl Store {
     ) -> Result<Replay<T>, DomainError>
     where
         T: serde::Serialize + serde::de::DeserializeOwned,
-        F: for<'t> FnOnce(&'t mut Transaction<'static, Sqlite>) -> DomainTxFuture<'t, T>,
+        F: for<'t> FnOnce(
+            &'t mut Transaction<'static, Sqlite>,
+            DateTime<Utc>,
+        ) -> DomainTxFuture<'t, T>,
     {
+        let (mut tx, now, before) = self.begin_write().await?;
+        let outcome = self
+            .idempotent_body(&mut tx, now, ctx, request_hash, response_status, command)
+            .await;
+        self.finish_write(tx, before, outcome).await
+    }
+
+    async fn begin_write(
+        &self,
+    ) -> Result<(Transaction<'static, Sqlite>, DateTime<Utc>, EventId), DomainError> {
         let mut tx = self.begin_command().await?;
-        match self
-            .idempotent_body(&mut tx, ctx, request_hash, response_status, command)
-            .await
-        {
-            Ok(value) => {
-                let high = high_water(&mut tx).await?;
-                tx.commit().await.map_err(StorageError::from)?;
-                self.notify_events(high);
-                Ok(value)
-            }
+        let now = self.clock().now();
+        let before = high_water(&mut tx).await?;
+        Ok((tx, now, before))
+    }
+
+    async fn finish_write<T>(
+        &self,
+        mut tx: Transaction<'static, Sqlite>,
+        before: EventId,
+        outcome: Result<T, DomainError>,
+    ) -> Result<T, DomainError> {
+        let value = match outcome {
+            Ok(value) => value,
             Err(err) => {
                 tx.rollback().await.ok();
-                Err(err)
+                return Err(err);
             }
-        }
+        };
+        let notices = new_event_notices(&mut tx, before).await?;
+        tx.commit().await.map_err(StorageError::from)?;
+        self.notify_events(notices);
+        Ok(value)
     }
 
     /// Same transactional semantics as idempotent_transaction, for commands
@@ -151,6 +168,7 @@ impl Store {
         T: serde::Serialize + serde::de::DeserializeOwned,
         F: for<'t> FnOnce(
             &'t mut Transaction<'static, Sqlite>,
+            DateTime<Utc>,
         ) -> DomainTxFuture<'t, CommandResult<T>>,
     {
         let request_hash = ctx.request_hash.as_deref().ok_or_else(|| {
@@ -167,6 +185,7 @@ impl Store {
     async fn idempotent_body<T, F>(
         &self,
         tx: &mut Transaction<'static, Sqlite>,
+        now: DateTime<Utc>,
         ctx: &CommandContext,
         request_hash: &str,
         response_status: i64,
@@ -174,7 +193,10 @@ impl Store {
     ) -> Result<Replay<T>, DomainError>
     where
         T: serde::Serialize + serde::de::DeserializeOwned,
-        F: for<'t> FnOnce(&'t mut Transaction<'static, Sqlite>) -> DomainTxFuture<'t, T>,
+        F: for<'t> FnOnce(
+            &'t mut Transaction<'static, Sqlite>,
+            DateTime<Utc>,
+        ) -> DomainTxFuture<'t, T>,
     {
         live_actor(tx, &ctx.actor.id).await?;
         let aad = IdempotencyAad {
@@ -183,7 +205,7 @@ impl Store {
             request_hash,
         };
         if let Some(record) =
-            rows::get_idempotency(&mut **tx, &ctx.actor.id, &ctx.idempotency_key, ctx.now).await?
+            rows::get_idempotency(&mut **tx, &ctx.actor.id, &ctx.idempotency_key, now).await?
         {
             if record.request_hash != request_hash {
                 return Err(DomainError::IdempotencyConflict);
@@ -193,7 +215,7 @@ impl Store {
                 .map_err(|err| StorageError::Corrupt(format!("idempotency response: {err}")))?;
             return Ok(Replay::Replayed(value));
         }
-        let value = command(tx).await?;
+        let value = command(tx, now).await?;
         let plaintext = serde_json::to_vec(&value)
             .map_err(|err| StorageError::Corrupt(format!("idempotency response: {err}")))?;
         let sealed = self.codec().seal(&aad, &plaintext)?;
@@ -206,13 +228,35 @@ impl Store {
                 request_hash: request_hash.to_string(),
                 response_status,
                 sealed,
-                created_at: ctx.now,
-                expires_at: ctx.now + chrono::TimeDelta::days(IDEMPOTENCY_TTL_DAYS),
+                created_at: now,
+                expires_at: now + chrono::TimeDelta::days(IDEMPOTENCY_TTL_DAYS),
             },
         )
         .await?;
         Ok(Replay::Fresh(value))
     }
+}
+
+// Commands that append no events (logins, replays, no-ops) notify nobody,
+// and each project's subscribers hear only about their own project.
+async fn new_event_notices(
+    conn: &mut SqliteConnection,
+    before: EventId,
+) -> Result<Vec<EventNotice>, DomainError> {
+    let rows: Vec<(String, EventId)> =
+        sqlx::query_as("SELECT project_id, MAX(id) FROM events WHERE id > ?1 GROUP BY project_id")
+            .bind(before)
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(StorageError::from)?;
+    rows.into_iter()
+        .map(|(project, last_event_id)| {
+            Ok(EventNotice {
+                project_id: ProjectId::from_uuid(rows::parse_uuid("events.project_id", &project)?),
+                last_event_id,
+            })
+        })
+        .collect()
 }
 
 // Authenticated callers are rechecked inside the transaction (plan/05).
@@ -648,16 +692,20 @@ impl PendingEvent {
 pub(crate) async fn append_events(
     conn: &mut SqliteConnection,
     project_id: &ProjectId,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     action: &'static str,
     reason: &str,
     mut events: Vec<PendingEvent>,
 ) -> Result<Vec<EventId>, DomainError> {
     // Deterministic order within a command: resource kind, then UUID (plan/08).
     events.sort_by_key(|event| (event.kind_rank, event.resource_id));
-    let occurred_at = format_ts(&ctx.now);
+    let occurred_at = format_ts(&stamp.now);
     let mut ids = Vec::with_capacity(events.len());
     for event in &events {
+        // SQL `revision + 1` writes bypass Revision::next; every bump lands here.
+        if event.resource_revision > Revision::MAX.value() {
+            return Err(Revision::limit_reached());
+        }
         let affected: Vec<String> = event.affected_ids.iter().map(Uuid::to_string).collect();
         let affected_json = serde_json::to_string(&affected)
             .map_err(|err| StorageError::Corrupt(err.to_string()))?;
@@ -669,8 +717,8 @@ pub(crate) async fn append_events(
         .bind(action)
         .bind(reason)
         .bind(project_id.to_string())
-        .bind(ctx.actor.id.to_string())
-        .bind(ctx.command_id.to_string())
+        .bind(stamp.actor_id.to_string())
+        .bind(stamp.command_id.to_string())
         .bind(event.event_type)
         .bind(event.resource_id.to_string())
         .bind(event.resource_revision)
@@ -684,438 +732,7 @@ pub(crate) async fn append_events(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn claim_scope_filters_name_each_tables_actor_column() {
-        let now = "2026-09-14T00:00:00Z".parse().unwrap();
-        let scope = ClaimScope::Actor(ActorId::generate(now));
-        assert_eq!(scope.claim_filter(), "actor_id = ?1");
-        assert_eq!(scope.submission_filter(), "producer_id = ?1");
-        let scope = ClaimScope::Task(TaskId::generate(now));
-        assert_eq!(scope.claim_filter(), scope.submission_filter());
-    }
-
-    #[test]
-    fn revision_checks_follow_the_precondition_contract() {
-        assert!(require_revision(Some(1), Revision::INITIAL).is_ok());
-        assert!(matches!(
-            require_revision(None, Revision::INITIAL),
-            Err(DomainError::PreconditionRequired)
-        ));
-        assert!(matches!(
-            require_revision(Some(2), Revision::INITIAL),
-            Err(DomainError::RevisionConflict {
-                expected: 2,
-                actual: 1
-            })
-        ));
-    }
-
-    #[test]
-    fn pending_events_sort_by_kind_then_uuid() {
-        let now = "2026-09-14T00:00:00Z".parse().unwrap();
-        let project = ProjectId::generate(now);
-        let first_type = TaskTypeId::generate(now);
-        let second_type = TaskTypeId::generate(now);
-        let task = TaskId::generate(now);
-        let document = DocumentId::generate(now);
-        let mut events = [
-            PendingEvent::document(document, Revision::INITIAL, task.as_uuid()),
-            PendingEvent::submission(Uuid::nil(), 1, task),
-            PendingEvent::claim(Uuid::nil(), 1, task),
-            PendingEvent::task_type(second_type, Revision::INITIAL),
-            PendingEvent::task_type(first_type, Revision::INITIAL),
-            PendingEvent::project(project, Revision::INITIAL),
-        ];
-        events.sort_by_key(|event| (event.kind_rank, event.resource_id));
-        assert_eq!(events[0].event_type, "project.changed");
-        assert_eq!(events[1].resource_id, first_type.as_uuid());
-        assert_eq!(events[2].resource_id, second_type.as_uuid());
-        assert_eq!(events[3].event_type, "claim.changed");
-        assert_eq!(events[4].event_type, "submission.changed");
-        assert_eq!(events[5].event_type, "document.changed");
-    }
-
-    #[test]
-    fn claim_and_submission_events_reference_the_owning_task() {
-        let now = "2026-09-14T00:00:00Z".parse().unwrap();
-        let task = TaskId::generate(now);
-        let claim = PendingEvent::claim(Uuid::nil(), 7, task);
-        assert_eq!(claim.resource_revision, 7);
-        assert_eq!(claim.affected_ids, vec![task.as_uuid()]);
-        let submission = PendingEvent::submission(Uuid::nil(), 2, task);
-        assert_eq!(submission.resource_revision, 2);
-        assert_eq!(submission.affected_ids, vec![task.as_uuid()]);
-    }
-
-    #[test]
-    fn document_events_reference_the_owning_entity() {
-        let now = "2026-09-14T00:00:00Z".parse().unwrap();
-        let document = DocumentId::generate(now);
-        let owner = TaskId::generate(now).as_uuid();
-        let event = PendingEvent::document(document, Revision::INITIAL.next(), owner);
-        assert_eq!(event.event_type, "document.changed");
-        assert_eq!(event.resource_id, document.as_uuid());
-        assert_eq!(event.resource_revision, 2);
-        assert_eq!(event.affected_ids, vec![owner]);
-    }
-}
+mod tests;
 
 #[cfg(test)]
-mod db_tests {
-    use std::sync::Arc;
-
-    use uuid::Uuid;
-
-    use super::*;
-    use crate::model::{
-        ActorId, ActorKind, Clock, EpicCreate, EpicId, GoalCreate, ProjectCreate, TaskCreate,
-        TaskId, TestClock,
-    };
-    use crate::storage::open;
-    use crate::storage::rows::insert_actor;
-    use crate::storage::testing::{store_options, test_clock};
-
-    struct Fixture {
-        _dir: tempfile::TempDir,
-        clock: Arc<TestClock>,
-        store: Store,
-        owner: Actor,
-        project: ProjectId,
-        epic: EpicId,
-        task_a: TaskId,
-        task_b: TaskId,
-    }
-
-    fn ctx(actor: &Actor, clock: &TestClock) -> CommandContext {
-        CommandContext {
-            actor: actor.clone(),
-            command_id: CommandId::generate(clock.now()),
-            idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
-            request_hash: Some("test-request".into()),
-            expected_revision: None,
-            now: clock.now(),
-        }
-    }
-
-    async fn fixture() -> Fixture {
-        let dir = tempfile::tempdir().unwrap();
-        let clock = test_clock();
-        let store = open(store_options(dir.path(), "shepherd.db", clock.clone()))
-            .await
-            .unwrap();
-        let owner = Actor {
-            id: ActorId::generate(clock.now()),
-            kind: ActorKind::Human,
-            label: "owner".to_string(),
-            revoked: false,
-            created_at: clock.now(),
-        };
-        let registered = owner.clone();
-        store
-            .command_transaction(|tx| Box::pin(async move { insert_actor(tx, &registered).await }))
-            .await
-            .unwrap();
-        let project = store
-            .create_project(
-                ctx(&owner, &clock),
-                ProjectCreate {
-                    name: "P".to_string(),
-                    ..Default::default()
-                },
-            )
-            .await
-            .unwrap()
-            .value
-            .id;
-        let goal = store
-            .create_goal(
-                ctx(&owner, &clock),
-                project,
-                GoalCreate {
-                    title: "G".to_string(),
-                    description: None,
-                },
-            )
-            .await
-            .unwrap()
-            .value
-            .id;
-        let epic = store
-            .create_epic(
-                ctx(&owner, &clock),
-                project,
-                goal,
-                EpicCreate {
-                    title: "E".to_string(),
-                    description: None,
-                },
-            )
-            .await
-            .unwrap()
-            .value
-            .id;
-        let mut tasks = Vec::new();
-        for title in ["A", "B"] {
-            tasks.push(
-                store
-                    .create_task(
-                        ctx(&owner, &clock),
-                        project,
-                        epic,
-                        TaskCreate {
-                            title: title.to_string(),
-                            description: None,
-                            type_key: "code".to_string(),
-                            planning_required: None,
-                            plan_review: None,
-                            work_review: None,
-                        },
-                    )
-                    .await
-                    .unwrap()
-                    .value
-                    .id,
-            );
-        }
-        Fixture {
-            _dir: dir,
-            clock,
-            store,
-            owner,
-            project,
-            epic,
-            task_a: tasks[0],
-            task_b: tasks[1],
-        }
-    }
-
-    async fn seed_claim(f: &Fixture, task: TaskId, status: &str, expires_at: &str) -> String {
-        crate::storage::testing::seed_claim(
-            f.store.pool(),
-            task,
-            f.owner.id,
-            "execute",
-            status,
-            &format_ts(&f.clock.now()),
-            expires_at,
-        )
-        .await
-    }
-
-    async fn seed_submission(f: &Fixture, task: TaskId, status: &str) -> String {
-        crate::storage::testing::seed_submission(
-            f.store.pool(),
-            task,
-            f.owner.id,
-            status,
-            &format_ts(&f.clock.now()),
-        )
-        .await
-    }
-
-    async fn claim_row(f: &Fixture, id: &str) -> (String, Option<String>, String) {
-        sqlx::query_as("SELECT status, closed_at, close_reason FROM claims WHERE id = ?1")
-            .bind(id)
-            .fetch_one(f.store.pool())
-            .await
-            .unwrap()
-    }
-
-    #[tokio::test]
-    async fn revoke_active_claims_scopes_reconciles_expiry_and_skips_closed_rows() {
-        let f = fixture().await;
-        let now = format_ts(&f.clock.now());
-        let future = "2027-01-01T00:00:00.000Z";
-        let active_a = seed_claim(&f, f.task_a, "active", future).await;
-        let released_a = seed_claim(&f, f.task_a, "released", future).await;
-        let expired_b = seed_claim(&f, f.task_b, "active", "2020-01-01T00:00:00.000Z").await;
-
-        let task_a = f.task_a;
-        let stamp = now.clone();
-        let closed = f
-            .store
-            .domain_transaction(move |tx| {
-                Box::pin(async move {
-                    revoke_active_claims(tx, ClaimScope::Task(task_a), &stamp, "blocked").await
-                })
-            })
-            .await
-            .unwrap();
-        assert!(closed.expired.is_empty());
-        assert_eq!(closed.revoked.len(), 1);
-        assert_eq!(closed.revoked[0].id.to_string(), active_a);
-        assert_eq!(closed.revoked[0].task_id, f.task_a);
-        assert_eq!(closed.revoked[0].task_revision, 1);
-        let (status, closed_at, close_reason) = claim_row(&f, &active_a).await;
-        assert_eq!(
-            (status.as_str(), close_reason.as_str()),
-            ("revoked", "blocked")
-        );
-        assert_eq!(closed_at.as_deref(), Some(now.as_str()));
-        assert_eq!(claim_row(&f, &released_a).await.0, "released");
-        assert_eq!(claim_row(&f, &expired_b).await.0, "active");
-
-        // Plan/05 step 4: an already-expired lease is reconciled, never
-        // misattributed to the command reason.
-        let epic = f.epic;
-        let stamp = now.clone();
-        let closed = f
-            .store
-            .domain_transaction(move |tx| {
-                Box::pin(async move {
-                    revoke_active_claims(tx, ClaimScope::Epic(epic), &stamp, "cancelled").await
-                })
-            })
-            .await
-            .unwrap();
-        assert!(closed.revoked.is_empty());
-        assert_eq!(closed.expired.len(), 1);
-        assert_eq!(closed.expired[0].id.to_string(), expired_b);
-        assert_eq!(closed.expired[0].task_id, f.task_b);
-        let (status, closed_at, close_reason) = claim_row(&f, &expired_b).await;
-        assert_eq!((status.as_str(), close_reason.as_str()), ("expired", ""));
-        assert_eq!(closed_at.as_deref(), Some(now.as_str()));
-    }
-
-    #[tokio::test]
-    async fn withdraw_pending_submissions_bumps_and_skips_settled_rows() {
-        let f = fixture().await;
-        let now = format_ts(&f.clock.now());
-        let pending_a = seed_submission(&f, f.task_a, "pending").await;
-        let accepted_b = seed_submission(&f, f.task_b, "accepted").await;
-
-        let epic = f.epic;
-        let stamp = now.clone();
-        let withdrawn = f
-            .store
-            .domain_transaction(move |tx| {
-                Box::pin(async move {
-                    withdraw_pending_submissions(tx, ClaimScope::Epic(epic), &stamp, "cancelled")
-                        .await
-                })
-            })
-            .await
-            .unwrap();
-        assert_eq!(withdrawn.len(), 1);
-        assert_eq!(withdrawn[0].id.to_string(), pending_a);
-        assert_eq!(withdrawn[0].revision, 2);
-        assert_eq!(withdrawn[0].task_id, f.task_a);
-        let (status, revision, reason): (String, i64, String) = sqlx::query_as(
-            "SELECT status, revision, withdraw_reason FROM submissions WHERE id = ?1",
-        )
-        .bind(&pending_a)
-        .fetch_one(f.store.pool())
-        .await
-        .unwrap();
-        assert_eq!(
-            (status.as_str(), revision, reason.as_str()),
-            ("withdrawn", 2, "cancelled")
-        );
-        let untouched: String = sqlx::query_scalar("SELECT status FROM submissions WHERE id = ?1")
-            .bind(&accepted_b)
-            .fetch_one(f.store.pool())
-            .await
-            .unwrap();
-        assert_eq!(untouched, "accepted");
-    }
-
-    #[tokio::test]
-    async fn commits_notify_subscribers_with_the_last_event_id() {
-        let f = fixture().await;
-        let mut rx = f.store.subscribe_events();
-
-        // Plain domain transaction.
-        f.store
-            .create_goal(
-                ctx(&f.owner, &f.clock),
-                f.project,
-                crate::model::GoalCreate {
-                    title: "G2".into(),
-                    description: None,
-                },
-            )
-            .await
-            .unwrap();
-        let after_goal = rx.recv().await.unwrap();
-        assert_eq!(after_goal, f.store.event_high_water().await.unwrap());
-
-        // Idempotent transaction path notifies too.
-        crate::storage::testing::create_task_document(
-            &f.store,
-            &f.owner,
-            f.project,
-            f.task_a,
-            crate::model::DocumentKind::Note,
-        )
-        .await;
-        let after_document = rx.recv().await.unwrap();
-        assert_eq!(after_document, f.store.event_high_water().await.unwrap());
-        assert!(after_document > after_goal);
-    }
-
-    #[tokio::test]
-    async fn notifications_without_subscribers_do_not_fail_commits() {
-        let f = fixture().await;
-        // No subscriber exists; the commit must still succeed and persist.
-        let goal = f
-            .store
-            .create_goal(
-                ctx(&f.owner, &f.clock),
-                f.project,
-                crate::model::GoalCreate {
-                    title: "G2".into(),
-                    description: None,
-                },
-            )
-            .await
-            .unwrap()
-            .value;
-        let mut rx = f.store.subscribe_events();
-        assert!(
-            rx.try_recv().is_err(),
-            "no notification is buffered for a late subscriber"
-        );
-        let listed = f
-            .store
-            .list_goals(&f.project, &crate::queries::ListParams::default())
-            .await
-            .unwrap();
-        assert!(listed.items.iter().any(|g| g.id == goal.id));
-    }
-
-    #[tokio::test]
-    async fn append_events_persists_the_command_reason() {
-        let f = fixture().await;
-        let command = ctx(&f.owner, &f.clock);
-        let project = f.project;
-        let epic_event = PendingEvent::claim(Uuid::nil(), 1, f.task_a);
-        f.store
-            .domain_transaction(move |tx| {
-                Box::pin(async move {
-                    append_events(
-                        tx,
-                        &project,
-                        &command,
-                        "blockTask",
-                        "why not",
-                        vec![epic_event],
-                    )
-                    .await
-                })
-            })
-            .await
-            .unwrap();
-        let (action, reason, event_type): (String, String, String) =
-            sqlx::query_as("SELECT action, reason, type FROM events ORDER BY id DESC LIMIT 1")
-                .fetch_one(f.store.pool())
-                .await
-                .unwrap();
-        assert_eq!(
-            (action.as_str(), reason.as_str(), event_type.as_str()),
-            ("blockTask", "why not", "claim.changed")
-        );
-    }
-}
+mod db_tests;

@@ -4,8 +4,8 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
-  // Sourcemaps feed the e2e coverage collector (monocart).
-  build: { sourcemap: true },
+  // Maps feed the e2e coverage collector only; ServeDir would publish them in a normal build.
+  build: { sourcemap: Boolean(process.env["E2E_COVERAGE"]) },
   server: {
     proxy: {
       "/api": "http://127.0.0.1:7437",

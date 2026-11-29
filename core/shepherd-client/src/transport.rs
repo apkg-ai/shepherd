@@ -2,7 +2,7 @@ use std::fmt;
 use std::path::Path;
 use std::time::Duration;
 
-use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue};
+use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 use reqwest::{Method, StatusCode, Url};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -18,7 +18,8 @@ const RETRY_DELAYS_MS: [u64; 3] = [250, 500, 1000];
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Credential wrapper whose Debug output never contains the value.
-#[derive(Clone)]
+#[derive(Clone, serde::Deserialize)]
+#[serde(transparent)]
 pub struct Secret(String);
 
 impl Secret {
@@ -26,7 +27,8 @@ impl Secret {
         Self(value)
     }
 
-    pub(crate) fn expose(&self) -> &str {
+    /// The raw credential, for storing or sending it; never log it.
+    pub fn expose(&self) -> &str {
         &self.0
     }
 }
@@ -276,6 +278,12 @@ impl Transport {
             let can_retry = (attempt as usize) <= RETRY_DELAYS_MS.len();
             match request.send().await {
                 Ok(response) if response.status().is_success() => {
+                    if !is_event_stream(&response) {
+                        return Err(Error::Decode {
+                            status: response.status().as_u16(),
+                            message: "event stream response is not text/event-stream".into(),
+                        });
+                    }
                     tracing::debug!(path, attempt, "event stream connected");
                     return Ok(response);
                 }
@@ -299,6 +307,15 @@ impl Transport {
             }
         }
     }
+}
+
+fn is_event_stream(response: &reqwest::Response) -> bool {
+    response
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("text/event-stream"))
 }
 
 fn usage(message: impl Into<String>) -> Error {

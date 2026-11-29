@@ -65,7 +65,7 @@ impl Store {
             let digest = token_digest(&token);
             let command_id = CommandId::generate(now);
             let registered = owner.clone();
-            self.domain_transaction(move |tx| {
+            self.domain_transaction(move |tx, now| {
                 Box::pin(async move {
                     insert_actor(tx, &registered).await?;
                     insert_credential(tx, &registered.id, &digest, &now).await?;
@@ -136,7 +136,7 @@ impl Store {
         let command_id = CommandId::generate(now);
         let owner_id = actor.id;
         let rotated = self
-            .domain_transaction(move |tx| {
+            .domain_transaction(move |tx, now| {
                 Box::pin(async move {
                     sqlx::query(
                         "UPDATE credentials SET revoked_at = ?1 WHERE revoked_at IS NULL \

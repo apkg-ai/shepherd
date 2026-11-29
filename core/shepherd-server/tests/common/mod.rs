@@ -123,6 +123,19 @@ impl TestRequest {
         self
     }
 
+    pub async fn send_raw(self, app: &axum::Router) -> (StatusCode, axum::body::Bytes) {
+        let response = app
+            .clone()
+            .oneshot(self.builder.body(self.body).unwrap())
+            .await
+            .unwrap();
+        let status = response.status();
+        (
+            status,
+            response.into_body().collect().await.unwrap().to_bytes(),
+        )
+    }
+
     pub async fn send(self, app: &axum::Router) -> (StatusCode, HeaderMap, Value) {
         let response = app
             .clone()

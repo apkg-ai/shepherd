@@ -15,7 +15,7 @@ pub use hierarchy::{EpicListFilters, TaskListFilters};
 pub use history::{REPLAY_MAX_EVENTS, REPLAY_WINDOW_DAYS, ReplayOutcome, ResyncReason};
 pub use submissions::SubmissionListFilters;
 pub use views::{EpicView, TaskView};
-pub use work::{WorkFilters, WorkItem, WorkPhase};
+pub use work::{WorkFilters, WorkPhase};
 
 use std::sync::OnceLock;
 
@@ -96,32 +96,80 @@ fn push_page_clauses(
         builder.push(prefix).push("archived = 0");
         prefix = " AND ";
     }
-    push_keyset_tail(builder, prefix, after, limit);
+    BY_CREATED.push_page(builder, prefix, after, limit);
 }
 
-// The ascending keyset tail every list shares: cursor predicate, sort order,
-// and one extra row to learn whether a next page exists.
-pub(crate) fn push_keyset_tail(
-    builder: &mut QueryBuilder<Sqlite>,
-    prefix: &str,
-    after: &Option<(String, String)>,
-    limit: i64,
-) {
-    if let Some((created_at, id)) = after {
-        builder
-            .push(prefix)
-            .push("(created_at > ")
-            .push_bind(created_at.clone())
-            .push(" OR (created_at = ")
-            .push_bind(created_at.clone())
-            .push(" AND id > ")
-            .push_bind(id.clone())
-            .push("))");
-    }
-    builder
-        .push(" ORDER BY created_at ASC, id ASC LIMIT ")
-        .push_bind(limit + 1);
+/// Keyset pagination over `(sort, id)`. The row-value predicate lets SQLite
+/// seek straight to the cursor in the matching index; the expanded
+/// `a > x OR (a = x AND id > y)` form makes every later page rescan earlier rows.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Keyset {
+    sort: &'static str,
+    id: &'static str,
+    descending: bool,
 }
+
+impl Keyset {
+    pub(crate) const fn ascending(sort: &'static str, id: &'static str) -> Self {
+        Self {
+            sort,
+            id,
+            descending: false,
+        }
+    }
+
+    pub(crate) const fn descending(sort: &'static str, id: &'static str) -> Self {
+        Self {
+            sort,
+            id,
+            descending: true,
+        }
+    }
+
+    /// Resumes strictly after the cursor's `(sort, id)`, when there is one.
+    pub(crate) fn push_after(
+        self,
+        builder: &mut QueryBuilder<Sqlite>,
+        prefix: &str,
+        after: &Option<(String, String)>,
+    ) {
+        if let Some((sort_value, id_value)) = after {
+            let op = if self.descending { "<" } else { ">" };
+            builder
+                .push(format!("{prefix}({}, {}) {op} (", self.sort, self.id))
+                .push_bind(sort_value.clone())
+                .push(", ")
+                .push_bind(id_value.clone())
+                .push(")");
+        }
+    }
+
+    pub(crate) fn push_order(self, builder: &mut QueryBuilder<Sqlite>, limit: i64) {
+        let dir = if self.descending { "DESC" } else { "ASC" };
+        builder
+            .push(format!(
+                " ORDER BY {} {dir}, {} {dir} LIMIT ",
+                self.sort, self.id
+            ))
+            .push_bind(limit);
+    }
+
+    /// Cursor predicate, matching order, and one look-ahead row that tells
+    /// whether a next page exists.
+    pub(crate) fn push_page(
+        self,
+        builder: &mut QueryBuilder<Sqlite>,
+        prefix: &str,
+        after: &Option<(String, String)>,
+        limit: i64,
+    ) {
+        self.push_after(builder, prefix, after);
+        self.push_order(builder, limit + 1);
+    }
+}
+
+/// The order every list shares unless its contract says otherwise.
+pub(crate) const BY_CREATED: Keyset = Keyset::ascending("created_at", "id");
 
 pub(crate) fn split_page<T>(
     mut items: Vec<T>,
@@ -326,176 +374,4 @@ fn verify_cursor(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cursors_round_trip_their_sort_tuple() {
-        let id = Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)).to_string();
-        let filter = projects_filter(false);
-        let cursor = encode_cursor("listProjects", &filter, "2026-09-14T00:00:00.000Z", &id);
-        let (created_at, decoded_id) = decode_cursor(&cursor, "listProjects", &filter).unwrap();
-        assert_eq!(created_at, "2026-09-14T00:00:00.000Z");
-        assert_eq!(decoded_id, id);
-    }
-
-    #[test]
-    fn cursors_reject_endpoint_and_filter_mismatches() {
-        let id = Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)).to_string();
-        let cursor = encode_cursor(
-            "listProjects",
-            &projects_filter(false),
-            "2026-09-14T00:00:00.000Z",
-            &id,
-        );
-        assert!(matches!(
-            decode_cursor(&cursor, "listGoals", &projects_filter(false)),
-            Err(DomainError::InvalidCursor(_))
-        ));
-        assert!(matches!(
-            decode_cursor(&cursor, "listProjects", &projects_filter(true)),
-            Err(DomainError::InvalidCursor(_))
-        ));
-    }
-
-    #[test]
-    fn hmac_matches_rfc_4231_vectors() {
-        let hex = |tag: [u8; 32]| tag.iter().map(|b| format!("{b:02x}")).collect::<String>();
-        assert_eq!(
-            hex(hmac_sha256(&[0x0b; 20], b"Hi There")),
-            "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
-        );
-        assert_eq!(
-            hex(hmac_sha256(b"Jefe", b"what do ya want for nothing?")),
-            "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
-        );
-        // Key longer than the 64-byte block is hashed first.
-        assert_eq!(
-            hex(hmac_sha256(
-                &[0xaa; 131],
-                b"Test Using Larger Than Block-Size Key - Hash Key First"
-            )),
-            "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"
-        );
-    }
-
-    #[test]
-    fn tampered_cursors_are_invalid() {
-        let id = Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)).to_string();
-        let filter = projects_filter(false);
-        let cursor = encode_cursor("listProjects", &filter, "2026-09-14T00:00:00.000Z", &id);
-
-        // A valid cursor with a forged-but-valid sort tuple fails MAC verification.
-        let bytes = URL_SAFE_NO_PAD.decode(&cursor).unwrap();
-        let mut payload: CursorPayload = serde_json::from_slice(&bytes).unwrap();
-        payload.c = "2026-09-15T00:00:00.000Z".to_string();
-        payload.i = Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)).to_string();
-        let forged = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&payload).unwrap());
-
-        // Flip the last MAC character without recomputing the MAC.
-        let mut payload: CursorPayload = serde_json::from_slice(&bytes).unwrap();
-        let mut mac = payload.m.clone().into_bytes();
-        *mac.last_mut().unwrap() ^= 0x01;
-        payload.m = String::from_utf8(mac).unwrap();
-        let flipped = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&payload).unwrap());
-
-        // Truncate the MAC by one character.
-        let mut payload: CursorPayload = serde_json::from_slice(&bytes).unwrap();
-        payload.m.pop();
-        let truncated = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&payload).unwrap());
-
-        for tampered in [
-            "not base64url!".to_string(),
-            URL_SAFE_NO_PAD.encode(b"{\"v\":1}"),
-            URL_SAFE_NO_PAD.encode(b"plain text"),
-            format!("{cursor}=="),
-            cursor.chars().rev().collect::<String>(),
-            forged,
-            flipped,
-            truncated,
-        ] {
-            assert!(matches!(
-                decode_cursor(&tampered, "listProjects", &filter),
-                Err(DomainError::InvalidCursor(_))
-            ));
-        }
-    }
-
-    #[test]
-    fn rowid_cursors_round_trip_their_id() {
-        let filter = "project=p&resource=none";
-        let cursor = encode_rowid_cursor("listHistory", filter, 42);
-        assert_eq!(
-            decode_rowid_cursor(&cursor, "listHistory", filter).unwrap(),
-            42
-        );
-        assert!(matches!(
-            decode_rowid_cursor(&cursor, "listProjects", filter),
-            Err(DomainError::InvalidCursor(_))
-        ));
-        assert!(matches!(
-            decode_rowid_cursor(&cursor, "listHistory", "project=p&resource=other"),
-            Err(DomainError::InvalidCursor(_))
-        ));
-    }
-
-    #[test]
-    fn rowid_and_uuid_cursors_do_not_cross_decode() {
-        let filter = "project=p&resource=none";
-        let rowid_cursor = encode_rowid_cursor("listHistory", filter, 7);
-        assert!(matches!(
-            decode_cursor(&rowid_cursor, "listHistory", filter),
-            Err(DomainError::InvalidCursor(_))
-        ));
-        let id = Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)).to_string();
-        let uuid_cursor = encode_cursor("listHistory", filter, "2026-09-14T00:00:00.000Z", &id);
-        assert!(matches!(
-            decode_rowid_cursor(&uuid_cursor, "listHistory", filter),
-            Err(DomainError::InvalidCursor(_))
-        ));
-    }
-
-    #[test]
-    fn rowid_cursors_reject_non_positive_ids() {
-        let filter = "project=p&resource=none";
-        for bad in ["0", "-3", "abc", ""] {
-            let cursor = encode_cursor("listHistory", filter, "", bad);
-            assert!(matches!(
-                decode_rowid_cursor(&cursor, "listHistory", filter),
-                Err(DomainError::InvalidCursor(_))
-            ));
-        }
-    }
-
-    #[test]
-    fn split_page_truncates_and_encodes_the_last_returned_item() {
-        let page = split_page(vec![1, 2, 3, 4], 3, |n| format!("cursor-{n}"));
-        assert_eq!(page.items, vec![1, 2, 3]);
-        assert_eq!(page.next_cursor.as_deref(), Some("cursor-3"));
-    }
-
-    #[test]
-    fn split_page_omits_next_cursor_when_exhausted() {
-        let page = split_page(vec![1, 2, 3], 3, |n| format!("cursor-{n}"));
-        assert_eq!(page.items, vec![1, 2, 3]);
-        assert_eq!(page.next_cursor, None);
-    }
-
-    #[test]
-    fn limits_default_and_reject_out_of_range_values() {
-        let params = |limit| ListParams {
-            limit,
-            cursor: None,
-            include_archived: false,
-        };
-        assert_eq!(effective_limit(&params(None)).unwrap(), 50);
-        assert_eq!(effective_limit(&params(Some(1))).unwrap(), 1);
-        assert_eq!(effective_limit(&params(Some(200))).unwrap(), 200);
-        for out_of_range in [0, 201] {
-            assert!(matches!(
-                effective_limit(&params(Some(out_of_range))),
-                Err(DomainError::Validation { field: "limit", .. })
-            ));
-        }
-    }
-}
+mod tests;

@@ -10,7 +10,7 @@ import {
   problemResponse,
 } from "../../test/msw";
 import userEvent from "@testing-library/user-event";
-import { makeProject, makeGoal, makeEpic } from "../../test/fixtures";
+import { makeProject, makeGoal, makeEpic, makeGraph, makeGraphNode } from "../../test/fixtures";
 import { renderRoute } from "../../test/test-utils";
 
 const project = makeProject({ id: "p1", name: "Space Game" });
@@ -52,6 +52,21 @@ describe("GoalDetailScreen", () => {
     expect(screen.getByText("Epics will appear here once created.")).toBeInTheDocument();
   });
 
+  it("opens the graph of a goal whose epics are all archived", async () => {
+    renderRoute("/projects/p1/goals/g1", {
+      handlers: [
+        sessionHandler(),
+        projectHandler(project),
+        goalHandler(goal),
+        epicListHandler([]),
+        goalGraphHandler(makeGraph({ nodes: [makeGraphNode({ title: "Archived epic" })] })),
+      ],
+    });
+
+    expect(await screen.findByRole("button", { name: /List view/ })).toBeInTheDocument();
+    expect(screen.queryByText("No epics yet")).not.toBeInTheDocument();
+  });
+
   it("shows epic cards with status and task count in list view", async () => {
     const user = userEvent.setup();
     const epics = [
@@ -73,7 +88,15 @@ describe("GoalDetailScreen", () => {
       }),
     ];
     renderRoute("/projects/p1/goals/g1", {
-      handlers: [...baseHandlers, epicListHandler(epics)],
+      handlers: [
+        goalGraphHandler(
+          makeGraph({
+            nodes: epics.map((epic) => makeGraphNode({ id: epic.id, title: epic.title })),
+          }),
+        ),
+        ...baseHandlers,
+        epicListHandler(epics),
+      ],
     });
 
     await screen.findByRole("heading", { name: "Combat system" });

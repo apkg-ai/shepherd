@@ -127,6 +127,7 @@ describe("EligibilityPanel", () => {
         { code: "task_prerequisite", resource_id: "t1", message: "Blocked by task A" },
         { code: "epic_block", resource_id: "e1", message: "Epic is blocked" },
         { code: "wrong_phase", resource_id: "t2", message: "Wrong phase" },
+        { code: "claimed", resource_id: "c1", message: "Task is claimed" },
       ],
     };
     wrap(<EligibilityPanel eligibility={eligibility} projectId="p1" />);
@@ -145,8 +146,10 @@ describe("EligibilityPanel", () => {
       "/projects/p1/epics/e1",
     );
 
-    // wrong_phase has no resource link — just text
+    // wrong_phase has no resource link; claimed carries a claim id, not a task id.
     expect(screen.queryByRole("link", { name: "Wrong phase" })).not.toBeInTheDocument();
+    expect(screen.getByText("Task is claimed")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Task is claimed" })).not.toBeInTheDocument();
   });
 
   it("has accessible section label", () => {

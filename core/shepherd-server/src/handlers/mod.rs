@@ -20,8 +20,8 @@ impl SystemApi for AppState {
         // Diagnostic mode is unhealthy for API purposes (plan/12); the reason
         // stays in logs, the stable contract carries no free-text field.
         let status = match self.service.as_ref() {
-            ServiceState::Normal(_) => wire::HealthStatus::Pass,
-            ServiceState::Diagnostic { .. } => wire::HealthStatus::Fail,
+            ServiceState::Normal(store) if store.ping().await.is_ok() => wire::HealthStatus::Pass,
+            ServiceState::Normal(_) | ServiceState::Diagnostic { .. } => wire::HealthStatus::Fail,
         };
         GetHealthResponse::Ok(wire::Health {
             status,

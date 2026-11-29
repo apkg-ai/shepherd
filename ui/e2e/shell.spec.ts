@@ -40,6 +40,32 @@ test.describe("scaffold shell", () => {
 });
 
 test.describe("dark theme", () => {
+  test("the stored theme applies before React mounts, with no CSP violation", async ({ page }) => {
+    const violations: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) violations.push(message.text());
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem("shepherd-theme", "dark");
+      const record = window as unknown as { firstTheme?: { theme?: string; mounted: boolean } };
+      // Observes `document`, not `<html>`: init scripts run before the root element exists.
+      new MutationObserver((_, observer) => {
+        record.firstTheme = {
+          theme: document.documentElement.dataset.theme,
+          mounted: (document.getElementById("root")?.childElementCount ?? 0) > 0,
+        };
+        observer.disconnect();
+      }).observe(document, { subtree: true, attributeFilter: ["data-theme"] });
+    });
+    await page.goto("/#/login");
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    const first = await page.evaluate(
+      () => (window as unknown as { firstTheme?: unknown }).firstTheme,
+    );
+    expect(first).toEqual({ theme: "dark", mounted: false });
+    expect(violations).toEqual([]);
+  });
+
   test("manual toggle applies and survives reload", async ({ page }) => {
     await login(page);
     await page.goto("/#/");

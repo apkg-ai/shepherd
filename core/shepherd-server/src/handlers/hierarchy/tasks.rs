@@ -64,16 +64,15 @@ impl TasksApi for AppState {
         };
         let outcome = async {
             let page = store
-                .list_tasks(
+                .list_task_views(
                     &project,
                     &filters,
                     &list_params(cursor, limit, include_archived),
+                    &principal,
                 )
                 .await?;
-            let ids: Vec<TaskId> = page.items.iter().map(|task| task.id).collect();
-            let views = store.task_views(&project, &ids, &principal).await?;
             Ok::<_, DomainError>(wire::PageTask {
-                items: views.into_iter().map(hierarchy::task).collect(),
+                items: page.items.into_iter().map(hierarchy::task).collect(),
                 next_cursor: page.next_cursor,
             })
         }

@@ -14,7 +14,7 @@ use crate::storage::rows::{format_ts, parse_ts, parse_uuid};
 use crate::workflow::eligibility::{evaluate_task, load_task_snapshots};
 
 use super::{
-    ClosedClaim, CommandContext, PendingEvent, Replay, append_events, missing_after_write,
+    ClosedClaim, CommandContext, PendingEvent, Replay, Stamp, append_events, missing_after_write,
     require_revision, task_scope,
 };
 
@@ -159,10 +159,9 @@ impl Store {
         let phase = input.phase;
         let actor_id = ctx.actor.id;
         let expected_revision = ctx.expected_revision;
-        let now = ctx.now;
         let command_id = ctx.command_id;
 
-        self.idempotent_transaction(&ctx, request_hash, 201, move |tx| {
+        self.idempotent_transaction(&ctx, request_hash, 201, move |tx, now| {
             Box::pin(async move {
                 let now_text = format_ts(&now);
 
@@ -233,8 +232,8 @@ impl Store {
                 sqlx::query(
                     "INSERT INTO claims (id, task_id, actor_id, phase, submission_id, \
                      acquired_at, expires_at, status, task_revision, plan_revision_id, \
-                     lease_hash) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'active', ?8, ?9, ?10)",
+                     lease_hash, project_id) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'active', ?8, ?9, ?10, ?11)",
                 )
                 .bind(claim_id.to_string())
                 .bind(task_id.to_string())
@@ -246,6 +245,7 @@ impl Store {
                 .bind(task_rev)
                 .bind(plan_revision_id.map(|id| id.to_string()))
                 .bind(&hash)
+                .bind(project.to_string())
                 .execute(&mut **tx)
                 .await?;
 
@@ -297,8 +297,12 @@ impl Store {
 
                 pending.push(PendingEvent::claim(claim_id, task_rev, task_id));
 
-                let ctx_for_events = CommandContext::for_events(actor, command_id, now);
-                append_events(tx, &project, &ctx_for_events, "claimTask", "", pending).await?;
+                let stamp = Stamp {
+                    actor_id,
+                    command_id,
+                    now,
+                };
+                append_events(tx, &project, &stamp, "claimTask", "", pending).await?;
 
                 Ok(ClaimGrant {
                     claim: Claim {
@@ -331,11 +335,10 @@ impl Store {
     ) -> Result<Replay<Claim>, DomainError> {
         let ttl = validate_ttl(input.ttl_seconds)?;
         let actor_id = ctx.actor.id;
-        let now = ctx.now;
         let command_id = ctx.command_id;
         let token = lease_token.to_string();
 
-        self.idempotent_transaction(&ctx, request_hash, 200, move |tx| {
+        self.idempotent_transaction(&ctx, request_hash, 200, move |tx, now| {
             Box::pin(async move {
                 let row = load_claim_row(tx, &claim_id, &project).await?;
 
@@ -360,12 +363,15 @@ impl Store {
                     .execute(&mut **tx)
                     .await?;
 
-                let actor = super::live_actor(tx, &actor_id).await?;
-                let ctx_for_events = CommandContext::for_events(actor, command_id, now);
+                let stamp = Stamp {
+                    actor_id,
+                    command_id,
+                    now,
+                };
                 append_events(
                     tx,
                     &project,
-                    &ctx_for_events,
+                    &stamp,
                     "renewClaim",
                     "",
                     vec![PendingEvent::claim(
@@ -402,11 +408,10 @@ impl Store {
         request_hash: &str,
     ) -> Result<Replay<Claim>, DomainError> {
         let actor_id = ctx.actor.id;
-        let now = ctx.now;
         let command_id = ctx.command_id;
         let token = lease_token.to_string();
 
-        self.idempotent_transaction(&ctx, request_hash, 200, move |tx| {
+        self.idempotent_transaction(&ctx, request_hash, 200, move |tx, now| {
             Box::pin(async move {
                 let now_text = format_ts(&now);
 
@@ -435,8 +440,11 @@ impl Store {
                 .execute(&mut **tx)
                 .await?;
 
-                let actor = super::live_actor(tx, &actor_id).await?;
-                let ctx_for_events = CommandContext::for_events(actor, command_id, now);
+                let stamp = Stamp {
+                    actor_id,
+                    command_id,
+                    now,
+                };
                 let mut pending: Vec<PendingEvent> = reconciled
                     .iter()
                     .map(|c| PendingEvent::claim(c.id, c.task_revision, c.task_id))
@@ -446,7 +454,7 @@ impl Store {
                     row.task_revision,
                     row.task_id,
                 ));
-                append_events(tx, &project, &ctx_for_events, "releaseClaim", "", pending).await?;
+                append_events(tx, &project, &stamp, "releaseClaim", "", pending).await?;
 
                 Ok(claim_from_row(&row, ClaimStatus::Released))
             })

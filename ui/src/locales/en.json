@@ -75,8 +75,10 @@
     "status": {
       "active": "Active",
       "all": "All",
+      "atLeast": "{{count}}+",
       "done": "Done",
       "label": "Filter by status",
+      "noLoadedResults": "No loaded items match this filter yet.",
       "noResults": "No items match this filter."
     }
   },
@@ -203,7 +205,9 @@
     },
     "state": {
       "empty": "No items to display",
-      "tooLarge": "This graph is too large to display. Use the list view instead."
+      "openGoalList": "Open this goal's epic list",
+      "tooLarge": "This graph is too large to display. Use the list view instead.",
+      "layingOut": "Laying out the graph…"
     },
     "toolbar": {
       "label": "Graph controls"
@@ -247,7 +251,8 @@
       "reportSuccess": "Report success",
       "unblock": "Unblock",
       "waive": "Waive task",
-      "waiveTitle": "Waive task"
+      "waiveTitle": "Waive task",
+      "renew": "Renew"
     },
     "detail": {
       "edit": "Edit",
@@ -288,6 +293,15 @@
       "typeLabel": "Type",
       "updateSubmit": "Save changes",
       "workReviewLabel": "Work review"
+    },
+    "lease": {
+      "heldExecute": "You hold the execution claim until {{time}}.",
+      "heldPlan": "You hold the planning claim until {{time}}."
+    },
+    "report": {
+      "failureReasonLabel": "Failure reason",
+      "submit": "Submit report",
+      "summaryLabel": "Summary"
     }
   },
   "project": {

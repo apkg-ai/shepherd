@@ -16,11 +16,10 @@ impl Store {
     pub async fn login_browser(
         &self,
         owner_token: &SecretString,
-        now: DateTime<Utc>,
     ) -> Result<BrowserSessionGrant, DomainError> {
         let digest = token_digest(owner_token);
         let codec = self.codec_arc();
-        self.domain_transaction(move |tx| {
+        self.domain_transaction(move |tx, now| {
             Box::pin(async move {
                 let Some(actor) = credential_actor_by_hash(&mut **tx, &digest).await? else {
                     return Err(DomainError::Unauthenticated);
@@ -120,13 +119,9 @@ impl Store {
     }
 
     /// Logout deletes the session row; expired rows still delete (plan/12).
-    pub async fn logout_browser(
-        &self,
-        session_token: &SecretString,
-        _now: DateTime<Utc>,
-    ) -> Result<Ack, DomainError> {
+    pub async fn logout_browser(&self, session_token: &SecretString) -> Result<Ack, DomainError> {
         let digest = token_digest(session_token);
-        self.domain_transaction(move |tx| {
+        self.domain_transaction(move |tx, _now| {
             Box::pin(async move {
                 let deleted = sqlx::query("DELETE FROM browser_sessions WHERE token_hash = ?1")
                     .bind(&digest)

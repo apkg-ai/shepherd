@@ -1,7 +1,7 @@
 /**
  * The stored *preference* is light | dark | system; <html data-theme>
- * always holds the *resolved* theme (light or dark). index.html mirrors
- * this pre-paint to avoid a flash.
+ * always holds the *resolved* theme (light or dark). public/theme-init.js
+ * mirrors this pre-paint to avoid a flash.
  */
 
 export type ThemePreference = "light" | "dark" | "system";

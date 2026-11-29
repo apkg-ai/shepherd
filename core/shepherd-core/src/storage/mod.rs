@@ -1,4 +1,5 @@
 mod connect;
+mod integrity;
 pub mod maintenance;
 #[cfg(any(test, feature = "test-support"))]
 pub mod rows;
@@ -19,17 +20,23 @@ use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use crate::model::{ActorId, Clock, EventId};
+use crate::model::{ActorId, Clock, EventId, ProjectId};
 
 /// Broadcast backlog per subscriber; a receiver this far behind lags out and
 /// must resynchronize from persisted history (plan/08).
 pub const EVENT_CHANNEL_CAPACITY: usize = 256;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventNotice {
+    pub project_id: ProjectId,
+    pub last_event_id: EventId,
+}
+
 pub struct Store {
     pool: SqlitePool,
     clock: Arc<dyn Clock>,
     codec: Arc<dyn IdempotencyCodec>,
-    events_tx: broadcast::Sender<EventId>,
+    events_tx: broadcast::Sender<EventNotice>,
     #[cfg(any(test, feature = "test-support"))]
     pub report_failpoint: std::sync::atomic::AtomicU8,
 }
@@ -50,15 +57,17 @@ impl Store {
         }
     }
 
-    /// Commit notifications carrying the last event ID; subscribers re-read
-    /// persisted history, never the notification payload alone (plan/05 step 7).
-    pub fn subscribe_events(&self) -> broadcast::Receiver<EventId> {
+    /// One notice per project a commit appended events to; subscribers re-read
+    /// persisted history, never the notice alone (plan/05 step 7).
+    pub fn subscribe_events(&self) -> broadcast::Receiver<EventNotice> {
         self.events_tx.subscribe()
     }
 
-    pub(crate) fn notify_events(&self, last_event_id: EventId) {
-        // No receivers is not a failure; committed work already stands.
-        let _ = self.events_tx.send(last_event_id);
+    pub(crate) fn notify_events(&self, notices: Vec<EventNotice>) {
+        for notice in notices {
+            // No receivers is not a failure; committed work already stands.
+            let _ = self.events_tx.send(notice);
+        }
     }
 
     // crate-internal in production: downstream crates must not bypass command_transaction.
@@ -70,6 +79,17 @@ impl Store {
     #[cfg(not(any(test, feature = "test-support")))]
     pub(crate) fn pool(&self) -> &SqlitePool {
         &self.pool
+    }
+
+    /// Health's liveness probe: the database still answers a query.
+    pub async fn ping(&self) -> Result<(), StorageError> {
+        sqlx::query("SELECT 1").execute(&self.pool).await?;
+        Ok(())
+    }
+
+    /// Waits for checked-out connections to return, then closes the pool.
+    pub async fn close(&self) {
+        self.pool.close().await;
     }
 
     pub fn clock(&self) -> &dyn Clock {
@@ -115,11 +135,13 @@ pub enum StorageError {
     },
     #[error("invalid backup manifest: {0}")]
     InvalidManifest(String),
+    #[error("database integrity check failed: {0}")]
+    Integrity(String),
     #[error(
-        "restore already replaced the live files but syncing failed: {0}; \
-            the previous state is preserved in the recovery directory"
+        "restore did not complete ({reason}); the next serve, backup or restore \
+         finishes it, and the previous files are preserved in {recovery}"
     )]
-    PostSwapSync(String),
+    RestoreIncomplete { reason: String, recovery: String },
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
     #[error(transparent)]
@@ -318,7 +340,6 @@ pub mod testing {
                     idempotency_key: uuid::Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
                     request_hash: None,
                     expected_revision: None,
-                    now,
                 },
                 project,
                 DocumentCreate {
@@ -361,7 +382,9 @@ pub mod testing {
         let id = test_uuid();
         sqlx::query(
             "INSERT INTO claims (id, task_id, actor_id, phase, acquired_at, expires_at, \
-             status, task_revision, lease_hash) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, 'hash')",
+             status, task_revision, lease_hash, project_id) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, 'hash', \
+             (SELECT project_id FROM tasks WHERE id = ?2))",
         )
         .bind(&id)
         .bind(task.to_string())
@@ -421,81 +444,4 @@ pub mod testing {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::model::ActorId;
-
-    fn codec() -> TestCodec {
-        TestCodec::new(Arc::new(TestKeyProvider([7; 32])))
-    }
-
-    fn aad_parts() -> (ActorId, Uuid) {
-        let actor = ActorId::generate("2026-09-14T00:00:00Z".parse().unwrap());
-        (actor, Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)))
-    }
-
-    #[test]
-    fn codec_round_trips_sealed_responses() {
-        let codec = codec();
-        let (actor, key) = aad_parts();
-        let aad = IdempotencyAad {
-            actor_id: &actor,
-            key: &key,
-            request_hash: "hash-1",
-        };
-        let sealed = codec.seal(&aad, b"response body").unwrap();
-        assert_ne!(sealed.ciphertext, b"response body");
-        assert_eq!(sealed.nonce.len(), 12);
-        assert_eq!(codec.open(&aad, &sealed).unwrap(), b"response body");
-    }
-
-    #[test]
-    fn codec_rejects_wrong_aad_and_tampering() {
-        let codec = codec();
-        let (actor, key) = aad_parts();
-        let aad = IdempotencyAad {
-            actor_id: &actor,
-            key: &key,
-            request_hash: "hash-1",
-        };
-        let sealed = codec.seal(&aad, b"response body").unwrap();
-
-        let wrong_aad = IdempotencyAad {
-            actor_id: &actor,
-            key: &key,
-            request_hash: "hash-2",
-        };
-        assert!(matches!(
-            codec.open(&wrong_aad, &sealed),
-            Err(StorageError::Codec(_))
-        ));
-
-        let mut tampered = SealedResponse {
-            ciphertext: sealed.ciphertext.clone(),
-            nonce: sealed.nonce.clone(),
-        };
-        tampered.ciphertext[0] ^= 0xff;
-        assert!(matches!(
-            codec.open(&aad, &tampered),
-            Err(StorageError::Codec(_))
-        ));
-
-        let short = SealedResponse {
-            ciphertext: vec![1, 2, 3],
-            nonce: sealed.nonce,
-        };
-        assert!(matches!(
-            codec.open(&aad, &short),
-            Err(StorageError::Codec(_))
-        ));
-
-        let empty_nonce = SealedResponse {
-            ciphertext: vec![0; 16],
-            nonce: Vec::new(),
-        };
-        assert!(matches!(
-            codec.open(&aad, &empty_nonce),
-            Err(StorageError::Codec(_))
-        ));
-    }
-}
+mod tests;

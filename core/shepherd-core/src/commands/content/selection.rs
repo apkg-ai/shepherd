@@ -10,9 +10,10 @@ impl Store {
         input: SelectPlanInput,
     ) -> Result<CommandResult<Task>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
-                let now_text = format_ts(&closure_ctx.now);
+                let stamp = closure_ctx.stamp(now);
+                let now_text = format_ts(&now);
 
                 // Authenticate before route membership (plan/04 precedence).
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
@@ -66,7 +67,7 @@ impl Store {
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "selectTaskPlan",
                     "",
                     vec![PendingEvent::task(task_id, updated.revision, scope.epic.id)],

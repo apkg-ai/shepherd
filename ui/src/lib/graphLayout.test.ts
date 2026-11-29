@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MarkerType } from "@xyflow/react";
-import { computeLayout, topologyKey } from "./graphLayout";
+import {
+  addDagEndpoints,
+  dependencyEdge,
+  graphNode,
+  layoutNodes,
+  placeEdges,
+  placeNodes,
+} from "./graphLayout";
 import type { GraphNodesItem } from "../api/generated/model/graphNodesItem";
 import type { Dependency } from "../api/generated/model/dependency";
 
@@ -29,87 +36,72 @@ const dep = (id: string, prerequisite_id: string, dependent_id: string): Depende
   prerequisite_id,
 });
 
-describe("computeLayout", () => {
-  it("returns empty arrays for zero nodes", () => {
-    const result = computeLayout([], []);
-    expect(result).toEqual({ nodes: [], edges: [] });
+describe("layoutNodes", () => {
+  const layOut = (nodes: GraphNodesItem[], deps: Dependency[]) =>
+    layoutNodes(nodes.map(graphNode), deps.map(dependencyEdge));
+
+  it("returns no nodes for zero nodes", () => {
+    expect(layOut([], [])).toEqual([]);
   });
 
-  it("assigns positions to nodes", () => {
-    const result = computeLayout([node("a"), node("b")], [dep("d1", "a", "b")]);
-    expect(result.nodes).toHaveLength(2);
-    for (const n of result.nodes) {
-      expect(n.position.x).toEqual(expect.any(Number));
-      expect(n.position.y).toEqual(expect.any(Number));
-    }
-    expect(result.edges).toHaveLength(1);
-    expect(result.edges[0].source).toBe("a");
-    expect(result.edges[0].target).toBe("b");
-  });
-
-  it("creates top-to-bottom layout", () => {
-    const result = computeLayout([node("a"), node("b")], [dep("d1", "a", "b")]);
-    const prerequisite = result.nodes.find((n) => n.id === "a")!;
-    const dependent = result.nodes.find((n) => n.id === "b")!;
+  it("lays prerequisites above their dependents", () => {
+    const laid = layOut([node("a"), node("b")], [dep("d1", "a", "b")]);
+    const prerequisite = laid.find((n) => n.id === "a")!;
+    const dependent = laid.find((n) => n.id === "b")!;
     expect(prerequisite.position.y).toBeLessThan(dependent.position.y);
   });
 
-  it("handles disconnected nodes", () => {
-    const result = computeLayout([node("a"), node("b"), node("c")], []);
-    expect(result.nodes).toHaveLength(3);
-    for (const n of result.nodes) {
+  it("places disconnected nodes at finite positions", () => {
+    const laid = layOut([node("a"), node("b"), node("c")], []);
+    expect(laid).toHaveLength(3);
+    for (const n of laid) {
       expect(Number.isFinite(n.position.x)).toBe(true);
       expect(Number.isFinite(n.position.y)).toBe(true);
     }
   });
 
   it("passes node data through", () => {
-    const result = computeLayout([node("a", "Alpha")], []);
-    const data = result.nodes[0].data as GraphNodesItem;
+    const data = layOut([node("a", "Alpha")], [])[0].data as GraphNodesItem;
     expect(data.id).toBe("a");
     expect(data.title).toBe("Alpha");
-    expect(data.status).toBe("open");
-  });
-
-  it("creates edges with arrowhead markers", () => {
-    const result = computeLayout([node("a"), node("b")], [dep("d1", "a", "b")]);
-    expect(result.edges[0].markerEnd).toEqual({
-      type: MarkerType.ArrowClosed,
-    });
   });
 });
 
-describe("topologyKey", () => {
-  it("is stable regardless of input order", () => {
-    const nodes = [node("b"), node("a"), node("c")];
-    const deps = [dep("d2", "b", "c"), dep("d1", "a", "b")];
-
-    const nodesReordered = [node("c"), node("a"), node("b")];
-    const depsReordered = [dep("d1", "a", "b"), dep("d2", "b", "c")];
-
-    expect(topologyKey(nodes, deps)).toBe(topologyKey(nodesReordered, depsReordered));
+describe("dependencyEdge", () => {
+  it("carries the dependency's id, endpoints, revision and an arrowhead", () => {
+    const edge = dependencyEdge({ ...dep("d1", "a", "b"), revision: 4 });
+    expect(edge).toMatchObject({ id: "d1", source: "a", target: "b" });
+    expect(edge.markerEnd).toEqual({ type: MarkerType.ArrowClosed });
+    expect((edge.data as unknown as Dependency).revision).toBe(4);
   });
+});
 
-  it("differs when node added", () => {
-    const base = topologyKey([node("a"), node("b")], []);
-    const extended = topologyKey([node("a"), node("b"), node("c")], []);
-    expect(base).not.toBe(extended);
+describe("placeNodes and placeEdges", () => {
+  it("leave out what the layout has not placed yet", () => {
+    const positions = new Map([["a", { x: 1, y: 2 }]]);
+    const nodes = [graphNode(node("a")), graphNode(node("b"))];
+    const edges = [dependencyEdge(dep("d1", "a", "b"))];
+
+    expect(placeNodes(nodes, positions)).toEqual([{ ...nodes[0], position: { x: 1, y: 2 } }]);
+    expect(placeEdges(edges, positions)).toEqual([]);
+    expect(placeEdges(edges, new Map([...positions, ["b", { x: 0, y: 0 }]]))).toEqual(edges);
   });
+});
 
-  it("differs when dependency added", () => {
-    const nodes = [node("a"), node("b")];
-    const base = topologyKey(nodes, []);
-    const extended = topologyKey(nodes, [dep("d1", "a", "b")]);
-    expect(base).not.toBe(extended);
-  });
-
-  it("is same when only status changes", () => {
-    const openNodes = [node("a"), node("b")];
-    const doneNodes: GraphNodesItem[] = [
-      { ...node("a"), status: "done" },
-      { ...node("b"), status: "done" },
-    ];
-    const deps = [dep("d1", "a", "b")];
-    expect(topologyKey(openNodes, deps)).toBe(topologyKey(doneNodes, deps));
+describe("node frames", () => {
+  it("declare size and centred handles so React Flow need not measure", () => {
+    const { nodes } = addDagEndpoints([graphNode(node("a"))], []);
+    for (const n of nodes) {
+      expect(n.measured).toEqual({ width: n.width, height: n.height });
+      expect(n.handles).toEqual([
+        expect.objectContaining({ type: "target", position: "top", x: (n.width! - 10) / 2, y: -5 }),
+        expect.objectContaining({ type: "source", position: "bottom", y: n.height! - 5 }),
+      ]);
+    }
+    expect(nodes.map((n) => [n.width, n.height])).toEqual([
+      [124, 54],
+      [280, 66],
+      [124, 54],
+    ]);
   });
 });

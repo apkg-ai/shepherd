@@ -19,7 +19,7 @@ async fn context_returns_pinned_accepted_plan_not_latest_revision() {
     // A different agent's view is the same snapshot query.
     let bundle = s
         .store
-        .get_task_context(&fixture.project, &fixture.task.id)
+        .get_task_context(&fixture.project, &fixture.task.id, &s.owner)
         .await
         .unwrap();
 
@@ -27,10 +27,10 @@ async fn context_returns_pinned_accepted_plan_not_latest_revision() {
     assert_eq!(bundle.selected_plan[0].id.as_uuid(), fixture.first_revision);
     assert_eq!(bundle.selected_plan[0].body, "plan v1");
     assert_eq!(
-        bundle.selected_plan_revision_ids,
+        bundle.task.selected_plan_revision_ids,
         vec![fixture.first_revision]
     );
-    assert_eq!(bundle.accepted_plan_submission_ids.len(), 1);
+    assert_eq!(bundle.task.accepted_plan_submission_ids.len(), 1);
 
     // The document's mutable latest moved on; the pinned revision did not.
     let latest: String =
@@ -116,7 +116,11 @@ async fn context_includes_prior_reviews_and_rejection_feedback() {
     )
     .await;
 
-    let bundle = s.store.get_task_context(&project, &task.id).await.unwrap();
+    let bundle = s
+        .store
+        .get_task_context(&project, &task.id, &s.owner)
+        .await
+        .unwrap();
 
     // Newest first: the approval precedes the rejection; feedback is intact.
     assert_eq!(bundle.reviews.len(), 2);
@@ -247,7 +251,7 @@ async fn context_scopes_sections_to_task_epic_and_project() {
 
     let bundle = s
         .store
-        .get_task_context(&project.id, &target.id)
+        .get_task_context(&project.id, &target.id, &s.owner)
         .await
         .unwrap();
 
@@ -303,7 +307,7 @@ async fn context_sibling_claims_are_effective_active_claims_on_other_tasks() {
 
     let bundle = s
         .store
-        .get_task_context(&project.id, &target.id)
+        .get_task_context(&project.id, &target.id, &s.owner)
         .await
         .unwrap();
 
@@ -321,11 +325,15 @@ async fn context_unknown_or_cross_project_task_is_not_found() {
 
     let unknown = TaskId::from_uuid(Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)));
     assert!(matches!(
-        s.store.get_task_context(&project_a, &unknown).await,
+        s.store
+            .get_task_context(&project_a, &unknown, &s.owner)
+            .await,
         Err(DomainError::NotFound)
     ));
     assert!(matches!(
-        s.store.get_task_context(&project_b.id, &task_a.id).await,
+        s.store
+            .get_task_context(&project_b.id, &task_a.id, &s.owner)
+            .await,
         Err(DomainError::NotFound)
     ));
 }
@@ -360,8 +368,12 @@ async fn context_remains_readable_on_archived_scope() {
         .await
         .unwrap();
 
-    let bundle = s.store.get_task_context(&project, &task.id).await.unwrap();
-    assert!(bundle.task.archived);
+    let bundle = s
+        .store
+        .get_task_context(&project, &task.id, &s.owner)
+        .await
+        .unwrap();
+    assert!(bundle.task.task.archived);
     assert!(!bundle.truncated);
 }
 
@@ -386,7 +398,11 @@ async fn context_truncates_documents_with_exact_continuation_paths() {
         documents.push(document);
     }
 
-    let bundle = s.store.get_task_context(&project, &task.id).await.unwrap();
+    let bundle = s
+        .store
+        .get_task_context(&project, &task.id, &s.owner)
+        .await
+        .unwrap();
 
     // Four 60K-plus revisions fit the 256 KiB budget; the oldest is trimmed.
     assert!(bundle.truncated);
@@ -461,7 +477,7 @@ async fn context_truncation_drops_lower_priority_sections_first() {
 
     let bundle = s
         .store
-        .get_task_context(&project.id, &task.id)
+        .get_task_context(&project.id, &task.id, &s.owner)
         .await
         .unwrap();
 
@@ -490,7 +506,11 @@ async fn context_count_caps_set_truncated_with_continuations() {
     let worker = agent(&s, "worker").await;
     failed_attempts(&s, &worker, project, task.id, 25, "attempt").await;
 
-    let bundle = s.store.get_task_context(&project, &task.id).await.unwrap();
+    let bundle = s
+        .store
+        .get_task_context(&project, &task.id, &s.owner)
+        .await
+        .unwrap();
 
     assert_eq!(bundle.sessions.len(), 20, "contract cap");
     // Newest first: strictly descending end times.
@@ -522,7 +542,7 @@ async fn context_mandatory_plus_plan_over_budget_is_context_too_large() {
 
     let err = s
         .store
-        .get_task_context(&project, &task.id)
+        .get_task_context(&project, &task.id, &s.owner)
         .await
         .unwrap_err();
     match &err {
@@ -542,11 +562,15 @@ async fn context_minimal_bundle_is_not_truncated() {
     let s = setup().await;
     let (project, _, task) = scaffold(&s, false, ReviewPolicy::None, ReviewPolicy::None).await;
 
-    let bundle = s.store.get_task_context(&project, &task.id).await.unwrap();
+    let bundle = s
+        .store
+        .get_task_context(&project, &task.id, &s.owner)
+        .await
+        .unwrap();
 
     assert!(bundle.selected_plan.is_empty());
-    assert!(bundle.selected_plan_revision_ids.is_empty());
-    assert!(bundle.accepted_plan_submission_ids.is_empty());
+    assert!(bundle.task.selected_plan_revision_ids.is_empty());
+    assert!(bundle.task.accepted_plan_submission_ids.is_empty());
     assert!(bundle.documents.is_empty());
     assert!(bundle.submissions.is_empty());
     assert!(bundle.reviews.is_empty());

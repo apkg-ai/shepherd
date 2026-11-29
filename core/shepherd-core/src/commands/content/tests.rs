@@ -28,7 +28,6 @@ fn ctx(actor: &Actor, clock: &TestClock, revision: Option<i64>) -> CommandContex
         idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
         request_hash: Some("test-request".into()),
         expected_revision: revision,
-        now: clock.now(),
     }
 }
 
@@ -202,7 +201,7 @@ async fn output_gate(
 ) -> Result<(), DomainError> {
     let ids = ids.to_vec();
     store
-        .domain_transaction(move |tx| {
+        .domain_transaction(move |tx, _now| {
             Box::pin(async move {
                 let kinds = task_owned_revision_kinds(tx, &project, &task, &ids).await?;
                 require_output_kinds(&kinds)
@@ -851,7 +850,7 @@ async fn duplicate_owned_revision_ids_validate() {
     let project = f.project;
     let task_id = f.task.id;
     f.store
-        .domain_transaction(move |tx| {
+        .domain_transaction(move |tx, _now| {
             Box::pin(async move {
                 task_owned_revision_kinds(tx, &project, &task_id, &[owned, owned])
                     .await
@@ -1003,7 +1002,7 @@ async fn task_owned_revision_validation_reports_the_missing_id() {
     let task_id = f.task.id;
     let err = f
         .store
-        .domain_transaction(move |tx| {
+        .domain_transaction(move |tx, _now| {
             Box::pin(async move {
                 task_owned_revision_kinds(tx, &project, &task_id, &[owned, foreign]).await
             })

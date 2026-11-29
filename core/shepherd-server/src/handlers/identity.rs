@@ -24,8 +24,7 @@ impl IdentityApi for AppState {
     ) -> CreateBrowserSessionResponse {
         let store = require_store!(self, CreateBrowserSessionResponse);
         let token = SecretString::new(body.owner_token);
-        let now = store.clock().now();
-        match store.login_browser(&token, now).await {
+        match store.login_browser(&token).await {
             Ok(grant) => {
                 set_cookie_action(CookieAction::Set(grant.session_token));
                 CreateBrowserSessionResponse::Created(wire::BrowserSession {
@@ -63,8 +62,7 @@ impl IdentityApi for AppState {
     ) -> DeleteBrowserSessionResponse {
         let store = require_store!(self, DeleteBrowserSessionResponse);
         let (session_token, _) = require_session!(DeleteBrowserSessionResponse);
-        let now = store.clock().now();
-        match store.logout_browser(&session_token, now).await {
+        match store.logout_browser(&session_token).await {
             Ok(ack) => {
                 set_cookie_action(CookieAction::Clear);
                 DeleteBrowserSessionResponse::Ok(wire::Ack { ok: ack.ok })

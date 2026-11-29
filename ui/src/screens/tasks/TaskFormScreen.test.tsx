@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
@@ -8,6 +8,7 @@ import {
   problemResponse,
   epicHandler,
   taskTypeListHandler,
+  pagedListHandler,
   server,
 } from "../../test/msw";
 import {
@@ -17,6 +18,8 @@ import {
   makeTask,
   makeTaskType,
   makePage,
+  makeGraph,
+  makeGraphNode,
 } from "../../test/fixtures";
 import { renderRoute } from "../../test/test-utils";
 
@@ -70,6 +73,56 @@ describe("TaskFormScreen — create mode", () => {
     expect(options).toHaveLength(2);
     expect(options[0]).toHaveTextContent("Code");
     expect(options[1]).toHaveTextContent("Research");
+  });
+
+  it("offers task types from every page", async () => {
+    renderRoute("/projects/p1/epics/e1/tasks/new", {
+      handlers: [
+        pagedListHandler("/api/v1/projects/:projectId/task-types", taskTypes, 1),
+        ...baseHandlers,
+      ],
+    });
+
+    const select = await screen.findByLabelText("Type");
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Code", "Research"]);
+  });
+
+  it("creating a task refreshes its epic's graph", async () => {
+    const user = userEvent.setup();
+    const createdTask = makeTask({ id: "new-t", project_id: "p1", epic_id: "e1" });
+    let created = false;
+    const { router } = renderRoute("/projects/p1/epics/e1", {
+      keepUnusedQueries: true,
+      handlers: [
+        ...baseHandlers,
+        http.get("/api/v1/projects/:projectId/epics/e1/graph", () =>
+          HttpResponse.json(
+            makeGraph({
+              level: "task",
+              nodes: created ? [makeGraphNode({ id: "new-t", title: "Targeting" })] : [],
+            }),
+          ),
+        ),
+        http.post("/api/v1/projects/p1/tasks", () => {
+          created = true;
+          return HttpResponse.json(createdTask, { status: 201 });
+        }),
+      ],
+    });
+
+    expect(await screen.findByText("No tasks yet")).toBeInTheDocument();
+    await router.navigate("/projects/p1/epics/e1/tasks/new");
+    await user.type(await screen.findByLabelText("Title"), "Targeting");
+    await user.click(screen.getByRole("button", { name: "Create task" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p1/tasks/new-t"));
+    await router.navigate("/projects/p1/epics/e1");
+
+    expect(await screen.findByRole("button", { name: /List view/ })).toBeInTheDocument();
+    expect(screen.queryByText("No tasks yet")).not.toBeInTheDocument();
   });
 
   it("submits and navigates to new task on success", async () => {
@@ -299,6 +352,34 @@ describe("TaskFormScreen — edit mode", () => {
     expect(await screen.findByText("Discard changes?")).toBeInTheDocument();
   });
 
+  it("shows a recoverable error for a missing task", async () => {
+    renderRoute("/projects/p1/tasks/t1/edit", {
+      handlers: [
+        http.get("/api/v1/projects/:projectId/tasks/t1", () =>
+          problemResponse(404, "not_found", { title: "Task not found" }),
+        ),
+        ...baseHandlers,
+      ],
+    });
+
+    expect(await screen.findByText("Task not found")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("shows a recoverable error when the task's epic fails", async () => {
+    renderRoute("/projects/p1/tasks/t1/edit", {
+      handlers: [
+        http.get("/api/v1/projects/:projectId/epics/e1", () =>
+          problemResponse(500, "internal-error", { title: "Epic Error" }),
+        ),
+        ...editHandlers,
+      ],
+    });
+
+    expect(await screen.findByText("Epic Error")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
   it("shows error when project fails to load", async () => {
     renderRoute("/projects/p1/tasks/t1/edit", {
       handlers: [
@@ -416,6 +497,41 @@ describe("TaskFormScreen — edit mode", () => {
     });
     expect(capturedBody).not.toHaveProperty("plan_review");
     expect(capturedBody).not.toHaveProperty("type_key");
+  });
+
+  it("a remote policy change survives a local title-only conflict retry", async () => {
+    const user = userEvent.setup();
+    const remote = makeTask({ ...existingTask, plan_review: "none", revision: 2 });
+    let stale = true;
+    const bodies: unknown[] = [];
+    renderRoute("/projects/p1/tasks/t1/edit", {
+      handlers: [
+        ...baseHandlers,
+        http.get("/api/v1/projects/:projectId/tasks/t1", () =>
+          HttpResponse.json(stale ? existingTask : remote),
+        ),
+        http.patch("/api/v1/projects/p1/tasks/t1", async ({ request }) => {
+          bodies.push(await request.json());
+          if (request.headers.get("if-match") === '"1"') {
+            stale = false;
+            return problemResponse(412, "revision_conflict", { title: "Stale revision" });
+          }
+          return HttpResponse.json({ ...remote, title: "My edit", revision: 3 });
+        }),
+      ],
+    });
+
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Original task"));
+    await user.clear(screen.getByLabelText("Title"));
+    await user.type(screen.getByLabelText("Title"), "My edit");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await user.click(await screen.findByRole("button", { name: "Save anyway" }));
+
+    expect(await screen.findByLabelText("Plan review")).toHaveValue("none");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).toEqual({ title: "My edit", description: "Original desc" });
   });
 
   it("cancel navigates back to task detail in edit mode when clean", async () => {

@@ -106,10 +106,11 @@ async fn reopening_v1_database_preserves_data_without_new_migrations() {
         .fetch_one(store.pool())
         .await
         .unwrap();
-    // Baseline, the step 005 project-scope indexes, the step 007 task page
-    // index, the step 011 document page indexes, the step 012 submissions
-    // page index; a reopen adds nothing.
-    assert_eq!(migrations, 5);
+    // Every shipped migration applied once; a reopen adds nothing.
+    let shipped = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"))
+        .unwrap()
+        .count();
+    assert_eq!(migrations, shipped as i64);
 }
 
 async fn assert_rejection_leaves_bytes_untouched(dir: &tempfile::TempDir, db_name: &str) {
@@ -304,7 +305,8 @@ async fn failure_injected_after_insert_rolls_back() {
     assert!(matches!(err, StorageError::Corrupt(_)));
 
     let mut conn = independent_connection(&db_path).await;
-    let actors: Vec<String> = sqlx::query_scalar("SELECT label FROM actors ORDER BY label")
+    let actors: Vec<String> = sqlx::query_scalar("SELECT label FROM actors WHERE id != ?1")
+        .bind(ActorId::SYSTEM.to_string())
         .fetch_all(&mut conn)
         .await
         .unwrap();
@@ -547,5 +549,102 @@ async fn default_task_page_uses_the_page_index_without_a_temp_sort() {
     assert!(
         !joined.to_ascii_lowercase().contains("temp b-tree"),
         "the default page query must not sort in a temp B-tree, got: {joined}"
+    );
+}
+
+#[tokio::test]
+async fn reopening_a_database_with_a_dangling_reference_fails_the_integrity_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Arc::new(TestClock::new(start_time()));
+    let store = open_store(&dir, clock.clone()).await;
+    store.pool().close().await;
+
+    // An offline edit with enforcement off, as the sqlite3 shell defaults to.
+    let mut conn = SqliteConnectOptions::new()
+        .filename(dir.path().join("shepherd.db"))
+        .foreign_keys(false)
+        .connect()
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO goals (id, revision, created_at, updated_at, project_id, title, \
+         description, archived) VALUES ('g1', 1, 'x', 'x', 'missing-project', 'g', '', 0)",
+    )
+    .execute(&mut conn)
+    .await
+    .unwrap();
+    conn.close().await.unwrap();
+
+    let err = open(options(&dir, "shepherd.db", clock))
+        .await
+        .err()
+        .unwrap();
+    let message = err.to_string();
+    assert!(
+        matches!(err, StorageError::Integrity(_))
+            && message.contains("goals")
+            && message.contains("projects"),
+        "expected a foreign key report naming goals and projects, got: {message}"
+    );
+}
+
+#[tokio::test]
+async fn writes_prune_expired_replay_records_in_bounded_batches() {
+    use shepherd_core::storage::rows::IDEMPOTENCY_PRUNE_BATCH;
+
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Arc::new(TestClock::new(start_time()));
+    let store = open_store(&dir, clock.clone()).await;
+    let actor = testing::seed_actor(&store, ActorKind::Agent, "agent").await;
+    let now = clock.now();
+    let record =
+        |key: Uuid, created_at: DateTime<Utc>, expires_at: DateTime<Utc>| IdempotencyRecord {
+            actor_id: actor.id,
+            key,
+            command_id: CommandId::generate(now),
+            request_hash: "hash".into(),
+            response_status: 200,
+            sealed: SealedResponse {
+                ciphertext: vec![1],
+                nonce: vec![0; 12],
+            },
+            created_at,
+            expires_at,
+        };
+    let new_key = || Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext));
+    let long_ago = now - TimeDelta::days(8);
+
+    let mut conn = store.pool().acquire().await.unwrap();
+    for _ in 0..70 {
+        let stale = record(new_key(), long_ago, now - TimeDelta::days(1));
+        put_idempotency(&mut conn, &stale).await.unwrap();
+    }
+    let live_key = new_key();
+    put_idempotency(
+        &mut conn,
+        &record(live_key, long_ago, now + TimeDelta::days(1)),
+    )
+    .await
+    .unwrap();
+    let expired = async |conn: &mut sqlx::pool::PoolConnection<sqlx::Sqlite>| -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM idempotency WHERE expires_at <= ?1")
+            .bind(shepherd_core::storage::rows::format_ts(&now))
+            .fetch_one(&mut **conn)
+            .await
+            .unwrap()
+    };
+    assert_eq!(expired(&mut conn).await, 70);
+
+    let fresh = || record(new_key(), now, now + TimeDelta::days(7));
+    put_idempotency(&mut conn, &fresh()).await.unwrap();
+    assert_eq!(expired(&mut conn).await, 70 - IDEMPOTENCY_PRUNE_BATCH);
+    put_idempotency(&mut conn, &fresh()).await.unwrap();
+    assert_eq!(expired(&mut conn).await, 0);
+    assert!(
+        get_idempotency(&mut *conn, &actor.id, &live_key, now)
+            .await
+            .unwrap()
+            .is_some(),
+        "unexpired records survive pruning"
     );
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
+import { post } from "./helpers/api";
 
 test.describe("dependency graph", () => {
   let projectId: string;
@@ -7,23 +8,6 @@ test.describe("dependency graph", () => {
   let epicIds: string[];
 
   test.beforeAll(async () => {
-    const baseURL = process.env["PLAYWRIGHT_BASE_URL"] ?? "http://127.0.0.1:7543";
-    const token = process.env["SHEPHERD_OWNER_TOKEN"]!;
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
-
-    const post = async (path: string, body: Record<string, unknown>) => {
-      const res = await fetch(`${baseURL}${path}`, {
-        method: "POST",
-        headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(`Seed failed: ${res.status} ${await res.text()}`);
-      return res.json();
-    };
-
     const project = await post("/api/v1/projects", { name: "Graph Test" });
     projectId = project.id;
 
@@ -55,6 +39,35 @@ test.describe("dependency graph", () => {
       dependent_id: epicC.id,
       prerequisite_id: epicA.id,
     });
+  });
+
+  test("a failed goal expansion stays open and explains itself", async ({ page }) => {
+    await login(page);
+    await page.route(`**/api/v1/projects/${projectId}/goals/${goalId}/graph`, (route) =>
+      route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "urn:shepherd:error:graph_too_large",
+          title: "Graph too large",
+          status: 422,
+          code: "graph_too_large",
+          detail: "scripted",
+          request_id: crypto.randomUUID(),
+        }),
+      }),
+    );
+    await page.goto(`/#/projects/${projectId}`);
+    await page.getByRole("button", { name: "Show epics" }).click();
+
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Graph too large");
+    await expect(alert.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open this goal's epic list" })).toHaveAttribute(
+      "href",
+      new RegExp(`/goals/${goalId}$`),
+    );
+    await expect(page.getByRole("button", { name: "Hide epics" })).toBeVisible();
   });
 
   test("goal detail shows graph toolbar", async ({ page }) => {
