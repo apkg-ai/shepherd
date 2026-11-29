@@ -2,7 +2,21 @@
 
 Vite + React + TypeScript app. `node --run dev` proxies `/api` to the shepherd daemon on `127.0.0.1:7437`; `node --run build` emits `dist/`, served by `shepherd-server`. Routing is hash-based so the built app works from the server's static fallback without SPA rewrites.
 
-Current state: the v1 step-000 scaffold — one accessible shell route that renders the daemon's live health. Application routes return with their owning steps in `../plan/`.
+## Routes
+
+| Route | Screen |
+|---|---|
+| `#/login` | Sign in with the owner token |
+| `#/` | Project list |
+| `#/projects/:projectId` | Project overview: goals as a graph, list or table |
+| `#/projects/:projectId/goals/new`, `…/goals/:goalId/edit` | Goal form |
+| `#/projects/:projectId/goals/:goalId` | Goal detail with its epic graph |
+| `#/projects/:projectId/goals/:goalId/epics/new`, `…/epics/:epicId/edit` | Epic form |
+| `#/projects/:projectId/epics/:epicId` | Epic detail with its task graph |
+| `#/projects/:projectId/epics/:epicId/tasks/new`, `…/tasks/:taskId/edit` | Task form |
+| `#/projects/:projectId/tasks/:taskId` | Task detail: eligibility, actions, and the owner's claim lease (renew, release, report) |
+
+Project, epic and task lists page with Load more; goal lists and task-type selectors load every page. Graphs above 100 nodes lay out in a Web Worker while the list stays usable, and above 500 edges only edges touching an on-screen node mount. Lease tokens stay in memory only: a reload forgets them and the claim lapses by its TTL.
 
 ## Localization
 
@@ -18,4 +32,4 @@ Never edit generated files — after changing the spec, run `node --run generate
 
 Screen-level integration tests render real routes against MSW: generated handlers serve spec-shaped background noise, and each test seeds the responses it asserts on (`server.use(...)` — handlers registered first win). Coverage gate: ≥95% lines on `ui/src` (`scripts/coverage-report.ts`).
 
-Playwright (`e2e/`) runs against the real Rust server serving `dist/`: shell + theme behavior, and an axe WCAG-AA audit of every route in both themes.
+Playwright (`e2e/`) runs against the real Rust server serving `dist/`: shell and theme, hierarchy navigation and forms, graphs and dependency edges, the claim lease lifecycle, and an axe WCAG-AA audit of every route in both themes. `SHEPHERD_PERF=1 scripts/playwright-e2e.sh e2e/graph-scale.spec.ts` measures the maximum graph (2,000 nodes, 4,000 dependencies); it is skipped otherwise.
