@@ -4,17 +4,17 @@ Vite + React + TypeScript app. `node --run dev` proxies `/api` to the shepherd d
 
 ## Routes
 
-| Route | Screen |
-|---|---|
-| `#/login` | Sign in with the owner token |
-| `#/` | Project list |
-| `#/projects/:projectId` | Project overview: goals as a graph, list or table |
-| `#/projects/:projectId/goals/new`, `…/goals/:goalId/edit` | Goal form |
-| `#/projects/:projectId/goals/:goalId` | Goal detail with its epic graph |
-| `#/projects/:projectId/goals/:goalId/epics/new`, `…/epics/:epicId/edit` | Epic form |
-| `#/projects/:projectId/epics/:epicId` | Epic detail with its task graph |
-| `#/projects/:projectId/epics/:epicId/tasks/new`, `…/tasks/:taskId/edit` | Task form |
-| `#/projects/:projectId/tasks/:taskId` | Task detail: eligibility, actions, and the owner's claim lease (renew, release, report) |
+| Route                                                                   | Screen                                                                                  |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `#/login`                                                               | Sign in with the owner token                                                            |
+| `#/`                                                                    | Project list                                                                            |
+| `#/projects/:projectId`                                                 | Project overview: goals as a graph, list or table                                       |
+| `#/projects/:projectId/goals/new`, `…/goals/:goalId/edit`               | Goal form                                                                               |
+| `#/projects/:projectId/goals/:goalId`                                   | Goal detail with its epic graph                                                         |
+| `#/projects/:projectId/goals/:goalId/epics/new`, `…/epics/:epicId/edit` | Epic form                                                                               |
+| `#/projects/:projectId/epics/:epicId`                                   | Epic detail with its task graph                                                         |
+| `#/projects/:projectId/epics/:epicId/tasks/new`, `…/tasks/:taskId/edit` | Task form                                                                               |
+| `#/projects/:projectId/tasks/:taskId`                                   | Task detail: eligibility, actions, and the owner's claim lease (renew, release, report) |
 
 Project, epic and task lists page with Load more; goal lists and task-type selectors load every page. Graphs above 100 nodes lay out in a Web Worker while the list stays usable, and above 500 edges only edges touching an on-screen node mount. Lease tokens stay in memory only: a reload forgets them and the claim lapses by its TTL.
 
