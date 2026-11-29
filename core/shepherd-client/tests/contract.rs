@@ -376,7 +376,7 @@ async fn live_full_claim_flow_round_trips_typed_models() {
     assert_eq!(context.epic.id, h.epic.id);
 
     let grant = claim_execute(&client, &h).await;
-    assert!(!grant.lease_token.is_empty());
+    assert!(!grant.lease_token.expose().is_empty());
     assert_eq!(grant.claim.status, types::ClaimStatus::Active);
     assert_eq!(grant.context.project.id, h.project.id);
 
@@ -393,7 +393,7 @@ async fn live_full_claim_flow_round_trips_typed_models() {
         .unwrap();
     assert_eq!(claims.items.len(), 1);
 
-    let lease = Secret::new(grant.lease_token.clone());
+    let lease = grant.lease_token.clone();
     let renewed = client
         .renew_claim(
             h.project.id,
@@ -433,7 +433,7 @@ async fn live_get_principal_returns_actor_for_startup_check() {
         })
         .await
         .unwrap();
-    let agent = Client::new(&server.base_url, Secret::new(issued.token)).unwrap();
+    let agent = Client::new(&server.base_url, issued.token).unwrap();
     let principal = agent.get_principal().await.unwrap();
     assert_eq!(principal.kind, types::ActorKind::Agent);
     assert_eq!(principal.id, issued.actor.id);
@@ -517,7 +517,7 @@ async fn same_key_report_claim_replay_yields_single_session() {
     let client = server.client();
     let h = seed_hierarchy(&client).await;
     let grant = claim_execute(&client, &h).await;
-    let opts = keyed().lease_token(Secret::new(grant.lease_token.clone()));
+    let opts = keyed().lease_token(grant.lease_token.clone());
 
     let first = client
         .report_claim(h.project.id, grant.claim.id, &failed_report(), &opts)
@@ -763,7 +763,7 @@ async fn renew_without_lease_rejected_and_with_wrong_lease_lease_invalid() {
             h.project.id,
             grant.claim.id,
             &renew,
-            &keyed().lease_token(Secret::new(grant.lease_token.clone())),
+            &keyed().lease_token(grant.lease_token.clone()),
         )
         .await
         .unwrap();
@@ -1351,7 +1351,7 @@ async fn live_catalog_documents_submissions_and_reviews() {
         .await
         .unwrap();
     assert!(!task.selected_plan_revision_ids.is_empty());
-    let lease = Secret::new(grant.lease_token.clone());
+    let lease = grant.lease_token.clone();
     let report = types::ReportInput::new(
         vec![revision.id.to_string()],
         Vec::new(),
@@ -1474,7 +1474,7 @@ async fn live_catalog_documents_submissions_and_reviews() {
                 types::ReportInputOutcome::Succeeded,
                 "plan drafted".into(),
             ),
-            &keyed().lease_token(Secret::new(grant.lease_token.clone())),
+            &keyed().lease_token(grant.lease_token.clone()),
         )
         .await
         .unwrap();
@@ -1523,7 +1523,7 @@ async fn live_catalog_documents_submissions_and_reviews() {
         .release_claim(
             project,
             grant.claim.id,
-            &keyed().lease_token(Secret::new(grant.lease_token.clone())),
+            &keyed().lease_token(grant.lease_token.clone()),
         )
         .await
         .unwrap();
@@ -1551,7 +1551,7 @@ async fn live_catalog_agents_and_browser_sessions() {
             .is_empty()
     );
 
-    let agent = Client::new(&server.base_url, Secret::new(issued.token)).unwrap();
+    let agent = Client::new(&server.base_url, issued.token).unwrap();
     agent.get_principal().await.unwrap();
 
     let ack = owner
@@ -1571,11 +1571,11 @@ async fn live_catalog_agents_and_browser_sessions() {
         .to_string();
     let session = owner
         .create_browser_session(&types::SessionLogin {
-            owner_token: raw_token,
+            owner_token: Secret::new(raw_token),
         })
         .await
         .unwrap();
-    assert!(!session.csrf_token.is_empty());
+    assert!(!session.csrf_token.expose().is_empty());
     let err = owner.get_browser_session().await.unwrap_err();
     assert_eq!(err.status(), Some(404));
     let err = owner.delete_browser_session().await.unwrap_err();
@@ -1659,4 +1659,61 @@ async fn events_unterminated_frame_is_bounded() {
         other => panic!("expected Decode, got {other:?}"),
     }
     assert!(stream.next().await.is_none());
+}
+
+#[tokio::test]
+async fn events_reject_a_success_that_is_not_an_event_stream() {
+    let json = http_response("200 OK", "application/json", "{}");
+    let server = capture_server(vec![Some(json.clone()), Some(json)]).await;
+    let client = capture_client(&server.base_url);
+    let err = client.get_events(Uuid::now_v7(), None).await.unwrap_err();
+    assert!(
+        matches!(err, Error::Decode { status: 200, ref message } if message.contains("text/event-stream")),
+        "{err:?}"
+    );
+    assert_eq!(
+        server.requests().len(),
+        1,
+        "a protocol mismatch is not retried"
+    );
+}
+
+#[tokio::test]
+async fn credential_bearing_responses_redact_their_secrets_in_debug() {
+    let server = live_server().await;
+    let owner_token = std::fs::read_to_string(&server.token_path)
+        .unwrap()
+        .trim_end()
+        .to_string();
+    let client = Client::new(
+        &server.base_url,
+        load_token_file(&server.token_path).unwrap(),
+    )
+    .unwrap();
+
+    let login = types::SessionLogin {
+        owner_token: Secret::new(owner_token.clone()),
+    };
+    let session = client.create_browser_session(&login).await.unwrap();
+    let issued = client
+        .create_agent(&types::AgentCreate {
+            label: "redaction".into(),
+        })
+        .await
+        .unwrap();
+    let h = seed_hierarchy(&client).await;
+    let grant = claim_execute(&client, &h).await;
+
+    for (debug, secret) in [
+        (format!("{login:?}"), owner_token.as_str()),
+        (format!("{session:?}"), session.csrf_token.expose()),
+        (format!("{issued:?}"), issued.token.expose()),
+        (format!("{grant:?}"), grant.lease_token.expose()),
+    ] {
+        assert!(!secret.is_empty());
+        assert!(!debug.contains(secret), "{debug}");
+        assert!(debug.contains("Secret(redacted)"), "{debug}");
+    }
+    let wire = serde_json::to_value(&login).unwrap();
+    assert_eq!(wire["owner_token"], owner_token.as_str());
 }
