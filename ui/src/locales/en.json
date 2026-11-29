@@ -206,7 +206,8 @@
     "state": {
       "empty": "No items to display",
       "openGoalList": "Open this goal's epic list",
-      "tooLarge": "This graph is too large to display. Use the list view instead."
+      "tooLarge": "This graph is too large to display. Use the list view instead.",
+      "layingOut": "Laying out the graph…"
     },
     "toolbar": {
       "label": "Graph controls"

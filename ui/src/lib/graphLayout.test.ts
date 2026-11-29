@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MarkerType } from "@xyflow/react";
-import { dependencyEdge, graphNode, layoutNodes, topologyKey } from "./graphLayout";
+import {
+  addDagEndpoints,
+  dependencyEdge,
+  graphNode,
+  layoutNodes,
+  placeEdges,
+  placeNodes,
+} from "./graphLayout";
 import type { GraphNodesItem } from "../api/generated/model/graphNodesItem";
 import type { Dependency } from "../api/generated/model/dependency";
 
@@ -69,37 +76,32 @@ describe("dependencyEdge", () => {
   });
 });
 
-describe("topologyKey", () => {
-  it("is stable regardless of input order", () => {
-    const nodes = [node("b"), node("a"), node("c")];
-    const deps = [dep("d2", "b", "c"), dep("d1", "a", "b")];
+describe("placeNodes and placeEdges", () => {
+  it("leave out what the layout has not placed yet", () => {
+    const positions = new Map([["a", { x: 1, y: 2 }]]);
+    const nodes = [graphNode(node("a")), graphNode(node("b"))];
+    const edges = [dependencyEdge(dep("d1", "a", "b"))];
 
-    const nodesReordered = [node("c"), node("a"), node("b")];
-    const depsReordered = [dep("d1", "a", "b"), dep("d2", "b", "c")];
-
-    expect(topologyKey(nodes, deps)).toBe(topologyKey(nodesReordered, depsReordered));
+    expect(placeNodes(nodes, positions)).toEqual([{ ...nodes[0], position: { x: 1, y: 2 } }]);
+    expect(placeEdges(edges, positions)).toEqual([]);
+    expect(placeEdges(edges, new Map([...positions, ["b", { x: 0, y: 0 }]]))).toEqual(edges);
   });
+});
 
-  it("differs when node added", () => {
-    const base = topologyKey([node("a"), node("b")], []);
-    const extended = topologyKey([node("a"), node("b"), node("c")], []);
-    expect(base).not.toBe(extended);
-  });
-
-  it("differs when dependency added", () => {
-    const nodes = [node("a"), node("b")];
-    const base = topologyKey(nodes, []);
-    const extended = topologyKey(nodes, [dep("d1", "a", "b")]);
-    expect(base).not.toBe(extended);
-  });
-
-  it("is same when only status changes", () => {
-    const openNodes = [node("a"), node("b")];
-    const doneNodes: GraphNodesItem[] = [
-      { ...node("a"), status: "done" },
-      { ...node("b"), status: "done" },
-    ];
-    const deps = [dep("d1", "a", "b")];
-    expect(topologyKey(openNodes, deps)).toBe(topologyKey(doneNodes, deps));
+describe("node frames", () => {
+  it("declare size and centred handles so React Flow need not measure", () => {
+    const { nodes } = addDagEndpoints([graphNode(node("a"))], []);
+    for (const n of nodes) {
+      expect(n.measured).toEqual({ width: n.width, height: n.height });
+      expect(n.handles).toEqual([
+        expect.objectContaining({ type: "target", position: "top", x: (n.width! - 10) / 2, y: -5 }),
+        expect.objectContaining({ type: "source", position: "bottom", y: n.height! - 5 }),
+      ]);
+    }
+    expect(nodes.map((n) => [n.width, n.height])).toEqual([
+      [124, 54],
+      [280, 66],
+      [124, 54],
+    ]);
   });
 });

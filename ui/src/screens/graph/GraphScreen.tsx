@@ -20,14 +20,18 @@ import type { GraphNodesItem } from "../../api/generated/model/graphNodesItem";
 import type { Problem } from "../../api/generated/model/problem";
 import { isShepherdError, errorSlug } from "../../api/problem";
 import {
-  topologyKey,
   addDagEndpoints,
   dependencyEdge,
   graphNode,
-  layoutNodes,
+  layoutBox,
+  placeEdges,
+  placeNodes,
   DAG_START_ID,
   DAG_END_ID,
 } from "../../lib/graphLayout";
+import { useGraphLayout } from "../../lib/useGraphLayout";
+import { useOnScreenEdges } from "../../lib/onScreenEdges";
+import { labelEdges } from "./edgeLabels";
 import { ErrorState, LoadingState } from "../../components/states";
 import { GraphNode, type GraphNodeType } from "./GraphNode";
 import { DagEndpointNode } from "./DagEndpointNode";
@@ -96,17 +100,16 @@ function GraphScreenInner({
   const nodes = useMemo(() => graphData?.nodes ?? [], [graphData]);
   const dependencies = useMemo(() => graphData?.dependencies ?? [], [graphData]);
 
-  const currentTopology = useMemo(() => topologyKey(nodes, dependencies), [nodes, dependencies]);
-
   // Edges follow every refetch: a recreated dependency keeps its endpoints but not its id or revision.
   const graph = useMemo(
     () => addDagEndpoints(nodes.map(graphNode), dependencies.map(dependencyEdge)),
     [nodes, dependencies],
   );
+  const boxes = useMemo(() => graph.nodes.map(layoutBox), [graph]);
+  const positions = useGraphLayout(cacheKey, boxes, graph.edges);
   const laidOutNodes = useMemo(
-    () => layoutNodes(graph.nodes, graph.edges),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- relayout only on topology change, not status updates
-    [currentTopology],
+    () => (positions ? placeNodes(graph.nodes, positions) : []),
+    [graph, positions],
   );
 
   // Derived from the actual node list so a refetch that drops the selected node
@@ -157,30 +160,17 @@ function GraphScreenInner({
     }) as GraphNodeType[];
   }, [laidOutNodes, nodes, selection, neighbors, t, level, handleNodeExpand]);
 
-  const rfEdges = graph.edges;
+  const rfEdges = useMemo(
+    () => (positions ? placeEdges(graph.edges, positions) : []),
+    [graph, positions],
+  );
 
-  const labeledEdges = useMemo(() => {
-    const nodeMap = new Map(nodes.map((n) => [n.id, n.title]));
-    return rfEdges.map((e) => {
-      if (e.id.startsWith("__start_"))
-        return {
-          ...e,
-          ariaLabel: t("graph.edge.startTo", { title: nodeMap.get(e.target) ?? "node" }),
-        };
-      if (e.id.startsWith("__end_"))
-        return {
-          ...e,
-          ariaLabel: t("graph.edge.toEnd", { title: nodeMap.get(e.source) ?? "node" }),
-        };
-      return {
-        ...e,
-        ariaLabel: t("graph.edge.link", {
-          source: nodeMap.get(e.source) ?? "node",
-          target: nodeMap.get(e.target) ?? "node",
-        }),
-      };
-    });
-  }, [rfEdges, nodes, t]);
+  const labeledEdges = useMemo(
+    () => labelEdges(rfEdges, new Map(nodes.map((n) => [n.id, n.title])), t),
+    [rfEdges, nodes, t],
+  );
+
+  const onScreenEdges = useOnScreenEdges(labeledEdges);
 
   const cachedViewport = viewportCache.get(cacheKey);
 
@@ -325,9 +315,14 @@ function GraphScreenInner({
 
   return (
     <>
-      {viewMode === "list" ? (
+      {viewMode === "list" || !positions ? (
         <>
           <GraphToolbar {...toolbarProps} />
+          {positions ? null : (
+            <p role="status" className={styles.layingOut}>
+              {t("graph.state.layingOut")}
+            </p>
+          )}
           {listContent}
         </>
       ) : (
@@ -336,7 +331,7 @@ function GraphScreenInner({
           <div className={styles.flow} data-testid="graph-canvas">
             <ReactFlow
               nodes={rfNodes}
-              edges={labeledEdges}
+              edges={onScreenEdges}
               nodeTypes={nodeTypes}
               aria-label={t("graph.canvas.label")}
               onNodesChange={onNodesChange}
@@ -346,6 +341,7 @@ function GraphScreenInner({
               onMoveEnd={onMoveEnd}
               defaultViewport={cachedViewport}
               fitView={!cachedViewport}
+              onlyRenderVisibleElements
               nodesDraggable={false}
               nodesConnectable={false}
               zoomOnDoubleClick={false}
