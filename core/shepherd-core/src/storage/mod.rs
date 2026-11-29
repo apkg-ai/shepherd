@@ -1,4 +1,5 @@
 mod connect;
+mod integrity;
 pub mod maintenance;
 #[cfg(any(test, feature = "test-support"))]
 pub mod rows;
@@ -115,11 +116,13 @@ pub enum StorageError {
     },
     #[error("invalid backup manifest: {0}")]
     InvalidManifest(String),
+    #[error("database integrity check failed: {0}")]
+    Integrity(String),
     #[error(
-        "restore already replaced the live files but syncing failed: {0}; \
-            the previous state is preserved in the recovery directory"
+        "restore did not complete ({reason}); the next serve, backup or restore \
+         finishes it, and the previous files are preserved in {recovery}"
     )]
-    PostSwapSync(String),
+    RestoreIncomplete { reason: String, recovery: String },
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
     #[error(transparent)]

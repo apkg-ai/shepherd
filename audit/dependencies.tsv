@@ -1,0 +1,943 @@
+lockfile	package	version	resolution_scope	cargo_checksum_or_npm_install_path
+core/Cargo.lock	aead	0.6.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	1973cfbc1a2daf9cf550e74e1f088c28e7f7d8c1e1418fb6c9dc5184b7e84c99
+core/Cargo.lock	aes	0.9.3	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	35f0f96ce78e38c3dc6d8948aa8163d06385be74000f3c7a95bf1eef35d3ea32
+core/Cargo.lock	aes-gcm	0.11.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	7f2b8006a0c83f52b62ba44a97b58bf76fe2f70a329e588f67f89691d93d498f
+core/Cargo.lock	ahash	0.8.12	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	5a15f179cd60c4584b8a8c596927aadc462e27f2ca70c04e0071964a73ba7a75
+core/Cargo.lock	aho-corasick	1.1.5	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba
+core/Cargo.lock	allocator-api2	0.2.21	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923
+core/Cargo.lock	android_system_properties	0.1.6	Other target, development or test resolution	ae221649c9976a6f6c56ae1facf410f3ddb33cc661c4b7b61020a912d4237fbc
+core/Cargo.lock	anstream	1.0.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	824a212faf96e9acacdbd09febd34438f8f711fb84e09a8916013cd7815ca28d
+core/Cargo.lock	anstyle	1.0.14	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	940b3a0ca603d1eade50a4846a2afffd5ef57a9feac2c0e2ec2e14f9ead76000
+core/Cargo.lock	anstyle-parse	1.0.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	52ce7f38b242319f7cabaa6813055467063ecdc9d355bbb4ce0c68908cd8130e
+core/Cargo.lock	anstyle-query	1.1.5	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc
+core/Cargo.lock	anstyle-wincon	3.0.11	Other target, development or test resolution	291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d
+core/Cargo.lock	anyhow	1.0.104	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470
+core/Cargo.lock	async-trait	0.1.92	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667
+core/Cargo.lock	atoi	2.0.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	f28d99ec8bfea296261ca1af174f24225171fea9664ba9003cbebee704810528
+core/Cargo.lock	atomic-waker	1.1.2	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0
+core/Cargo.lock	autocfg	1.5.1	Linux build graph	f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53
+core/Cargo.lock	axum	0.8.9	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90
+core/Cargo.lock	axum-core	0.5.6	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	08c78f31d7b1291f7ee735c1c6780ccde7785daae9a9206026862dab7d8792d1
+core/Cargo.lock	base64	0.22.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6
+core/Cargo.lock	base64	0.23.1	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5
+core/Cargo.lock	bit-set	0.8.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	08807e080ed7f9d5433fa9b275196cfc35414f66a0c79d864dc51a0d825231a3
+core/Cargo.lock	bit-vec	0.8.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7
+core/Cargo.lock	bitflags	2.13.2	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06
+core/Cargo.lock	block-buffer	0.10.4	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71
+core/Cargo.lock	block-buffer	0.12.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa
+core/Cargo.lock	borrow-or-share	0.2.4	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c
+core/Cargo.lock	bumpalo	3.20.3	Other target, development or test resolution	72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649
+core/Cargo.lock	bytecount	0.6.9	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	175812e0be2bccb6abe50bb8d566126198344f707e304f45c648fd8f2cc0365e
+core/Cargo.lock	byteorder	1.5.0	Other target, development or test resolution	1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b
+core/Cargo.lock	bytes	1.12.1	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04
+core/Cargo.lock	cc	1.5.1	Linux build graph	f360145194ee8e21db5ee7f3fcd4fe52210864c75c985dae33218202c8bbe040
+core/Cargo.lock	cfg-if	1.0.5	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600
+core/Cargo.lock	chacha20	0.10.2	Other target, development or test resolution	65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06
+core/Cargo.lock	chrono	0.4.45	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327
+core/Cargo.lock	cipher	0.5.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c
+core/Cargo.lock	clap	4.6.7	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	aa8876b300ab35ba921adea3dfd70157a46249b33f95c9084ae5709785478946
+core/Cargo.lock	clap_builder	4.6.7	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	ec0797fb7aeb1406c84efac526901f7ec3ead2124f946b494e72879d4b54704d
+core/Cargo.lock	clap_derive	4.6.7	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	f9c751b79415d4e559e3d1fcf128e09e720eb673a06d26cf6f392d37d75b66e0
+core/Cargo.lock	clap_lex	1.1.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486
+core/Cargo.lock	cmov	0.5.4	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a
+core/Cargo.lock	colorchoice	1.0.5	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570
+core/Cargo.lock	const-oid	0.10.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	a6ef517f0926dd24a1582492c791b6a4818a4d94e789a334894aa15b0d12f55c
+core/Cargo.lock	core-foundation-sys	0.8.7	macOS ARM normal / macOS Intel normal	773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b
+core/Cargo.lock	cpubits	0.1.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	15b85f9c39137c3a891689859392b1bd49812121d0d61c9caf00d46ed5ce06ae
+core/Cargo.lock	cpufeatures	0.2.17	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280
+core/Cargo.lock	cpufeatures	0.3.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566
+core/Cargo.lock	crc	3.4.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	5eb8a2a1cd12ab0d987a5d5e825195d372001a4094a0376319d5a0ad71c1ba0d
+core/Cargo.lock	crc-catalog	2.5.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	217698eaf96b4a3f0bc4f3662aaa55bdf913cd54d7204591faa790070c6d0853
+core/Cargo.lock	crossbeam-queue	0.3.14	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	03e8bd762f7479489c70ed6c768ddca99d7296857de437a68dcb2a94365b3fae
+core/Cargo.lock	crossbeam-utils	0.8.23	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6
+core/Cargo.lock	crypto-common	0.1.7	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a
+core/Cargo.lock	crypto-common	0.2.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453
+core/Cargo.lock	ctr	0.10.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	baaca1c4b237092596f64d571e9db6ce4109c4ef9742e27590f1709594461f21
+core/Cargo.lock	ctutils	0.4.5	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	38d28fb6aa7dd680b3ffd1a3e64e115c177bdba63c0ae7f9cd48129ff05c4fa0
+core/Cargo.lock	data-encoding	2.11.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06
+core/Cargo.lock	digest	0.10.7	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292
+core/Cargo.lock	digest	0.11.3	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2
+core/Cargo.lock	displaydoc	0.2.7	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	c6232dd377dcc64799954cbd3a9bb882e9cdc1308ccd87b1c098f1fb2eaf82a8
+core/Cargo.lock	dotenvy	0.15.7	Other target, development or test resolution	1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b
+core/Cargo.lock	either	1.18.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	252afb9ae5eaa683babdc6a068b3f5726eb19e05070c731f9b2a23a7c3e8ed34
+core/Cargo.lock	email_address	0.2.9	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	e079f19b08ca6239f47f8ba8509c11cf3ea30095831f7fed61441475edd8c449
+core/Cargo.lock	equivalent	1.0.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f
+core/Cargo.lock	errno	0.3.14	Other target, development or test resolution	39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb
+core/Cargo.lock	etcetera	0.11.0	Other target, development or test resolution	de48cc4d1c1d97a20fd819def54b890cadde72ed3ad0c614822a0a433361be96
+core/Cargo.lock	event-listener	5.4.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	5a23add41df1562121a9393cb065eab5146a1242410f23a644851e90cfd669d2
+core/Cargo.lock	fancy-regex	0.19.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	d301f5bf187b3c295fce6468d3875037a0bccc5f6b151c63cac2f85babf21912
+core/Cargo.lock	fastrand	2.5.0	Other target, development or test resolution	da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223
+core/Cargo.lock	find-msvc-tools	0.1.14	Linux build graph	aedcfb3409746eddb02b9e19ebda1c3394f759a152e48ee875a0844d1b955484
+core/Cargo.lock	fluent-uri	0.4.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	bc74ac4d8359ae70623506d512209619e5cf8f347124910440dbc221714b328e
+core/Cargo.lock	flume	0.12.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	5e139bc46ca777eb5efaf62df0ab8cc5fd400866427e56c68b22e414e53bd3be
+core/Cargo.lock	foldhash	0.2.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb
+core/Cargo.lock	form_urlencoded	1.2.2	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf
+core/Cargo.lock	fraction	0.15.4	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	e076045bb43dac435333ed5f04caf35c7463631d0dae2deb2638d94dd0a5b872
+core/Cargo.lock	fraction	0.17.0	Other target, development or test resolution	e246562084dde8ebbcc943b261c406ce4f68e5032ec28029a251a47d6a295500
+core/Cargo.lock	futures-channel	0.3.34	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4
+core/Cargo.lock	futures-core	0.3.34	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e
+core/Cargo.lock	futures-executor	0.3.34	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432
+core/Cargo.lock	futures-intrusive	0.5.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	1d930c203dd0b6ff06e0201a4a2fe9149b43c684fd4420555b26d21b1a02956f
+core/Cargo.lock	futures-io	0.3.34	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed
+core/Cargo.lock	futures-sink	0.3.34	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d
+core/Cargo.lock	futures-task	0.3.34	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd
+core/Cargo.lock	futures-util	0.3.34	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc
+core/Cargo.lock	generic-array	0.14.7	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a
+core/Cargo.lock	getrandom	0.3.4	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd
+core/Cargo.lock	getrandom	0.4.3	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099
+core/Cargo.lock	ghash	0.6.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5
+core/Cargo.lock	hashbrown	0.16.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100
+core/Cargo.lock	hashbrown	0.17.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a
+core/Cargo.lock	hashlink	0.11.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	824e001ac4f3012dd16a264bec811403a67ca9deb6c102fc5049b32c4574b35f
+core/Cargo.lock	heck	0.5.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea
+core/Cargo.lock	hex	0.4.3	Other target, development or test resolution	7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70
+core/Cargo.lock	hkdf	0.13.0	Other target, development or test resolution	4aaa26c720c68b866f2c96ef5c1264b3e6f473fe5d4ce61cd44bbe913e553018
+core/Cargo.lock	hmac	0.13.0	Other target, development or test resolution	6303bc9732ae41b04cb554b844a762b4115a61bfaa81e3e83050991eeb56863f
+core/Cargo.lock	http	1.5.0	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	918d3568bebf352712bc2ef3d46a8bcf1a75b373be6539de198e9105cbbf9ce0
+core/Cargo.lock	http-body	1.1.0	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	ca2a8f2913ee65f60facd6a5905613afaa448497a0230cc41ce022d93290bc2c
+core/Cargo.lock	http-body-util	0.1.5	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	23169fe34a5fbcdd3f3862e78fb9b6fccd5f02a6dc6f732547005d45631ce71c
+core/Cargo.lock	http-range-header	0.4.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	9171a2ea8a68358193d15dd5d70c1c10a2afc3e7e4c5bc92bc9f025cebd7359c
+core/Cargo.lock	httparse	1.10.1	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87
+core/Cargo.lock	httpdate	1.0.3	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9
+core/Cargo.lock	hybrid-array	0.4.15	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17
+core/Cargo.lock	hyper	1.11.1	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	27b501faa50e7a26c3d3560ca625132f4078a17771f4810baf70475ae48cbe43
+core/Cargo.lock	hyper-util	0.1.21	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	ddc03d96684f9226b8a787cdb71488417b53ab5ea8fdb1dac946cb9431cc8bff
+core/Cargo.lock	iana-time-zone	0.1.65	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470
+core/Cargo.lock	iana-time-zone-haiku	0.1.2	Other target, development or test resolution	f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f
+core/Cargo.lock	icu_collections	2.3.0	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	fa68d21081c4a05d5a901a1c62add574c77048b6a1c67be3b50ce0b60d4ca513
+core/Cargo.lock	icu_locale_core	2.3.0	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	d56e28588da92eee5c3201a6eff33fabdd49b62269c8938d4ff050ce4d900deb
+core/Cargo.lock	icu_normalizer	2.3.0	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	12f9cf5f235641ed274641dd81c3f28d870e276763d0797aeeab72317b1c646f
+core/Cargo.lock	icu_normalizer_data	2.3.0	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	1563da1ed3e0b3bf3d74c9b85917ac9c56464d2f57242270c09c9e752f8021a0
+core/Cargo.lock	icu_properties	2.3.0	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	7e7ca276ad3145661a65914e6daf131ca5120cd3dcee8f8f3214b8875184a148
+core/Cargo.lock	icu_properties_data	2.3.0	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	e590f038c1464a96894fd6d10127e90a8be4509f56ff7ecef851b15cee0b7caa
+core/Cargo.lock	icu_provider	2.3.1	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	d27bbb9d3abbefac45d55f647c9de1d44aafcd1186eb91879afef17c396c3e73
+core/Cargo.lock	idna	1.1.0	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	3b0875f23caa03898994f6ddc501886a45c7d3d62d04d2d90788d47be1b1e4de
+core/Cargo.lock	idna_adapter	1.2.2	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714
+core/Cargo.lock	indexmap	2.14.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855
+core/Cargo.lock	inout	0.2.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	4250ce6452e92010fdf7268ccc5d14faa80bb12fc741938534c58f16804e03c7
+core/Cargo.lock	ipnet	2.12.2	Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0
+core/Cargo.lock	is_terminal_polyfill	1.70.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695
+core/Cargo.lock	itoa	1.0.18	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682
+core/Cargo.lock	js-sys	0.3.106	Other target, development or test resolution	7883d941dae510fb2d978fc3fe018c71c9e2892fd38854de3e8b92c2e5ad9cc5
+core/Cargo.lock	jsonschema	0.49.9	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	59ec8a241beed129f06114aa68007e905ca350e7baeb6e17a7631bb7978d91b2
+core/Cargo.lock	jsonschema	0.56.0	Other target, development or test resolution	b6a806f80c1f5560431009ce5ec29b59d38f950e0cd7db5f1b8925e6d8104e21
+core/Cargo.lock	jsonschema-regex	0.49.9	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	91994f45017ed5e66aa8e59b8415f4cb033a6380d7200387b7cf117595fbdf85
+core/Cargo.lock	jsonschema-regex	0.56.0	Other target, development or test resolution	cb862addfa7782108933abcf842fe25334523a9df5b89ea4d9620e3dd7b42181
+core/Cargo.lock	jsonschema-value	0.49.9	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	7ec7637f83e510868ae6ed625f7ebfbbde4554ee8ce49854caa5126a8b9b9ecb
+core/Cargo.lock	jsonschema-value	0.56.0	Other target, development or test resolution	a05cd404c5ff6e2731dbbf7e290a27417750acfb59e329560a1d0af384c93fb0
+core/Cargo.lock	lazy_static	1.5.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb
+core/Cargo.lock	libc	0.2.190	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	ce5d3ddc6d3fa000eb1536d85e147bfe31aacaba692ed6a876f95cb7c855be78
+core/Cargo.lock	libsqlite3-sys	0.37.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	b1f111c8c41e7c61a49cd34e44c7619462967221a6443b0ec299e0ac30cfb9b1
+core/Cargo.lock	linux-raw-sys	0.12.1	Other target, development or test resolution	32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53
+core/Cargo.lock	litemap	0.8.3	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae
+core/Cargo.lock	lock_api	0.4.14	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965
+core/Cargo.lock	log	0.4.34	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6
+core/Cargo.lock	matchit	0.8.4	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3
+core/Cargo.lock	md-5	0.11.0	Other target, development or test resolution	69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98
+core/Cargo.lock	memchr	2.8.3	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98
+core/Cargo.lock	micromap	0.3.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	c2a86d3146ed3995b5913c414f6664344b9617457320782e64f0bb44afd49d74
+core/Cargo.lock	mime	0.3.17	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a
+core/Cargo.lock	mime_guess	2.0.5	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	f7c44f8e672c00fe5308fa235f821cb4198414e1c77935c1ab6948d3fd78550e
+core/Cargo.lock	mio	1.2.3	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	4b18443e9c262bfe8fa82f51666e2642c53393f7e5c27b3e1aeab922cff5b9d8
+core/Cargo.lock	num	0.4.3	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	35bd024e8b2ff75562e5f34e7f4905839deb4b22955ef5e73d2fea1b9813cb23
+core/Cargo.lock	num-bigint	0.4.8	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	c89e69e7e0f03bea5ef08013795c25018e101932225a656383bd384495ecc367
+core/Cargo.lock	num-cmp	0.1.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	63335b2e2c34fae2fb0aa2cecfd9f0832a1e24b3b32ecec612c3426d46dc8aaa
+core/Cargo.lock	num-complex	0.4.6	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495
+core/Cargo.lock	num-integer	0.1.47	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b
+core/Cargo.lock	num-iter	0.1.46	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	c92800bd69a1eac91786bcfe9da64a897eb72911b8dc3095decbd07429e8048b
+core/Cargo.lock	num-rational	0.4.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824
+core/Cargo.lock	num-traits	0.2.19	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841
+core/Cargo.lock	once_cell	1.21.4	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50
+core/Cargo.lock	once_cell_polyfill	1.70.2	Other target, development or test resolution	384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe
+core/Cargo.lock	outref	0.5.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e
+core/Cargo.lock	parking	2.2.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba
+core/Cargo.lock	parking_lot	0.12.5	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	93857453250e3077bd71ff98b6a65ea6621a19bb0f559a85248955ac12c45a1a
+core/Cargo.lock	parking_lot_core	0.9.12	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1
+core/Cargo.lock	percent-encoding	2.3.2	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220
+core/Cargo.lock	pin-project-lite	0.2.17	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd
+core/Cargo.lock	pkg-config	0.3.34	Linux build graph	f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548
+core/Cargo.lock	polyval	0.7.3	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	f0fa31d631f2b2cb2a544d0aa321ce847a94764d701ca2becc411138b93d49cd
+core/Cargo.lock	potential_utf	0.1.6	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	d83eb9bc6d8e5cf568e7a1101d60ee05e81ed50ea106026f3d18deeb046d7661
+core/Cargo.lock	proc-macro2	1.0.107	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9
+core/Cargo.lock	quote	1.0.47	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001
+core/Cargo.lock	r-efi	5.3.0	Other target, development or test resolution	69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f
+core/Cargo.lock	r-efi	6.0.0	Other target, development or test resolution	f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf
+core/Cargo.lock	rand	0.10.3	Other target, development or test resolution	65c9fb96cbc91e3478eaae79a69fcd3f1ae4ad052e471fe6732fff548984b4af
+core/Cargo.lock	rand_core	0.10.1	Other target, development or test resolution	63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69
+core/Cargo.lock	redox_syscall	0.5.18	Other target, development or test resolution	ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d
+core/Cargo.lock	ref-cast	1.0.27	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	7e440fb4e4b4147295338efb76001ab9e4efc0e5839df2c47fc5ac2381d365c3
+core/Cargo.lock	ref-cast-impl	1.0.27	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	92ecd8964f8453721699a1ed72037b0db49ce2f5a5138486ee89bed6f67cdf3a
+core/Cargo.lock	referencing	0.49.9	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	6efa2154ea6f5ce0fdecdd2a8d18f2fa1a39a8fbba91564f555a592e4dce8278
+core/Cargo.lock	referencing	0.56.0	Other target, development or test resolution	a3b4a92fac7e28c27de3ad26df2ecb9e652f227b258e845af034052e5b22c96c
+core/Cargo.lock	regex	1.13.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	f020237b6c8eed93db2e2cb53c00c60a8e1bc73da7d073199a1180401450218d
+core/Cargo.lock	regex-automata	0.4.18	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	ad8553b9b26413251cbf30e620595c7a41b3887f03da04579c0e6b0d6a06b4b2
+core/Cargo.lock	regex-syntax	0.8.11	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4
+core/Cargo.lock	reqwest	0.13.5	Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029
+core/Cargo.lock	rustix	1.1.5	Other target, development or test resolution	891efababe418670775f199f0d233d84843c227a0949a883ce15b37c78d6629d
+core/Cargo.lock	rustversion	1.0.23	host proc macro	cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f
+core/Cargo.lock	ryu	1.0.23	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f
+core/Cargo.lock	scopeguard	1.2.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49
+core/Cargo.lock	serde	1.0.229	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba
+core/Cargo.lock	serde_core	1.0.229	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48
+core/Cargo.lock	serde_derive	1.0.229	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348
+core/Cargo.lock	serde_json	1.0.151	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14
+core/Cargo.lock	serde_path_to_error	0.1.20	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	10a9ff822e371bb5403e391ecd83e182e0e77ba7f6fe0160b795797109d1b457
+core/Cargo.lock	serde_urlencoded	0.7.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	d3491c14715ca2294c4d6a88f15e84739788c1d030eed8c110436aafdaa2f3fd
+core/Cargo.lock	serde_yaml	0.9.34+deprecated	Other target, development or test resolution	6a8b1a1a2ebf674015cc02edccce75287f1a0130d394307b36743c2f5d504b47
+core/Cargo.lock	sha1	0.11.0	Other target, development or test resolution	aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214
+core/Cargo.lock	sha2	0.10.9	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283
+core/Cargo.lock	sha2	0.11.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	446ba717509524cb3f22f17ecc096f10f4822d76ab5c0b9822c5f9c284e825f4
+core/Cargo.lock	shepherd-client	0.1.0	Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	workspace
+core/Cargo.lock	shepherd-core	0.1.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	workspace
+core/Cargo.lock	shepherd-server	0.1.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	workspace
+core/Cargo.lock	shlex	2.0.1	Linux build graph	f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba
+core/Cargo.lock	slab	0.4.12	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5
+core/Cargo.lock	smallvec	1.16.2	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	f9395f0f0eee849a9b707b2f06bb92a6a422090e2123bb2ef8e87a0e61892a8e
+core/Cargo.lock	socket2	0.6.5	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4
+core/Cargo.lock	spin	0.9.9	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e
+core/Cargo.lock	sqlx	0.9.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	378620ccc25c62c89d8be1c819e76a88d59bdcc3304733330788948e619bfd71
+core/Cargo.lock	sqlx-core	0.9.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	05b44e85bf579a8eeb4ceaa77a3a523baf2bf0e9bac7e40f405d537b5d2d5ccb
+core/Cargo.lock	sqlx-macros	0.9.0	host proc macro	bd2b84f2bc39a5705ef27ec785a11c934a41bbd4a24941e257927cddc26b60bf
+core/Cargo.lock	sqlx-macros-core	0.9.0	Other target, development or test resolution	fb8d96de5fdc85a5c4ec813432b523ec637e80ba98f046555f75f7908ddac7c3
+core/Cargo.lock	sqlx-mysql	0.9.0	Other target, development or test resolution	90b8020fe17c5f2c245bfa2505d7ef59c5604839527c740266ad2214acebea27
+core/Cargo.lock	sqlx-postgres	0.9.0	Other target, development or test resolution	87a2bdd6e83f6b3ea525ca9fee568030508b58355a43d0b2c1674d5f79dcd65e
+core/Cargo.lock	sqlx-sqlite	0.9.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	488e99c397a62007e4229aec669a179816339afc6d2620ca6fa420dbee2e982c
+core/Cargo.lock	stable_deref_trait	1.2.1	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596
+core/Cargo.lock	stringprep	0.1.5	Other target, development or test resolution	7b4df3d392d81bd458a8a621b8bffbd2302a12ffe288a9d931670948749463b1
+core/Cargo.lock	strsim	0.11.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f
+core/Cargo.lock	strum	0.28.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	9628de9b8791db39ceda2b119bbe13134770b56c138ec1d3af810d045c04f9bd
+core/Cargo.lock	strum_macros	0.28.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	ab85eea0270ee17587ed4156089e10b9e6880ee688791d45a905f5b1ca36f664
+core/Cargo.lock	subtle	2.6.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292
+core/Cargo.lock	syn	2.0.119	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297
+core/Cargo.lock	syn	3.0.6	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	8593e8e72159ed2257d083c7a454a85cbf854f37a0966d8d483aff8c8a3ebcee
+core/Cargo.lock	sync_wrapper	1.0.2	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263
+core/Cargo.lock	synstructure	0.14.0	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	901704edd0dfe137f1987838ee4f259e4e063c31371bdb423f7ae38ec6f77f02
+core/Cargo.lock	tempfile	3.27.0	Other target, development or test resolution	32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd
+core/Cargo.lock	thiserror	2.0.21	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e
+core/Cargo.lock	thiserror-impl	2.0.21	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524
+core/Cargo.lock	tinystr	0.8.4	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	b1e27c91459209c2986af3dcf603a5a74a4368754ce37414f59acc971167f643
+core/Cargo.lock	tinyvec	1.13.3	Other target, development or test resolution	fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee
+core/Cargo.lock	tokio	1.54.1	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3
+core/Cargo.lock	tokio-macros	2.7.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e
+core/Cargo.lock	tokio-stream	0.1.19	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	a3d06f0b082ba57c26b79407372e57cf2a1e28124f78e9479fe80322cf53420b
+core/Cargo.lock	tokio-util	0.7.19	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	494815d09bf52b5548659851081238f0ca39ff638363907596da739561c62c52
+core/Cargo.lock	tower	0.5.3	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	ebe5ef63511595f1344e2d5cfa636d973292adc0eec1f0ad45fae9f0851ab1d4
+core/Cargo.lock	tower-http	0.6.11	Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	4cfcf7e2740e6fc6d4d688b4ef00650406bb94adf4731e43c096c3a19fe40840
+core/Cargo.lock	tower-http	0.7.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	08a05a66a4fdd61cbbe0a1d755ffe0ca6aba159dd4820936a0ff8a8278245b9c
+core/Cargo.lock	tower-layer	0.3.3	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	121c2a6cda46980bb0fcd1647ffaf6cd3fc79a013de288782836f6df9c48780e
+core/Cargo.lock	tower-service	0.3.3	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3
+core/Cargo.lock	tracing	0.1.44	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100
+core/Cargo.lock	tracing-attributes	0.1.31	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da
+core/Cargo.lock	tracing-core	0.1.36	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a
+core/Cargo.lock	try-lock	0.2.5	Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b
+core/Cargo.lock	typenum	1.20.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20
+core/Cargo.lock	unicase	2.9.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	dbc4bc3a9f746d862c45cb89d705aa10f187bb96c76001afab07a0d35ce60142
+core/Cargo.lock	unicode-bidi	0.3.18	Other target, development or test resolution	5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5
+core/Cargo.lock	unicode-general-category	1.1.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	0b993bddc193ae5bd0d623b49ec06ac3e9312875fdae725a975c51db1cc1677f
+core/Cargo.lock	unicode-ident	1.0.26	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	d245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954
+core/Cargo.lock	unicode-normalization	0.1.25	Other target, development or test resolution	5fd4f6878c9cb28d874b009da9e8d183b5abc80117c40bbd187a1fde336be6e8
+core/Cargo.lock	unicode-properties	0.1.4	Other target, development or test resolution	7df058c713841ad818f1dc5d3fd88063241cc61f49f5fbea4b951e8cf5a8d71d
+core/Cargo.lock	universal-hash	0.6.1	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	f4987bdc12753382e0bec4a65c50738ffaabc998b9cdd1f952fb5f39b0048a96
+core/Cargo.lock	unsafe-libyaml	0.2.11	Other target, development or test resolution	673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861
+core/Cargo.lock	url	2.5.8	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed
+core/Cargo.lock	utf8_iter	1.0.4	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be
+core/Cargo.lock	utf8parse	0.2.2	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821
+core/Cargo.lock	uuid	1.26.1	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	2ef6dac1e96601b4fb3acccccff2139741fcb757cb9a36089bf5be91cfb285ce
+core/Cargo.lock	uuid-simd	0.8.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	23b082222b4f6619906941c17eb2297fff4c2fb96cb60164170522942a200bd8
+core/Cargo.lock	vcpkg	0.2.15	Linux build graph	accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426
+core/Cargo.lock	version_check	0.9.5	Linux build graph	0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a
+core/Cargo.lock	vsimd	0.8.0	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	5c3082ca00d5a5ef149bb8b555a72ae84c9c59f7250f013ac822ac2e49b19c64
+core/Cargo.lock	want	0.3.1	Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	bfa7760aed19e106de2c7c0b581b509f2f25d3dacaf737cb82ac61bc6d760b0e
+core/Cargo.lock	wasi	0.11.1+wasi-snapshot-preview1	Other target, development or test resolution	ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b
+core/Cargo.lock	wasip2	1.0.4+wasi-0.2.12	Other target, development or test resolution	b67efb37e106e55ce722a510d6b5f9c17f083e5fc79afc2badeb12cc313d9487
+core/Cargo.lock	wasm-bindgen	0.2.129	Other target, development or test resolution	9bb54f33acc68fd454578d9820b0bde1a1a3d17aa17bb7b6595806d02886d409
+core/Cargo.lock	wasm-bindgen-futures	0.4.79	Other target, development or test resolution	3cbab34de2d982e9b48e18d216d04c4a6f641066ff19ffb699980f591ee3610e
+core/Cargo.lock	wasm-bindgen-macro	0.2.129	host proc macro	2e29d0c35b16e224a7eeb5cd2d25e3e1968fbd65604117b44d3b789d00ee8535
+core/Cargo.lock	wasm-bindgen-macro-support	0.2.129	Other target, development or test resolution	6f501a8bc3719dba86ef8ae4728879c08001bea749eb1333ac5b91e040e2a6b7
+core/Cargo.lock	wasm-bindgen-shared	0.2.129	Other target, development or test resolution	23f0c9c52aa7cd7d77769a4cfe2a9adb1b331f489a41d912ce14513d5ab995c6
+core/Cargo.lock	web-sys	0.3.106	Other target, development or test resolution	88261b9deccee56594c11a3460c462c41f58d148598fe70ad77070126a68aba4
+core/Cargo.lock	whoami	2.1.3	Other target, development or test resolution	626c4bac6755d76ffc12cb01b2eac751db1996b9e0041de9aa02c8c211ddc82c
+core/Cargo.lock	windows-core	0.62.2	Other target, development or test resolution	b8e83a14d34d0623b51dce9581199302a221863196a1dde71a7663a4c2be9deb
+core/Cargo.lock	windows-implement	0.60.2	host proc macro	053e2e040ab57b9dc951b72c264860db7eb3b0200ba345b4e4c3b14f67855ddf
+core/Cargo.lock	windows-interface	0.59.3	host proc macro	3f316c4a2570ba26bbec722032c4099d8c8bc095efccdc15688708623367e358
+core/Cargo.lock	windows-link	0.2.1	Other target, development or test resolution	f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5
+core/Cargo.lock	windows-result	0.4.1	Other target, development or test resolution	7781fa89eaf60850ac3d2da7af8e5242a5ea78d1a11c49bf2910bb5a73853eb5
+core/Cargo.lock	windows-strings	0.5.1	Other target, development or test resolution	7837d08f69c77cf6b07689544538e017c1bfcf57e34b4c0ff58e6c2cd3b37091
+core/Cargo.lock	windows-sys	0.61.2	Other target, development or test resolution	ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc
+core/Cargo.lock	wit-bindgen	0.57.1	Other target, development or test resolution	1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e
+core/Cargo.lock	writeable	0.6.4	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc
+core/Cargo.lock	yoke	0.8.3	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	709fe23a0424b6a435d82152b1bd3fdfb0833487d5fa90d05d42762a9891fef5
+core/Cargo.lock	yoke-derive	0.8.4	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	ec8ebde2db3681e8c9980cc27822030e68752690ddfa9473e739aeb4dbde6d71
+core/Cargo.lock	zerocopy	0.8.59	Linux daemon normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	6df92bf3d9227be3d53173901ddbffac2babc27ae50f397776ffd6dc33f800cb
+core/Cargo.lock	zerocopy-derive	0.8.59	host proc macro	ac4f328cf2f05d084e496c3e9c3f33ed0a183656a16e1fcec4d464d8373aec82
+core/Cargo.lock	zerofrom	0.1.8	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	0ec05a11813ea801ff6d75110ad09cd0824ddba17dfe17128ea0d5f68e6c5272
+core/Cargo.lock	zerofrom-derive	0.1.8	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	f75b4683f6c7f45248d4d64056a24298c6281e0993356d7d1b4a1a962ef10d4a
+core/Cargo.lock	zerotrie	0.2.5	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	4ea269c3bd32f0a32c321907a2ae912ba6f4649bb0fc764a15627e99a7095a3f
+core/Cargo.lock	zerovec	0.11.8	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	bb0464e17806c1d976d5cba29399c7f08e516e279e2ba493f63123b5fca67dd8
+core/Cargo.lock	zerovec-derive	0.11.6	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal / host proc macro	34df6fc39dbd26ddc9c10e6a2984476e13acce22e64e4487636ef494369225da
+core/Cargo.lock	zmij	1.0.23	Linux daemon normal / Linux client normal / macOS ARM normal / macOS Intel normal / Linux ARM normal	29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b
+package-lock.json	@asyncapi/specs	6.11.1	Tooling resolution	node_modules/@asyncapi/specs
+package-lock.json	@jsep-plugin/assignment	1.3.0	Tooling resolution	node_modules/@jsep-plugin/assignment
+package-lock.json	@jsep-plugin/regex	1.0.4	Tooling resolution	node_modules/@jsep-plugin/regex
+package-lock.json	@jsep-plugin/ternary	1.1.4	Tooling resolution	node_modules/@jsep-plugin/ternary
+package-lock.json	@nodelib/fs.scandir	2.1.5	Tooling resolution	node_modules/@nodelib/fs.scandir
+package-lock.json	@nodelib/fs.stat	2.0.5	Tooling resolution	node_modules/@nodelib/fs.stat
+package-lock.json	@nodelib/fs.walk	1.2.8	Tooling resolution	node_modules/@nodelib/fs.walk
+package-lock.json	@rollup/plugin-commonjs	22.0.2	Tooling resolution	node_modules/@rollup/plugin-commonjs
+package-lock.json	@rollup/pluginutils	3.1.0	Tooling resolution	node_modules/@rollup/pluginutils
+package-lock.json	estree-walker	1.0.1	Tooling resolution	node_modules/@rollup/pluginutils/node_modules/estree-walker
+package-lock.json	@scarf/scarf	1.4.0	Tooling resolution	node_modules/@scarf/scarf
+package-lock.json	@stoplight/better-ajv-errors	1.0.3	Tooling resolution	node_modules/@stoplight/better-ajv-errors
+package-lock.json	@stoplight/json	3.21.7	Tooling resolution	node_modules/@stoplight/json
+package-lock.json	@stoplight/json-ref-readers	1.2.2	Tooling resolution	node_modules/@stoplight/json-ref-readers
+package-lock.json	tslib	1.14.1	Tooling resolution	node_modules/@stoplight/json-ref-readers/node_modules/tslib
+package-lock.json	@stoplight/json-ref-resolver	3.1.6	Tooling resolution	node_modules/@stoplight/json-ref-resolver
+package-lock.json	@stoplight/ordered-object-literal	1.0.5	Tooling resolution	node_modules/@stoplight/ordered-object-literal
+package-lock.json	@stoplight/path	1.3.2	Tooling resolution	node_modules/@stoplight/path
+package-lock.json	@stoplight/spectral-cli	6.17.0	Tooling resolution	node_modules/@stoplight/spectral-cli
+package-lock.json	@stoplight/spectral-core	1.24.0	Tooling resolution	node_modules/@stoplight/spectral-core
+package-lock.json	@stoplight/types	13.6.0	Tooling resolution	node_modules/@stoplight/spectral-core/node_modules/@stoplight/types
+package-lock.json	ajv-formats	2.1.1	Tooling resolution	node_modules/@stoplight/spectral-core/node_modules/ajv-formats
+package-lock.json	balanced-match	1.0.2	Tooling resolution	node_modules/@stoplight/spectral-core/node_modules/balanced-match
+package-lock.json	brace-expansion	1.1.21	Tooling resolution	node_modules/@stoplight/spectral-core/node_modules/brace-expansion
+package-lock.json	minimatch	3.1.5	Tooling resolution	node_modules/@stoplight/spectral-core/node_modules/minimatch
+package-lock.json	@stoplight/spectral-formats	1.9.0	Tooling resolution	node_modules/@stoplight/spectral-formats
+package-lock.json	@stoplight/spectral-formatters	1.6.0	Tooling resolution	node_modules/@stoplight/spectral-formatters
+package-lock.json	@stoplight/spectral-functions	1.11.0	Tooling resolution	node_modules/@stoplight/spectral-functions
+package-lock.json	ajv-formats	2.1.1	Tooling resolution	node_modules/@stoplight/spectral-functions/node_modules/ajv-formats
+package-lock.json	@stoplight/spectral-parsers	1.0.5	Tooling resolution	node_modules/@stoplight/spectral-parsers
+package-lock.json	@stoplight/types	14.1.1	Tooling resolution	node_modules/@stoplight/spectral-parsers/node_modules/@stoplight/types
+package-lock.json	@stoplight/spectral-ref-resolver	1.0.5	Tooling resolution	node_modules/@stoplight/spectral-ref-resolver
+package-lock.json	@stoplight/spectral-ruleset-bundler	1.8.0	Tooling resolution	node_modules/@stoplight/spectral-ruleset-bundler
+package-lock.json	@stoplight/spectral-ruleset-migrator	1.13.0	Tooling resolution	node_modules/@stoplight/spectral-ruleset-migrator
+package-lock.json	@stoplight/yaml	4.2.3	Tooling resolution	node_modules/@stoplight/spectral-ruleset-migrator/node_modules/@stoplight/yaml
+package-lock.json	@stoplight/yaml-ast-parser	0.0.48	Tooling resolution	node_modules/@stoplight/spectral-ruleset-migrator/node_modules/@stoplight/yaml-ast-parser
+package-lock.json	@stoplight/spectral-rulesets	1.22.7	Tooling resolution	node_modules/@stoplight/spectral-rulesets
+package-lock.json	ajv-formats	2.1.1	Tooling resolution	node_modules/@stoplight/spectral-rulesets/node_modules/ajv-formats
+package-lock.json	@stoplight/spectral-runtime	1.1.6	Tooling resolution	node_modules/@stoplight/spectral-runtime
+package-lock.json	@stoplight/types	13.20.0	Tooling resolution	node_modules/@stoplight/types
+package-lock.json	@stoplight/yaml	4.3.0	Tooling resolution	node_modules/@stoplight/yaml
+package-lock.json	@stoplight/yaml-ast-parser	0.0.50	Tooling resolution	node_modules/@stoplight/yaml-ast-parser
+package-lock.json	@stoplight/types	14.1.1	Tooling resolution	node_modules/@stoplight/yaml/node_modules/@stoplight/types
+package-lock.json	@types/es-aggregate-error	1.0.6	Tooling resolution	node_modules/@types/es-aggregate-error
+package-lock.json	@types/estree	0.0.39	Tooling resolution	node_modules/@types/estree
+package-lock.json	@types/json-schema	7.0.15	Tooling resolution	node_modules/@types/json-schema
+package-lock.json	@types/markdown-escape	1.1.3	Tooling resolution	node_modules/@types/markdown-escape
+package-lock.json	@types/node	26.6.4	Tooling resolution	node_modules/@types/node
+package-lock.json	@types/sarif	2.1.7	Tooling resolution	node_modules/@types/sarif
+package-lock.json	@types/urijs	1.19.26	Tooling resolution	node_modules/@types/urijs
+package-lock.json	@typescript/typescript-aix-ppc64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-aix-ppc64
+package-lock.json	@typescript/typescript-darwin-arm64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-darwin-arm64
+package-lock.json	@typescript/typescript-darwin-x64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-darwin-x64
+package-lock.json	@typescript/typescript-freebsd-arm64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-freebsd-arm64
+package-lock.json	@typescript/typescript-freebsd-x64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-freebsd-x64
+package-lock.json	@typescript/typescript-linux-arm	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-linux-arm
+package-lock.json	@typescript/typescript-linux-arm64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-linux-arm64
+package-lock.json	@typescript/typescript-linux-loong64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-linux-loong64
+package-lock.json	@typescript/typescript-linux-mips64el	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-linux-mips64el
+package-lock.json	@typescript/typescript-linux-ppc64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-linux-ppc64
+package-lock.json	@typescript/typescript-linux-riscv64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-linux-riscv64
+package-lock.json	@typescript/typescript-linux-s390x	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-linux-s390x
+package-lock.json	@typescript/typescript-linux-x64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-linux-x64
+package-lock.json	@typescript/typescript-netbsd-arm64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-netbsd-arm64
+package-lock.json	@typescript/typescript-netbsd-x64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-netbsd-x64
+package-lock.json	@typescript/typescript-openbsd-arm64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-openbsd-arm64
+package-lock.json	@typescript/typescript-openbsd-x64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-openbsd-x64
+package-lock.json	@typescript/typescript-sunos-x64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-sunos-x64
+package-lock.json	@typescript/typescript-win32-arm64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-win32-arm64
+package-lock.json	@typescript/typescript-win32-x64	7.0.2	Tooling resolution / optional / platform gated	node_modules/@typescript/typescript-win32-x64
+package-lock.json	ajv	8.20.0	Tooling resolution	node_modules/ajv
+package-lock.json	ajv-draft-04	1.0.0	Tooling resolution	node_modules/ajv-draft-04
+package-lock.json	ajv-errors	3.0.0	Tooling resolution	node_modules/ajv-errors
+package-lock.json	ajv-formats	3.0.1	Tooling resolution	node_modules/ajv-formats
+package-lock.json	ansi-regex	5.0.1	Tooling resolution	node_modules/ansi-regex
+package-lock.json	ansi-styles	4.3.0	Tooling resolution	node_modules/ansi-styles
+package-lock.json	array-buffer-byte-length	1.0.2	Tooling resolution	node_modules/array-buffer-byte-length
+package-lock.json	arraybuffer.prototype.slice	1.0.4	Tooling resolution	node_modules/arraybuffer.prototype.slice
+package-lock.json	as-table	1.0.55	Tooling resolution	node_modules/as-table
+package-lock.json	ast-types	0.14.2	Tooling resolution	node_modules/ast-types
+package-lock.json	astring	1.9.0	Tooling resolution	node_modules/astring
+package-lock.json	async-function	1.0.0	Tooling resolution	node_modules/async-function
+package-lock.json	available-typed-arrays	1.0.7	Tooling resolution	node_modules/available-typed-arrays
+package-lock.json	braces	3.0.3	Tooling resolution	node_modules/braces
+package-lock.json	builtins	1.0.3	Tooling resolution	node_modules/builtins
+package-lock.json	call-bind	1.0.9	Tooling resolution	node_modules/call-bind
+package-lock.json	call-bind-apply-helpers	1.0.2	Tooling resolution	node_modules/call-bind-apply-helpers
+package-lock.json	call-bound	1.0.4	Tooling resolution	node_modules/call-bound
+package-lock.json	chalk	4.1.2	Tooling resolution	node_modules/chalk
+package-lock.json	cliui	7.0.4	Tooling resolution	node_modules/cliui
+package-lock.json	color-convert	2.0.1	Tooling resolution	node_modules/color-convert
+package-lock.json	color-name	1.1.4	Tooling resolution	node_modules/color-name
+package-lock.json	commondir	1.0.1	Tooling resolution	node_modules/commondir
+package-lock.json	concat-map	0.0.1	Tooling resolution	node_modules/concat-map
+package-lock.json	data-uri-to-buffer	2.0.2	Tooling resolution	node_modules/data-uri-to-buffer
+package-lock.json	data-view-buffer	1.0.2	Tooling resolution	node_modules/data-view-buffer
+package-lock.json	data-view-byte-length	1.0.2	Tooling resolution	node_modules/data-view-byte-length
+package-lock.json	data-view-byte-offset	1.0.1	Tooling resolution	node_modules/data-view-byte-offset
+package-lock.json	define-data-property	1.1.4	Tooling resolution	node_modules/define-data-property
+package-lock.json	define-properties	1.2.1	Tooling resolution	node_modules/define-properties
+package-lock.json	dependency-graph	0.11.0	Tooling resolution	node_modules/dependency-graph
+package-lock.json	dunder-proto	1.0.1	Tooling resolution	node_modules/dunder-proto
+package-lock.json	emoji-regex	8.0.0	Tooling resolution	node_modules/emoji-regex
+package-lock.json	es-abstract	1.24.2	Tooling resolution	node_modules/es-abstract
+package-lock.json	es-abstract-get	1.0.0	Tooling resolution	node_modules/es-abstract-get
+package-lock.json	es-aggregate-error	1.0.14	Tooling resolution	node_modules/es-aggregate-error
+package-lock.json	es-define-property	1.0.1	Tooling resolution	node_modules/es-define-property
+package-lock.json	es-errors	1.3.0	Tooling resolution	node_modules/es-errors
+package-lock.json	es-object-atoms	1.1.2	Tooling resolution	node_modules/es-object-atoms
+package-lock.json	es-set-tostringtag	2.1.0	Tooling resolution	node_modules/es-set-tostringtag
+package-lock.json	es-to-primitive	1.3.4	Tooling resolution	node_modules/es-to-primitive
+package-lock.json	escalade	3.2.0	Tooling resolution	node_modules/escalade
+package-lock.json	estree-walker	2.0.2	Tooling resolution	node_modules/estree-walker
+package-lock.json	expr-eval-fork	3.0.3	Tooling resolution	node_modules/expr-eval-fork
+package-lock.json	fast-deep-equal	3.1.3	Tooling resolution	node_modules/fast-deep-equal
+package-lock.json	fast-glob	3.2.12	Tooling resolution	node_modules/fast-glob
+package-lock.json	fast-memoize	2.5.2	Tooling resolution	node_modules/fast-memoize
+package-lock.json	fast-uri	3.1.9	Tooling resolution	node_modules/fast-uri
+package-lock.json	fastq	1.20.3	Tooling resolution	node_modules/fastq
+package-lock.json	fill-range	7.1.1	Tooling resolution	node_modules/fill-range
+package-lock.json	for-each	0.3.5	Tooling resolution	node_modules/for-each
+package-lock.json	fs-extra	10.1.0	Tooling resolution	node_modules/fs-extra
+package-lock.json	fs.realpath	1.0.0	Tooling resolution	node_modules/fs.realpath
+package-lock.json	fsevents	2.3.3	Tooling resolution / optional / platform gated	node_modules/fsevents
+package-lock.json	function-bind	1.1.2	Tooling resolution	node_modules/function-bind
+package-lock.json	function.prototype.name	1.2.0	Tooling resolution	node_modules/function.prototype.name
+package-lock.json	functions-have-names	1.2.3	Tooling resolution	node_modules/functions-have-names
+package-lock.json	generator-function	2.0.1	Tooling resolution	node_modules/generator-function
+package-lock.json	get-caller-file	2.0.5	Tooling resolution	node_modules/get-caller-file
+package-lock.json	get-intrinsic	1.3.0	Tooling resolution	node_modules/get-intrinsic
+package-lock.json	get-proto	1.0.1	Tooling resolution	node_modules/get-proto
+package-lock.json	get-source	2.0.12	Tooling resolution	node_modules/get-source
+package-lock.json	get-symbol-description	1.1.0	Tooling resolution	node_modules/get-symbol-description
+package-lock.json	glob	7.2.3	Tooling resolution	node_modules/glob
+package-lock.json	glob-parent	5.1.2	Tooling resolution	node_modules/glob-parent
+package-lock.json	balanced-match	1.0.2	Tooling resolution	node_modules/glob/node_modules/balanced-match
+package-lock.json	brace-expansion	1.1.21	Tooling resolution	node_modules/glob/node_modules/brace-expansion
+package-lock.json	minimatch	3.1.5	Tooling resolution	node_modules/glob/node_modules/minimatch
+package-lock.json	globalthis	1.0.4	Tooling resolution	node_modules/globalthis
+package-lock.json	gopd	1.2.0	Tooling resolution	node_modules/gopd
+package-lock.json	graceful-fs	4.2.11	Tooling resolution	node_modules/graceful-fs
+package-lock.json	has-bigints	1.1.0	Tooling resolution	node_modules/has-bigints
+package-lock.json	has-flag	4.0.0	Tooling resolution	node_modules/has-flag
+package-lock.json	has-property-descriptors	1.0.2	Tooling resolution	node_modules/has-property-descriptors
+package-lock.json	has-proto	1.2.0	Tooling resolution	node_modules/has-proto
+package-lock.json	has-symbols	1.1.0	Tooling resolution	node_modules/has-symbols
+package-lock.json	has-tostringtag	1.0.2	Tooling resolution	node_modules/has-tostringtag
+package-lock.json	hasown	2.0.4	Tooling resolution	node_modules/hasown
+package-lock.json	hpagent	1.2.0	Tooling resolution	node_modules/hpagent
+package-lock.json	immer	9.0.21	Tooling resolution	node_modules/immer
+package-lock.json	inflight	1.0.6	Tooling resolution	node_modules/inflight
+package-lock.json	inherits	2.0.4	Tooling resolution	node_modules/inherits
+package-lock.json	internal-slot	1.1.0	Tooling resolution	node_modules/internal-slot
+package-lock.json	is-array-buffer	3.0.5	Tooling resolution	node_modules/is-array-buffer
+package-lock.json	is-async-function	2.1.1	Tooling resolution	node_modules/is-async-function
+package-lock.json	is-bigint	1.1.0	Tooling resolution	node_modules/is-bigint
+package-lock.json	is-boolean-object	1.2.2	Tooling resolution	node_modules/is-boolean-object
+package-lock.json	is-callable	1.2.7	Tooling resolution	node_modules/is-callable
+package-lock.json	is-core-module	2.17.0	Tooling resolution	node_modules/is-core-module
+package-lock.json	is-data-view	1.0.2	Tooling resolution	node_modules/is-data-view
+package-lock.json	is-date-object	1.1.0	Tooling resolution	node_modules/is-date-object
+package-lock.json	is-document.all	1.0.0	Tooling resolution	node_modules/is-document.all
+package-lock.json	is-extglob	2.1.1	Tooling resolution	node_modules/is-extglob
+package-lock.json	is-finalizationregistry	1.1.1	Tooling resolution	node_modules/is-finalizationregistry
+package-lock.json	is-fullwidth-code-point	3.0.0	Tooling resolution	node_modules/is-fullwidth-code-point
+package-lock.json	is-generator-function	1.1.2	Tooling resolution	node_modules/is-generator-function
+package-lock.json	is-glob	4.0.3	Tooling resolution	node_modules/is-glob
+package-lock.json	is-map	2.0.3	Tooling resolution	node_modules/is-map
+package-lock.json	is-negative-zero	2.0.3	Tooling resolution	node_modules/is-negative-zero
+package-lock.json	is-number	7.0.0	Tooling resolution	node_modules/is-number
+package-lock.json	is-number-object	1.1.1	Tooling resolution	node_modules/is-number-object
+package-lock.json	is-reference	1.2.1	Tooling resolution	node_modules/is-reference
+package-lock.json	is-regex	1.2.1	Tooling resolution	node_modules/is-regex
+package-lock.json	is-set	2.0.3	Tooling resolution	node_modules/is-set
+package-lock.json	is-shared-array-buffer	1.0.4	Tooling resolution	node_modules/is-shared-array-buffer
+package-lock.json	is-string	1.1.1	Tooling resolution	node_modules/is-string
+package-lock.json	is-symbol	1.1.1	Tooling resolution	node_modules/is-symbol
+package-lock.json	is-typed-array	1.1.15	Tooling resolution	node_modules/is-typed-array
+package-lock.json	is-weakmap	2.0.2	Tooling resolution	node_modules/is-weakmap
+package-lock.json	is-weakref	1.1.1	Tooling resolution	node_modules/is-weakref
+package-lock.json	is-weakset	2.0.4	Tooling resolution	node_modules/is-weakset
+package-lock.json	isarray	2.0.5	Tooling resolution	node_modules/isarray
+package-lock.json	jsep	1.4.0	Tooling resolution	node_modules/jsep
+package-lock.json	json-schema-traverse	1.0.0	Tooling resolution	node_modules/json-schema-traverse
+package-lock.json	jsonc-parser	2.2.1	Tooling resolution	node_modules/jsonc-parser
+package-lock.json	jsonfile	6.2.1	Tooling resolution	node_modules/jsonfile
+package-lock.json	jsonpath-plus	10.4.0	Tooling resolution	node_modules/jsonpath-plus
+package-lock.json	jsonpointer	5.0.1	Tooling resolution	node_modules/jsonpointer
+package-lock.json	leven	3.1.0	Tooling resolution	node_modules/leven
+package-lock.json	lodash	4.18.1	Tooling resolution	node_modules/lodash
+package-lock.json	lodash.topath	4.5.2	Tooling resolution	node_modules/lodash.topath
+package-lock.json	magic-string	0.25.9	Tooling resolution	node_modules/magic-string
+package-lock.json	markdown-escape	2.0.0	Tooling resolution	node_modules/markdown-escape
+package-lock.json	math-intrinsics	1.1.0	Tooling resolution	node_modules/math-intrinsics
+package-lock.json	merge2	1.4.1	Tooling resolution	node_modules/merge2
+package-lock.json	micromatch	4.0.8	Tooling resolution	node_modules/micromatch
+package-lock.json	nimma	0.2.3	Tooling resolution	node_modules/nimma
+package-lock.json	node-fetch	2.7.0	Tooling resolution	node_modules/node-fetch
+package-lock.json	node-sarif-builder	2.0.3	Tooling resolution	node_modules/node-sarif-builder
+package-lock.json	object-inspect	1.13.4	Tooling resolution	node_modules/object-inspect
+package-lock.json	object-keys	1.1.1	Tooling resolution	node_modules/object-keys
+package-lock.json	object.assign	4.1.7	Tooling resolution	node_modules/object.assign
+package-lock.json	once	1.4.0	Tooling resolution	node_modules/once
+package-lock.json	own-keys	1.0.2	Tooling resolution	node_modules/own-keys
+package-lock.json	path-is-absolute	1.0.1	Tooling resolution	node_modules/path-is-absolute
+package-lock.json	path-parse	1.0.7	Tooling resolution	node_modules/path-parse
+package-lock.json	picomatch	2.3.2	Tooling resolution	node_modules/picomatch
+package-lock.json	pony-cause	1.1.1	Tooling resolution	node_modules/pony-cause
+package-lock.json	possible-typed-array-names	1.1.0	Tooling resolution	node_modules/possible-typed-array-names
+package-lock.json	printable-characters	1.0.42	Tooling resolution	node_modules/printable-characters
+package-lock.json	queue-microtask	1.2.3	Tooling resolution	node_modules/queue-microtask
+package-lock.json	reflect.getprototypeof	1.0.10	Tooling resolution	node_modules/reflect.getprototypeof
+package-lock.json	regexp.prototype.flags	1.5.4	Tooling resolution	node_modules/regexp.prototype.flags
+package-lock.json	require-directory	2.1.1	Tooling resolution	node_modules/require-directory
+package-lock.json	require-from-string	2.0.2	Tooling resolution	node_modules/require-from-string
+package-lock.json	reserved	0.1.2	Tooling resolution	node_modules/reserved
+package-lock.json	resolve	1.22.12	Tooling resolution	node_modules/resolve
+package-lock.json	reusify	1.1.0	Tooling resolution	node_modules/reusify
+package-lock.json	rollup	2.80.0	Tooling resolution	node_modules/rollup
+package-lock.json	run-parallel	1.2.0	Tooling resolution	node_modules/run-parallel
+package-lock.json	safe-array-concat	1.1.4	Tooling resolution	node_modules/safe-array-concat
+package-lock.json	safe-push-apply	1.0.0	Tooling resolution	node_modules/safe-push-apply
+package-lock.json	safe-regex-test	1.1.0	Tooling resolution	node_modules/safe-regex-test
+package-lock.json	safe-stable-stringify	1.1.1	Tooling resolution	node_modules/safe-stable-stringify
+package-lock.json	set-function-length	1.2.2	Tooling resolution	node_modules/set-function-length
+package-lock.json	set-function-name	2.0.2	Tooling resolution	node_modules/set-function-name
+package-lock.json	set-proto	1.0.0	Tooling resolution	node_modules/set-proto
+package-lock.json	side-channel	1.1.1	Tooling resolution	node_modules/side-channel
+package-lock.json	side-channel-list	1.0.1	Tooling resolution	node_modules/side-channel-list
+package-lock.json	side-channel-map	1.0.1	Tooling resolution	node_modules/side-channel-map
+package-lock.json	side-channel-weakmap	1.0.2	Tooling resolution	node_modules/side-channel-weakmap
+package-lock.json	source-map	0.6.1	Tooling resolution	node_modules/source-map
+package-lock.json	sourcemap-codec	1.4.8	Tooling resolution	node_modules/sourcemap-codec
+package-lock.json	stacktracey	2.2.0	Tooling resolution	node_modules/stacktracey
+package-lock.json	stop-iteration-iterator	1.1.0	Tooling resolution	node_modules/stop-iteration-iterator
+package-lock.json	string-width	4.2.3	Tooling resolution	node_modules/string-width
+package-lock.json	string.prototype.trim	1.2.11	Tooling resolution	node_modules/string.prototype.trim
+package-lock.json	string.prototype.trimend	1.0.10	Tooling resolution	node_modules/string.prototype.trimend
+package-lock.json	string.prototype.trimstart	1.0.8	Tooling resolution	node_modules/string.prototype.trimstart
+package-lock.json	strip-ansi	6.0.1	Tooling resolution	node_modules/strip-ansi
+package-lock.json	supports-color	7.2.0	Tooling resolution	node_modules/supports-color
+package-lock.json	supports-preserve-symlinks-flag	1.0.0	Tooling resolution	node_modules/supports-preserve-symlinks-flag
+package-lock.json	text-table	0.2.0	Tooling resolution	node_modules/text-table
+package-lock.json	to-regex-range	5.0.1	Tooling resolution	node_modules/to-regex-range
+package-lock.json	tr46	0.0.3	Tooling resolution	node_modules/tr46
+package-lock.json	tslib	2.8.1	Tooling resolution	node_modules/tslib
+package-lock.json	typed-array-buffer	1.0.3	Tooling resolution	node_modules/typed-array-buffer
+package-lock.json	typed-array-byte-length	1.0.3	Tooling resolution	node_modules/typed-array-byte-length
+package-lock.json	typed-array-byte-offset	1.0.5	Tooling resolution	node_modules/typed-array-byte-offset
+package-lock.json	typed-array-length	1.0.8	Tooling resolution	node_modules/typed-array-length
+package-lock.json	typescript	7.0.2	Tooling resolution	node_modules/typescript
+package-lock.json	unbox-primitive	1.1.0	Tooling resolution	node_modules/unbox-primitive
+package-lock.json	undici-types	8.9.0	Tooling resolution	node_modules/undici-types
+package-lock.json	universalify	2.0.1	Tooling resolution	node_modules/universalify
+package-lock.json	urijs	1.19.11	Tooling resolution	node_modules/urijs
+package-lock.json	utility-types	3.11.0	Tooling resolution	node_modules/utility-types
+package-lock.json	validate-npm-package-name	3.0.0	Tooling resolution	node_modules/validate-npm-package-name
+package-lock.json	webidl-conversions	3.0.1	Tooling resolution	node_modules/webidl-conversions
+package-lock.json	whatwg-url	5.0.0	Tooling resolution	node_modules/whatwg-url
+package-lock.json	which-boxed-primitive	1.1.1	Tooling resolution	node_modules/which-boxed-primitive
+package-lock.json	which-builtin-type	1.2.1	Tooling resolution	node_modules/which-builtin-type
+package-lock.json	which-collection	1.0.2	Tooling resolution	node_modules/which-collection
+package-lock.json	which-typed-array	1.1.24	Tooling resolution	node_modules/which-typed-array
+package-lock.json	wrap-ansi	7.0.0	Tooling resolution	node_modules/wrap-ansi
+package-lock.json	wrappy	1.0.2	Tooling resolution	node_modules/wrappy
+package-lock.json	y18n	5.0.8	Tooling resolution	node_modules/y18n
+package-lock.json	yargs	17.7.3	Tooling resolution	node_modules/yargs
+package-lock.json	yargs-parser	21.1.1	Tooling resolution	node_modules/yargs-parser
+package-lock.json	cliui	8.0.1	Tooling resolution	node_modules/yargs/node_modules/cliui
+ui/package-lock.json	@adobe/css-tools	4.5.0	Tooling resolution	node_modules/@adobe/css-tools
+ui/package-lock.json	@asamuzakjp/css-color	7.1.3	Tooling resolution	node_modules/@asamuzakjp/css-color
+ui/package-lock.json	@asamuzakjp/dom-selector	9.2.3	Tooling resolution	node_modules/@asamuzakjp/dom-selector
+ui/package-lock.json	@axe-core/playwright	4.13.0	Tooling resolution	node_modules/@axe-core/playwright
+ui/package-lock.json	@babel/code-frame	7.29.7	Tooling resolution	node_modules/@babel/code-frame
+ui/package-lock.json	@babel/helper-string-parser	7.29.7	Tooling resolution	node_modules/@babel/helper-string-parser
+ui/package-lock.json	@babel/helper-validator-identifier	7.29.7	Tooling resolution	node_modules/@babel/helper-validator-identifier
+ui/package-lock.json	@babel/parser	7.29.9	Tooling resolution	node_modules/@babel/parser
+ui/package-lock.json	@babel/runtime	7.29.7	Production install closure	node_modules/@babel/runtime
+ui/package-lock.json	@babel/types	7.29.8	Tooling resolution	node_modules/@babel/types
+ui/package-lock.json	@bcoe/v8-coverage	1.0.2	Tooling resolution	node_modules/@bcoe/v8-coverage
+ui/package-lock.json	@bramus/specificity	2.4.2	Tooling resolution	node_modules/@bramus/specificity
+ui/package-lock.json	@csstools/color-helpers	6.1.2	Tooling resolution	node_modules/@csstools/color-helpers
+ui/package-lock.json	@csstools/css-calc	3.4.3	Tooling resolution	node_modules/@csstools/css-calc
+ui/package-lock.json	@csstools/css-color-parser	4.2.6	Tooling resolution	node_modules/@csstools/css-color-parser
+ui/package-lock.json	@csstools/css-parser-algorithms	4.0.2	Tooling resolution	node_modules/@csstools/css-parser-algorithms
+ui/package-lock.json	@csstools/css-syntax-patches-for-csstree	1.1.15	Tooling resolution	node_modules/@csstools/css-syntax-patches-for-csstree
+ui/package-lock.json	@csstools/css-tokenizer	4.0.2	Tooling resolution	node_modules/@csstools/css-tokenizer
+ui/package-lock.json	@dagrejs/dagre	3.1.3	Production install closure	node_modules/@dagrejs/dagre
+ui/package-lock.json	@dagrejs/graphlib	4.0.6	Production install closure	node_modules/@dagrejs/graphlib
+ui/package-lock.json	@esbuild/aix-ppc64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/aix-ppc64
+ui/package-lock.json	@esbuild/android-arm	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/android-arm
+ui/package-lock.json	@esbuild/android-arm64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/android-arm64
+ui/package-lock.json	@esbuild/android-x64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/android-x64
+ui/package-lock.json	@esbuild/darwin-arm64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/darwin-arm64
+ui/package-lock.json	@esbuild/darwin-x64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/darwin-x64
+ui/package-lock.json	@esbuild/freebsd-arm64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/freebsd-arm64
+ui/package-lock.json	@esbuild/freebsd-x64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/freebsd-x64
+ui/package-lock.json	@esbuild/linux-arm	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/linux-arm
+ui/package-lock.json	@esbuild/linux-arm64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/linux-arm64
+ui/package-lock.json	@esbuild/linux-ia32	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/linux-ia32
+ui/package-lock.json	@esbuild/linux-loong64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/linux-loong64
+ui/package-lock.json	@esbuild/linux-mips64el	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/linux-mips64el
+ui/package-lock.json	@esbuild/linux-ppc64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/linux-ppc64
+ui/package-lock.json	@esbuild/linux-riscv64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/linux-riscv64
+ui/package-lock.json	@esbuild/linux-s390x	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/linux-s390x
+ui/package-lock.json	@esbuild/linux-x64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/linux-x64
+ui/package-lock.json	@esbuild/netbsd-arm64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/netbsd-arm64
+ui/package-lock.json	@esbuild/netbsd-x64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/netbsd-x64
+ui/package-lock.json	@esbuild/openbsd-arm64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/openbsd-arm64
+ui/package-lock.json	@esbuild/openbsd-x64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/openbsd-x64
+ui/package-lock.json	@esbuild/openharmony-arm64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/openharmony-arm64
+ui/package-lock.json	@esbuild/sunos-x64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/sunos-x64
+ui/package-lock.json	@esbuild/win32-arm64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/win32-arm64
+ui/package-lock.json	@esbuild/win32-ia32	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/win32-ia32
+ui/package-lock.json	@esbuild/win32-x64	0.28.2	Tooling resolution / optional / platform gated	node_modules/@esbuild/win32-x64
+ui/package-lock.json	@exodus/bytes	1.16.0	Tooling resolution	node_modules/@exodus/bytes
+ui/package-lock.json	@faker-js/faker	10.6.0	Tooling resolution	node_modules/@faker-js/faker
+ui/package-lock.json	@inquirer/ansi	2.0.8	Tooling resolution	node_modules/@inquirer/ansi
+ui/package-lock.json	@inquirer/confirm	6.3.2	Tooling resolution	node_modules/@inquirer/confirm
+ui/package-lock.json	@inquirer/core	12.0.3	Tooling resolution	node_modules/@inquirer/core
+ui/package-lock.json	@inquirer/figures	2.0.9	Tooling resolution	node_modules/@inquirer/figures
+ui/package-lock.json	@inquirer/type	4.1.1	Tooling resolution	node_modules/@inquirer/type
+ui/package-lock.json	@jridgewell/resolve-uri	3.1.2	Tooling resolution	node_modules/@jridgewell/resolve-uri
+ui/package-lock.json	@jridgewell/sourcemap-codec	1.6.0	Tooling resolution	node_modules/@jridgewell/sourcemap-codec
+ui/package-lock.json	@jridgewell/trace-mapping	0.3.31	Tooling resolution	node_modules/@jridgewell/trace-mapping
+ui/package-lock.json	@msw/url	0.1.2	Tooling resolution	node_modules/@msw/url
+ui/package-lock.json	@mswjs/interceptors	0.45.6	Tooling resolution	node_modules/@mswjs/interceptors
+ui/package-lock.json	@open-draft/until	3.0.1	Tooling resolution	node_modules/@open-draft/until
+ui/package-lock.json	@orval/angular	8.39.0	Tooling resolution	node_modules/@orval/angular
+ui/package-lock.json	@orval/axios	8.39.0	Tooling resolution	node_modules/@orval/axios
+ui/package-lock.json	@orval/core	8.39.0	Tooling resolution	node_modules/@orval/core
+ui/package-lock.json	@orval/effect	8.39.0	Tooling resolution	node_modules/@orval/effect
+ui/package-lock.json	@orval/fetch	8.39.0	Tooling resolution	node_modules/@orval/fetch
+ui/package-lock.json	@orval/hono	8.39.0	Tooling resolution	node_modules/@orval/hono
+ui/package-lock.json	@orval/mcp	8.39.0	Tooling resolution	node_modules/@orval/mcp
+ui/package-lock.json	@orval/mock	8.39.0	Tooling resolution	node_modules/@orval/mock
+ui/package-lock.json	@orval/pinia-colada	8.39.0	Tooling resolution	node_modules/@orval/pinia-colada
+ui/package-lock.json	@orval/query	8.39.0	Tooling resolution	node_modules/@orval/query
+ui/package-lock.json	@orval/solid-start	8.39.0	Tooling resolution	node_modules/@orval/solid-start
+ui/package-lock.json	@orval/swr	8.39.0	Tooling resolution	node_modules/@orval/swr
+ui/package-lock.json	@orval/zod	8.39.0	Tooling resolution	node_modules/@orval/zod
+ui/package-lock.json	@oxc-project/types	0.155.0	Tooling resolution	node_modules/@oxc-project/types
+ui/package-lock.json	@oxfmt/binding-android-arm-eabi	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-android-arm-eabi
+ui/package-lock.json	@oxfmt/binding-android-arm64	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-android-arm64
+ui/package-lock.json	@oxfmt/binding-darwin-arm64	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-darwin-arm64
+ui/package-lock.json	@oxfmt/binding-darwin-x64	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-darwin-x64
+ui/package-lock.json	@oxfmt/binding-freebsd-x64	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-freebsd-x64
+ui/package-lock.json	@oxfmt/binding-linux-arm-gnueabihf	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-linux-arm-gnueabihf
+ui/package-lock.json	@oxfmt/binding-linux-arm-musleabihf	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-linux-arm-musleabihf
+ui/package-lock.json	@oxfmt/binding-linux-arm64-gnu	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-linux-arm64-gnu
+ui/package-lock.json	@oxfmt/binding-linux-arm64-musl	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-linux-arm64-musl
+ui/package-lock.json	@oxfmt/binding-linux-ppc64-gnu	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-linux-ppc64-gnu
+ui/package-lock.json	@oxfmt/binding-linux-riscv64-gnu	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-linux-riscv64-gnu
+ui/package-lock.json	@oxfmt/binding-linux-riscv64-musl	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-linux-riscv64-musl
+ui/package-lock.json	@oxfmt/binding-linux-s390x-gnu	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-linux-s390x-gnu
+ui/package-lock.json	@oxfmt/binding-linux-x64-gnu	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-linux-x64-gnu
+ui/package-lock.json	@oxfmt/binding-linux-x64-musl	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-linux-x64-musl
+ui/package-lock.json	@oxfmt/binding-openharmony-arm64	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-openharmony-arm64
+ui/package-lock.json	@oxfmt/binding-win32-arm64-msvc	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-win32-arm64-msvc
+ui/package-lock.json	@oxfmt/binding-win32-ia32-msvc	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-win32-ia32-msvc
+ui/package-lock.json	@oxfmt/binding-win32-x64-msvc	0.71.0	Tooling resolution / optional / platform gated	node_modules/@oxfmt/binding-win32-x64-msvc
+ui/package-lock.json	@oxlint/binding-android-arm-eabi	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-android-arm-eabi
+ui/package-lock.json	@oxlint/binding-android-arm64	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-android-arm64
+ui/package-lock.json	@oxlint/binding-darwin-arm64	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-darwin-arm64
+ui/package-lock.json	@oxlint/binding-darwin-x64	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-darwin-x64
+ui/package-lock.json	@oxlint/binding-freebsd-x64	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-freebsd-x64
+ui/package-lock.json	@oxlint/binding-linux-arm-gnueabihf	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-linux-arm-gnueabihf
+ui/package-lock.json	@oxlint/binding-linux-arm-musleabihf	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-linux-arm-musleabihf
+ui/package-lock.json	@oxlint/binding-linux-arm64-gnu	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-linux-arm64-gnu
+ui/package-lock.json	@oxlint/binding-linux-arm64-musl	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-linux-arm64-musl
+ui/package-lock.json	@oxlint/binding-linux-ppc64-gnu	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-linux-ppc64-gnu
+ui/package-lock.json	@oxlint/binding-linux-riscv64-gnu	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-linux-riscv64-gnu
+ui/package-lock.json	@oxlint/binding-linux-riscv64-musl	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-linux-riscv64-musl
+ui/package-lock.json	@oxlint/binding-linux-s390x-gnu	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-linux-s390x-gnu
+ui/package-lock.json	@oxlint/binding-linux-x64-gnu	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-linux-x64-gnu
+ui/package-lock.json	@oxlint/binding-linux-x64-musl	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-linux-x64-musl
+ui/package-lock.json	@oxlint/binding-openharmony-arm64	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-openharmony-arm64
+ui/package-lock.json	@oxlint/binding-win32-arm64-msvc	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-win32-arm64-msvc
+ui/package-lock.json	@oxlint/binding-win32-ia32-msvc	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-win32-ia32-msvc
+ui/package-lock.json	@oxlint/binding-win32-x64-msvc	1.86.0	Tooling resolution / optional / platform gated	node_modules/@oxlint/binding-win32-x64-msvc
+ui/package-lock.json	@playwright/test	1.63.0	Tooling resolution	node_modules/@playwright/test
+ui/package-lock.json	@remix-run/route-pattern	0.22.1	Production install closure	node_modules/@remix-run/route-pattern
+ui/package-lock.json	@rolldown/binding-android-arm-eabi	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-android-arm-eabi
+ui/package-lock.json	@rolldown/binding-android-arm64	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-android-arm64
+ui/package-lock.json	@rolldown/binding-darwin-arm64	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-darwin-arm64
+ui/package-lock.json	@rolldown/binding-darwin-x64	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-darwin-x64
+ui/package-lock.json	@rolldown/binding-freebsd-x64	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-freebsd-x64
+ui/package-lock.json	@rolldown/binding-linux-arm-gnueabihf	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-linux-arm-gnueabihf
+ui/package-lock.json	@rolldown/binding-linux-arm64-gnu	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-linux-arm64-gnu
+ui/package-lock.json	@rolldown/binding-linux-arm64-musl	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-linux-arm64-musl
+ui/package-lock.json	@rolldown/binding-linux-ppc64-gnu	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-linux-ppc64-gnu
+ui/package-lock.json	@rolldown/binding-linux-s390x-gnu	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-linux-s390x-gnu
+ui/package-lock.json	@rolldown/binding-linux-x64-gnu	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-linux-x64-gnu
+ui/package-lock.json	@rolldown/binding-linux-x64-musl	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-linux-x64-musl
+ui/package-lock.json	@rolldown/binding-openharmony-arm64	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-openharmony-arm64
+ui/package-lock.json	@rolldown/binding-win32-arm64-msvc	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-win32-arm64-msvc
+ui/package-lock.json	@rolldown/binding-win32-x64-msvc	1.2.15	Tooling resolution / optional / platform gated	node_modules/@rolldown/binding-win32-x64-msvc
+ui/package-lock.json	@rolldown/pluginutils	1.0.1	Tooling resolution	node_modules/@rolldown/pluginutils
+ui/package-lock.json	@scalar/helpers	0.16.0	Tooling resolution	node_modules/@scalar/helpers
+ui/package-lock.json	@scalar/json-magic	0.15.4	Tooling resolution	node_modules/@scalar/json-magic
+ui/package-lock.json	undici	7.30.1	Tooling resolution	node_modules/@scalar/json-magic/node_modules/undici
+ui/package-lock.json	@scalar/json-schema-validator	0.1.9	Tooling resolution	node_modules/@scalar/json-schema-validator
+ui/package-lock.json	@scalar/openapi-parser	0.29.10	Tooling resolution	node_modules/@scalar/openapi-parser
+ui/package-lock.json	@scalar/openapi-types	0.9.7	Tooling resolution	node_modules/@scalar/openapi-types
+ui/package-lock.json	@scalar/openapi-upgrader	0.4.1	Tooling resolution	node_modules/@scalar/openapi-upgrader
+ui/package-lock.json	@scalar/openapi-validator	0.1.9	Tooling resolution	node_modules/@scalar/openapi-validator
+ui/package-lock.json	@scalar/types	0.22.4	Tooling resolution	node_modules/@scalar/types
+ui/package-lock.json	@sec-ant/readable-stream	0.4.1	Tooling resolution	node_modules/@sec-ant/readable-stream
+ui/package-lock.json	@sindresorhus/merge-streams	4.0.0	Tooling resolution	node_modules/@sindresorhus/merge-streams
+ui/package-lock.json	@tanstack/query-core	5.104.1	Production install closure	node_modules/@tanstack/query-core
+ui/package-lock.json	@tanstack/react-query	5.104.1	Production install closure	node_modules/@tanstack/react-query
+ui/package-lock.json	@testing-library/dom	10.4.2	Tooling resolution	node_modules/@testing-library/dom
+ui/package-lock.json	@testing-library/jest-dom	7.0.1	Tooling resolution	node_modules/@testing-library/jest-dom
+ui/package-lock.json	dom-accessibility-api	0.6.3	Tooling resolution	node_modules/@testing-library/jest-dom/node_modules/dom-accessibility-api
+ui/package-lock.json	@testing-library/react	16.3.3	Tooling resolution	node_modules/@testing-library/react
+ui/package-lock.json	@testing-library/user-event	14.6.7	Tooling resolution	node_modules/@testing-library/user-event
+ui/package-lock.json	@types/aria-query	5.0.4	Tooling resolution	node_modules/@types/aria-query
+ui/package-lock.json	@types/chai	5.2.3	Tooling resolution	node_modules/@types/chai
+ui/package-lock.json	@types/d3-color	3.1.3	Production install closure	node_modules/@types/d3-color
+ui/package-lock.json	@types/d3-drag	3.0.7	Production install closure	node_modules/@types/d3-drag
+ui/package-lock.json	@types/d3-interpolate	3.0.4	Production install closure	node_modules/@types/d3-interpolate
+ui/package-lock.json	@types/d3-selection	3.0.12	Production install closure	node_modules/@types/d3-selection
+ui/package-lock.json	@types/d3-transition	3.0.9	Production install closure	node_modules/@types/d3-transition
+ui/package-lock.json	@types/d3-zoom	3.0.9	Production install closure	node_modules/@types/d3-zoom
+ui/package-lock.json	@types/debug	4.1.13	Tooling resolution	node_modules/@types/debug
+ui/package-lock.json	@types/deep-eql	4.0.2	Tooling resolution	node_modules/@types/deep-eql
+ui/package-lock.json	@types/estree	1.0.9	Tooling resolution	node_modules/@types/estree
+ui/package-lock.json	@types/ms	2.1.0	Tooling resolution	node_modules/@types/ms
+ui/package-lock.json	@types/node	26.6.4	Tooling resolution	node_modules/@types/node
+ui/package-lock.json	@types/react	19.3.0	Production install closure	node_modules/@types/react
+ui/package-lock.json	@types/react-dom	19.3.0	Production install closure	node_modules/@types/react-dom
+ui/package-lock.json	@types/set-cookie-parser	2.4.10	Tooling resolution	node_modules/@types/set-cookie-parser
+ui/package-lock.json	@typescript/typescript-aix-ppc64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-aix-ppc64
+ui/package-lock.json	@typescript/typescript-darwin-arm64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-darwin-arm64
+ui/package-lock.json	@typescript/typescript-darwin-x64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-darwin-x64
+ui/package-lock.json	@typescript/typescript-freebsd-arm64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-freebsd-arm64
+ui/package-lock.json	@typescript/typescript-freebsd-x64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-freebsd-x64
+ui/package-lock.json	@typescript/typescript-linux-arm	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-linux-arm
+ui/package-lock.json	@typescript/typescript-linux-arm64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-linux-arm64
+ui/package-lock.json	@typescript/typescript-linux-loong64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-linux-loong64
+ui/package-lock.json	@typescript/typescript-linux-mips64el	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-linux-mips64el
+ui/package-lock.json	@typescript/typescript-linux-ppc64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-linux-ppc64
+ui/package-lock.json	@typescript/typescript-linux-riscv64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-linux-riscv64
+ui/package-lock.json	@typescript/typescript-linux-s390x	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-linux-s390x
+ui/package-lock.json	@typescript/typescript-linux-x64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-linux-x64
+ui/package-lock.json	@typescript/typescript-netbsd-arm64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-netbsd-arm64
+ui/package-lock.json	@typescript/typescript-netbsd-x64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-netbsd-x64
+ui/package-lock.json	@typescript/typescript-openbsd-arm64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-openbsd-arm64
+ui/package-lock.json	@typescript/typescript-openbsd-x64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-openbsd-x64
+ui/package-lock.json	@typescript/typescript-sunos-x64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-sunos-x64
+ui/package-lock.json	@typescript/typescript-win32-arm64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-win32-arm64
+ui/package-lock.json	@typescript/typescript-win32-x64	7.0.2	Production install closure / optional / platform gated	node_modules/@typescript/typescript-win32-x64
+ui/package-lock.json	@vitejs/plugin-react	6.1.1	Tooling resolution	node_modules/@vitejs/plugin-react
+ui/package-lock.json	@vitest/coverage-v8	5.0.3	Tooling resolution	node_modules/@vitest/coverage-v8
+ui/package-lock.json	@vitest/istanbul-lib-coverage	1.0.2	Tooling resolution	node_modules/@vitest/istanbul-lib-coverage
+ui/package-lock.json	@vitest/istanbul-lib-report	1.0.2	Tooling resolution	node_modules/@vitest/istanbul-lib-report
+ui/package-lock.json	@vitest/spy	5.0.3	Tooling resolution	node_modules/@vitest/spy
+ui/package-lock.json	@xyflow/react	12.12.0	Production install closure	node_modules/@xyflow/react
+ui/package-lock.json	@xyflow/system	0.0.83	Production install closure	node_modules/@xyflow/system
+ui/package-lock.json	acorn	8.18.0	Tooling resolution	node_modules/acorn
+ui/package-lock.json	acorn-loose	8.5.2	Tooling resolution	node_modules/acorn-loose
+ui/package-lock.json	acorn-walk	8.3.5	Tooling resolution	node_modules/acorn-walk
+ui/package-lock.json	ajv	8.20.0	Tooling resolution	node_modules/ajv
+ui/package-lock.json	ajv-draft-04	1.0.0	Tooling resolution	node_modules/ajv-draft-04
+ui/package-lock.json	ajv-formats	3.0.1	Tooling resolution	node_modules/ajv-formats
+ui/package-lock.json	ansi-regex	5.0.1	Tooling resolution	node_modules/ansi-regex
+ui/package-lock.json	ansi-styles	5.2.0	Tooling resolution	node_modules/ansi-styles
+ui/package-lock.json	argparse	2.0.1	Tooling resolution	node_modules/argparse
+ui/package-lock.json	aria-query	5.3.0	Tooling resolution	node_modules/aria-query
+ui/package-lock.json	assertion-error	2.0.1	Tooling resolution	node_modules/assertion-error
+ui/package-lock.json	ast-v8-to-istanbul	1.0.7	Tooling resolution	node_modules/ast-v8-to-istanbul
+ui/package-lock.json	js-tokens	10.0.0	Tooling resolution	node_modules/ast-v8-to-istanbul/node_modules/js-tokens
+ui/package-lock.json	axe-core	4.13.0	Tooling resolution	node_modules/axe-core
+ui/package-lock.json	bidi-js	1.1.0	Tooling resolution	node_modules/bidi-js
+ui/package-lock.json	chai	6.3.0	Tooling resolution	node_modules/chai
+ui/package-lock.json	chokidar	5.0.0	Tooling resolution	node_modules/chokidar
+ui/package-lock.json	classcat	5.0.5	Production install closure	node_modules/classcat
+ui/package-lock.json	cli-width	4.1.0	Tooling resolution	node_modules/cli-width
+ui/package-lock.json	cliui	9.0.1	Tooling resolution	node_modules/cliui
+ui/package-lock.json	string-width	7.2.0	Tooling resolution	node_modules/cliui/node_modules/string-width
+ui/package-lock.json	commander	14.0.3	Tooling resolution	node_modules/commander
+ui/package-lock.json	compare-versions	6.1.1	Tooling resolution	node_modules/compare-versions
+ui/package-lock.json	console-grid	2.2.4	Tooling resolution	node_modules/console-grid
+ui/package-lock.json	cookie	2.0.1	Tooling resolution	node_modules/cookie
+ui/package-lock.json	cookie-es	3.1.1	Production install closure	node_modules/cookie-es
+ui/package-lock.json	cross-spawn	7.0.6	Tooling resolution	node_modules/cross-spawn
+ui/package-lock.json	css-tree	3.2.1	Tooling resolution	node_modules/css-tree
+ui/package-lock.json	css.escape	1.5.1	Tooling resolution	node_modules/css.escape
+ui/package-lock.json	csstype	3.2.3	Production install closure	node_modules/csstype
+ui/package-lock.json	d3-color	3.1.0	Production install closure	node_modules/d3-color
+ui/package-lock.json	d3-dispatch	3.0.1	Production install closure	node_modules/d3-dispatch
+ui/package-lock.json	d3-drag	3.0.0	Production install closure	node_modules/d3-drag
+ui/package-lock.json	d3-ease	3.0.1	Production install closure	node_modules/d3-ease
+ui/package-lock.json	d3-interpolate	3.0.1	Production install closure	node_modules/d3-interpolate
+ui/package-lock.json	d3-selection	3.0.0	Production install closure	node_modules/d3-selection
+ui/package-lock.json	d3-timer	3.0.1	Production install closure	node_modules/d3-timer
+ui/package-lock.json	d3-transition	3.0.1	Production install closure	node_modules/d3-transition
+ui/package-lock.json	d3-zoom	3.0.0	Production install closure	node_modules/d3-zoom
+ui/package-lock.json	data-urls	7.0.0	Tooling resolution	node_modules/data-urls
+ui/package-lock.json	whatwg-url	16.0.1	Tooling resolution	node_modules/data-urls/node_modules/whatwg-url
+ui/package-lock.json	debug	4.4.3	Tooling resolution	node_modules/debug
+ui/package-lock.json	decimal.js	10.6.0	Tooling resolution	node_modules/decimal.js
+ui/package-lock.json	dequal	2.0.3	Tooling resolution	node_modules/dequal
+ui/package-lock.json	detect-libc	2.1.2	Tooling resolution	node_modules/detect-libc
+ui/package-lock.json	dom-accessibility-api	0.5.16	Tooling resolution	node_modules/dom-accessibility-api
+ui/package-lock.json	eight-colors	1.3.3	Tooling resolution	node_modules/eight-colors
+ui/package-lock.json	emoji-regex	10.6.0	Tooling resolution	node_modules/emoji-regex
+ui/package-lock.json	entities	8.1.0	Tooling resolution	node_modules/entities
+ui/package-lock.json	es-module-lexer	2.3.2	Tooling resolution	node_modules/es-module-lexer
+ui/package-lock.json	esbuild	0.28.2	Tooling resolution	node_modules/esbuild
+ui/package-lock.json	escalade	3.2.0	Tooling resolution	node_modules/escalade
+ui/package-lock.json	estree-walker	3.0.3	Tooling resolution	node_modules/estree-walker
+ui/package-lock.json	esutils	2.0.3	Tooling resolution	node_modules/esutils
+ui/package-lock.json	execa	9.6.1	Tooling resolution	node_modules/execa
+ui/package-lock.json	expect-type	1.4.0	Tooling resolution	node_modules/expect-type
+ui/package-lock.json	fast-deep-equal	3.1.3	Tooling resolution	node_modules/fast-deep-equal
+ui/package-lock.json	fast-string-truncated-width	3.0.3	Tooling resolution	node_modules/fast-string-truncated-width
+ui/package-lock.json	fast-string-width	3.0.2	Tooling resolution	node_modules/fast-string-width
+ui/package-lock.json	fast-uri	3.1.9	Tooling resolution	node_modules/fast-uri
+ui/package-lock.json	fast-wrap-ansi	0.2.2	Tooling resolution	node_modules/fast-wrap-ansi
+ui/package-lock.json	fdir	6.5.0	Tooling resolution	node_modules/fdir
+ui/package-lock.json	figures	6.1.0	Tooling resolution	node_modules/figures
+ui/package-lock.json	foreground-child	4.0.3	Tooling resolution	node_modules/foreground-child
+ui/package-lock.json	fsevents	2.3.3	Tooling resolution / optional / platform gated	node_modules/fsevents
+ui/package-lock.json	get-caller-file	2.0.5	Tooling resolution	node_modules/get-caller-file
+ui/package-lock.json	get-east-asian-width	1.7.0	Tooling resolution	node_modules/get-east-asian-width
+ui/package-lock.json	get-stream	9.0.1	Tooling resolution	node_modules/get-stream
+ui/package-lock.json	get-tsconfig	4.14.3	Tooling resolution	node_modules/get-tsconfig
+ui/package-lock.json	has-flag	4.0.0	Tooling resolution	node_modules/has-flag
+ui/package-lock.json	headers-polyfill	5.0.1	Tooling resolution	node_modules/headers-polyfill
+ui/package-lock.json	html-encoding-sniffer	7.0.0	Tooling resolution	node_modules/html-encoding-sniffer
+ui/package-lock.json	html-escaper	2.0.2	Tooling resolution	node_modules/html-escaper
+ui/package-lock.json	html-parse-stringify	4.0.1	Production install closure	node_modules/html-parse-stringify
+ui/package-lock.json	human-signals	8.0.1	Tooling resolution	node_modules/human-signals
+ui/package-lock.json	i18next	26.4.2	Production install closure	node_modules/i18next
+ui/package-lock.json	indent-string	4.0.0	Tooling resolution	node_modules/indent-string
+ui/package-lock.json	is-node-process	1.2.0	Tooling resolution	node_modules/is-node-process
+ui/package-lock.json	is-plain-obj	4.1.0	Tooling resolution	node_modules/is-plain-obj
+ui/package-lock.json	is-potential-custom-element-name	1.0.1	Tooling resolution	node_modules/is-potential-custom-element-name
+ui/package-lock.json	is-stream	4.0.1	Tooling resolution	node_modules/is-stream
+ui/package-lock.json	is-unicode-supported	2.1.0	Tooling resolution	node_modules/is-unicode-supported
+ui/package-lock.json	isexe	2.0.0	Tooling resolution	node_modules/isexe
+ui/package-lock.json	istanbul-lib-coverage	3.2.2	Tooling resolution	node_modules/istanbul-lib-coverage
+ui/package-lock.json	istanbul-lib-report	3.0.1	Tooling resolution	node_modules/istanbul-lib-report
+ui/package-lock.json	istanbul-reports	3.2.0	Tooling resolution	node_modules/istanbul-reports
+ui/package-lock.json	jiti	2.7.0	Tooling resolution	node_modules/jiti
+ui/package-lock.json	js-tokens	4.0.0	Tooling resolution	node_modules/js-tokens
+ui/package-lock.json	js-yaml	4.3.2	Tooling resolution	node_modules/js-yaml
+ui/package-lock.json	jsdom	30.1.1	Tooling resolution	node_modules/jsdom
+ui/package-lock.json	jsesc	3.1.0	Tooling resolution	node_modules/jsesc
+ui/package-lock.json	json-schema-traverse	1.0.0	Tooling resolution	node_modules/json-schema-traverse
+ui/package-lock.json	json5	2.2.3	Tooling resolution	node_modules/json5
+ui/package-lock.json	lightningcss	1.33.0	Tooling resolution	node_modules/lightningcss
+ui/package-lock.json	lightningcss-android-arm64	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-android-arm64
+ui/package-lock.json	lightningcss-darwin-arm64	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-darwin-arm64
+ui/package-lock.json	lightningcss-darwin-x64	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-darwin-x64
+ui/package-lock.json	lightningcss-freebsd-x64	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-freebsd-x64
+ui/package-lock.json	lightningcss-linux-arm-gnueabihf	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-linux-arm-gnueabihf
+ui/package-lock.json	lightningcss-linux-arm64-gnu	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-linux-arm64-gnu
+ui/package-lock.json	lightningcss-linux-arm64-musl	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-linux-arm64-musl
+ui/package-lock.json	lightningcss-linux-x64-gnu	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-linux-x64-gnu
+ui/package-lock.json	lightningcss-linux-x64-musl	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-linux-x64-musl
+ui/package-lock.json	lightningcss-win32-arm64-msvc	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-win32-arm64-msvc
+ui/package-lock.json	lightningcss-win32-x64-msvc	1.33.0	Tooling resolution / optional / platform gated	node_modules/lightningcss-win32-x64-msvc
+ui/package-lock.json	lru-cache	11.5.3	Tooling resolution	node_modules/lru-cache
+ui/package-lock.json	lz-string	1.5.0	Tooling resolution	node_modules/lz-string
+ui/package-lock.json	lz-utils	2.1.1	Tooling resolution	node_modules/lz-utils
+ui/package-lock.json	magic-string	1.4.2	Tooling resolution	node_modules/magic-string
+ui/package-lock.json	magicast	0.5.5	Tooling resolution	node_modules/magicast
+ui/package-lock.json	make-dir	4.0.0	Tooling resolution	node_modules/make-dir
+ui/package-lock.json	mdn-data	2.27.1	Tooling resolution	node_modules/mdn-data
+ui/package-lock.json	min-indent	1.0.1	Tooling resolution	node_modules/min-indent
+ui/package-lock.json	monocart-coverage-reports	2.13.0	Tooling resolution	node_modules/monocart-coverage-reports
+ui/package-lock.json	monocart-locator	1.0.3	Tooling resolution	node_modules/monocart-locator
+ui/package-lock.json	ms	2.1.3	Tooling resolution	node_modules/ms
+ui/package-lock.json	msw	3.0.2	Tooling resolution	node_modules/msw
+ui/package-lock.json	mute-stream	3.0.0	Tooling resolution	node_modules/mute-stream
+ui/package-lock.json	nanoid	5.1.16	Tooling resolution	node_modules/nanoid
+ui/package-lock.json	npm-run-path	6.0.0	Tooling resolution	node_modules/npm-run-path
+ui/package-lock.json	path-key	4.0.0	Tooling resolution	node_modules/npm-run-path/node_modules/path-key
+ui/package-lock.json	obug	2.2.1	Tooling resolution	node_modules/obug
+ui/package-lock.json	orval	8.39.0	Tooling resolution	node_modules/orval
+ui/package-lock.json	@commander-js/extra-typings	15.0.0	Tooling resolution	node_modules/orval/node_modules/@commander-js/extra-typings
+ui/package-lock.json	commander	15.0.0	Tooling resolution	node_modules/orval/node_modules/commander
+ui/package-lock.json	outvariant	1.4.3	Tooling resolution	node_modules/outvariant
+ui/package-lock.json	oxfmt	0.71.0	Tooling resolution	node_modules/oxfmt
+ui/package-lock.json	oxlint	1.86.0	Tooling resolution	node_modules/oxlint
+ui/package-lock.json	parse-ms	4.0.0	Tooling resolution	node_modules/parse-ms
+ui/package-lock.json	parse5	8.0.1	Tooling resolution	node_modules/parse5
+ui/package-lock.json	path-key	3.1.1	Tooling resolution	node_modules/path-key
+ui/package-lock.json	pathe	2.0.3	Tooling resolution	node_modules/pathe
+ui/package-lock.json	picocolors	1.1.1	Tooling resolution	node_modules/picocolors
+ui/package-lock.json	picomatch	4.0.7	Tooling resolution	node_modules/picomatch
+ui/package-lock.json	playwright	1.63.0	Tooling resolution	node_modules/playwright
+ui/package-lock.json	playwright-core	1.63.0	Tooling resolution	node_modules/playwright-core
+ui/package-lock.json	postcss	8.5.31	Tooling resolution	node_modules/postcss
+ui/package-lock.json	nanoid	3.3.20	Tooling resolution	node_modules/postcss/node_modules/nanoid
+ui/package-lock.json	pretty-format	27.5.1	Tooling resolution	node_modules/pretty-format
+ui/package-lock.json	pretty-ms	9.3.1	Tooling resolution	node_modules/pretty-ms
+ui/package-lock.json	punycode	2.3.1	Tooling resolution	node_modules/punycode
+ui/package-lock.json	react	19.3.0	Production install closure	node_modules/react
+ui/package-lock.json	react-dom	19.3.0	Production install closure	node_modules/react-dom
+ui/package-lock.json	react-i18next	17.0.15	Production install closure	node_modules/react-i18next
+ui/package-lock.json	react-is	17.0.2	Tooling resolution	node_modules/react-is
+ui/package-lock.json	react-router	8.4.0	Production install closure	node_modules/react-router
+ui/package-lock.json	readdirp	5.1.1	Tooling resolution	node_modules/readdirp
+ui/package-lock.json	redent	3.0.0	Tooling resolution	node_modules/redent
+ui/package-lock.json	require-from-string	2.0.2	Tooling resolution	node_modules/require-from-string
+ui/package-lock.json	resolve-pkg-maps	1.0.0	Tooling resolution	node_modules/resolve-pkg-maps
+ui/package-lock.json	rettime	0.11.12	Tooling resolution	node_modules/rettime
+ui/package-lock.json	rolldown	1.2.15	Tooling resolution	node_modules/rolldown
+ui/package-lock.json	saxes	6.0.0	Tooling resolution	node_modules/saxes
+ui/package-lock.json	scheduler	0.28.0	Production install closure	node_modules/scheduler
+ui/package-lock.json	semver	7.8.5	Tooling resolution	node_modules/semver
+ui/package-lock.json	set-cookie-parser	3.1.2	Tooling resolution	node_modules/set-cookie-parser
+ui/package-lock.json	shebang-command	2.0.0	Tooling resolution	node_modules/shebang-command
+ui/package-lock.json	shebang-regex	3.0.0	Tooling resolution	node_modules/shebang-regex
+ui/package-lock.json	signal-exit	4.1.0	Tooling resolution	node_modules/signal-exit
+ui/package-lock.json	source-map-js	1.2.2	Tooling resolution	node_modules/source-map-js
+ui/package-lock.json	std-env	4.3.0	Tooling resolution	node_modules/std-env
+ui/package-lock.json	string-argv	0.3.2	Tooling resolution	node_modules/string-argv
+ui/package-lock.json	string-width	8.3.0	Tooling resolution	node_modules/string-width
+ui/package-lock.json	strip-ansi	7.2.0	Tooling resolution	node_modules/strip-ansi
+ui/package-lock.json	ansi-regex	6.4.0	Tooling resolution	node_modules/strip-ansi/node_modules/ansi-regex
+ui/package-lock.json	strip-final-newline	4.0.0	Tooling resolution	node_modules/strip-final-newline
+ui/package-lock.json	strip-indent	3.0.0	Tooling resolution	node_modules/strip-indent
+ui/package-lock.json	supports-color	7.2.0	Tooling resolution	node_modules/supports-color
+ui/package-lock.json	tagged-tag	1.0.0	Tooling resolution	node_modules/tagged-tag
+ui/package-lock.json	tinybench	6.2.0	Tooling resolution	node_modules/tinybench
+ui/package-lock.json	tinyexec	1.3.1	Tooling resolution	node_modules/tinyexec
+ui/package-lock.json	tinyglobby	0.2.17	Tooling resolution	node_modules/tinyglobby
+ui/package-lock.json	tinypool	2.2.0	Tooling resolution	node_modules/tinypool
+ui/package-lock.json	tinyrainbow	3.2.0	Tooling resolution	node_modules/tinyrainbow
+ui/package-lock.json	tldts	7.4.16	Tooling resolution	node_modules/tldts
+ui/package-lock.json	tldts-core	7.4.16	Tooling resolution	node_modules/tldts-core
+ui/package-lock.json	tough-cookie	6.0.2	Tooling resolution	node_modules/tough-cookie
+ui/package-lock.json	tr46	6.0.0	Tooling resolution	node_modules/tr46
+ui/package-lock.json	type-fest	5.10.0	Tooling resolution	node_modules/type-fest
+ui/package-lock.json	typescript	7.0.2	Production install closure	node_modules/typescript
+ui/package-lock.json	undici	8.12.3	Tooling resolution	node_modules/undici
+ui/package-lock.json	undici-types	8.9.0	Tooling resolution	node_modules/undici-types
+ui/package-lock.json	unicorn-magic	0.3.0	Tooling resolution	node_modules/unicorn-magic
+ui/package-lock.json	until-async	3.0.2	Tooling resolution	node_modules/until-async
+ui/package-lock.json	use-sync-external-store	1.7.0	Production install closure	node_modules/use-sync-external-store
+ui/package-lock.json	vite	8.3.5	Tooling resolution	node_modules/vite
+ui/package-lock.json	vitest	5.0.3	Tooling resolution	node_modules/vitest
+ui/package-lock.json	@vitest/mocker	5.0.3	Tooling resolution	node_modules/vitest/node_modules/@vitest/mocker
+ui/package-lock.json	w3c-xmlserializer	6.0.0	Tooling resolution	node_modules/w3c-xmlserializer
+ui/package-lock.json	webidl-conversions	8.0.1	Tooling resolution	node_modules/webidl-conversions
+ui/package-lock.json	whatwg-mimetype	5.0.0	Tooling resolution	node_modules/whatwg-mimetype
+ui/package-lock.json	whatwg-url	17.1.2	Tooling resolution	node_modules/whatwg-url
+ui/package-lock.json	which	2.0.2	Tooling resolution	node_modules/which
+ui/package-lock.json	why-is-node-running	3.2.1	Tooling resolution	node_modules/why-is-node-running
+ui/package-lock.json	wrap-ansi	9.0.2	Tooling resolution	node_modules/wrap-ansi
+ui/package-lock.json	ansi-styles	6.2.3	Tooling resolution	node_modules/wrap-ansi/node_modules/ansi-styles
+ui/package-lock.json	string-width	7.2.0	Tooling resolution	node_modules/wrap-ansi/node_modules/string-width
+ui/package-lock.json	xml-name-validator	5.0.0	Tooling resolution	node_modules/xml-name-validator
+ui/package-lock.json	xmlchars	2.2.0	Tooling resolution	node_modules/xmlchars
+ui/package-lock.json	y18n	5.0.8	Tooling resolution	node_modules/y18n
+ui/package-lock.json	yaml	2.9.1	Tooling resolution	node_modules/yaml
+ui/package-lock.json	yargs	18.2.0	Tooling resolution	node_modules/yargs
+ui/package-lock.json	yargs-parser	22.0.0	Tooling resolution	node_modules/yargs-parser
+ui/package-lock.json	yoctocolors	2.2.0	Tooling resolution	node_modules/yoctocolors
+ui/package-lock.json	zod	4.6.7	Production install closure	node_modules/zod
+ui/package-lock.json	zustand	4.5.7	Production install closure	node_modules/zustand

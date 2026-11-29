@@ -550,3 +550,39 @@ async fn default_task_page_uses_the_page_index_without_a_temp_sort() {
         "the default page query must not sort in a temp B-tree, got: {joined}"
     );
 }
+
+#[tokio::test]
+async fn reopening_a_database_with_a_dangling_reference_fails_the_integrity_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Arc::new(TestClock::new(start_time()));
+    let store = open_store(&dir, clock.clone()).await;
+    store.pool().close().await;
+
+    // An offline edit with enforcement off, as the sqlite3 shell defaults to.
+    let mut conn = SqliteConnectOptions::new()
+        .filename(dir.path().join("shepherd.db"))
+        .foreign_keys(false)
+        .connect()
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO goals (id, revision, created_at, updated_at, project_id, title, \
+         description, archived) VALUES ('g1', 1, 'x', 'x', 'missing-project', 'g', '', 0)",
+    )
+    .execute(&mut conn)
+    .await
+    .unwrap();
+    conn.close().await.unwrap();
+
+    let err = open(options(&dir, "shepherd.db", clock))
+        .await
+        .err()
+        .unwrap();
+    let message = err.to_string();
+    assert!(
+        matches!(err, StorageError::Integrity(_))
+            && message.contains("goals")
+            && message.contains("projects"),
+        "expected a foreign key report naming goals and projects, got: {message}"
+    );
+}

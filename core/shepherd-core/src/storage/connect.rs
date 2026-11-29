@@ -8,6 +8,7 @@ use sqlx::migrate::{Migration, MigrationType, Migrator};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{ConnectOptions, Connection, SqlSafeStr, SqlitePool};
 
+use super::integrity::{PageCheck, check_database};
 use super::rows::read_schema_meta;
 use super::{IdempotencyCodec, StorageError, Store};
 use crate::model::Clock;
@@ -146,6 +147,9 @@ fn remove_unless_landed(path: &Path, created: Option<FileIdentity>) {
 async fn initialize(pool: &SqlitePool, path: &Path, fresh: bool) -> Result<(), StorageError> {
     if fresh {
         ensure_empty_schema(pool, path).await?;
+    } else {
+        // Never migrate a damaged database (plan/13 startup checks).
+        check_database(&mut *pool.acquire().await?, PageCheck::Quick).await?;
     }
     migrator().run(pool).await?;
     if fresh {

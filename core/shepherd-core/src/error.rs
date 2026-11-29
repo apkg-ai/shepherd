@@ -88,7 +88,9 @@ impl DomainError {
             DomainError::ReviewerPolicy(_) => "reviewer_policy",
             DomainError::ProducerCannotReview => "producer_cannot_review",
             DomainError::SubmissionSuperseded(_) => "submission_superseded",
-            DomainError::Storage(StorageError::Corrupt(_)) => "integrity_failure",
+            DomainError::Storage(StorageError::Corrupt(_) | StorageError::Integrity(_)) => {
+                "integrity_failure"
+            }
             // SQLITE_BUSY arrives as the low byte of the sqlite extended code.
             DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(db)))
                 if is_sqlite_busy(db.as_ref()) =>

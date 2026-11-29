@@ -661,6 +661,131 @@ async fn restore_refuses_when_daemon_lock_held() {
     );
 }
 
+#[tokio::test]
+async fn backup_refuses_a_data_directory_missing_a_credential() {
+    for missing in ["owner-token", "replay-key"] {
+        let f = fixture().await;
+        seed_data(&f).await;
+        std::fs::remove_file(f.data_dir().join(missing)).unwrap();
+
+        let backup = f.backup_dir();
+        let err = maintenance::backup(f.data_dir(), &backup)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, StorageError::CredentialFile(ref msg) if msg.contains(missing)),
+            "expected CredentialFile naming {missing}, got: {err}"
+        );
+        assert!(!backup.exists(), "a refused backup leaves no output");
+    }
+}
+
+#[tokio::test]
+async fn restore_rejects_a_backup_missing_a_credential() {
+    let f = fixture().await;
+    seed_data(&f).await;
+    let backup = f.backup_dir();
+    maintenance::backup(f.data_dir(), &backup).await.unwrap();
+
+    // Entry and file both gone: consistent, but restoring it would leave the
+    // live replay key in recovery and boot without one.
+    let manifest_path = backup.join("manifest.json");
+    let mut manifest: BackupManifest =
+        serde_json::from_slice(&std::fs::read(&manifest_path).unwrap()).unwrap();
+    manifest.files.retain(|entry| entry.name != "replay-key");
+    std::fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    std::fs::remove_file(backup.join("replay-key")).unwrap();
+    let original_key = std::fs::read(f.data_dir().join("replay-key")).unwrap();
+
+    let err = maintenance::restore(f.data_dir(), &backup)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, StorageError::InvalidManifest(ref msg) if msg.contains("replay-key")),
+        "expected InvalidManifest naming replay-key, got: {err}"
+    );
+    assert_eq!(
+        std::fs::read(f.data_dir().join("replay-key")).unwrap(),
+        original_key
+    );
+}
+
+#[tokio::test]
+async fn restore_rejects_a_backup_with_dangling_references() {
+    let f = fixture().await;
+    seed_data(&f).await;
+    let backup = f.backup_dir();
+    maintenance::backup(f.data_dir(), &backup).await.unwrap();
+
+    // Deleting a parent row offline orphans its children; integrity_check
+    // alone accepts this file.
+    let options = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(backup.join("shepherd.db"))
+        .foreign_keys(false);
+    let mut conn = sqlx::ConnectOptions::connect(&options).await.unwrap();
+    sqlx::query("DELETE FROM epics")
+        .execute(&mut conn)
+        .await
+        .unwrap();
+    sqlx::Connection::close(conn).await.unwrap();
+    rehash_manifest(&backup);
+    let original_db = std::fs::read(f.data_dir().join("shepherd.db")).unwrap();
+
+    let err = maintenance::restore(f.data_dir(), &backup)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, StorageError::Integrity(ref msg) if msg.contains("tasks") && msg.contains("epics")),
+        "expected a foreign key report naming tasks and epics, got: {err}"
+    );
+    assert_eq!(
+        std::fs::read(f.data_dir().join("shepherd.db")).unwrap(),
+        original_db,
+        "live database must not be modified"
+    );
+    let store = open(testing::store_options(
+        f.data_dir(),
+        "shepherd.db",
+        f.clock.clone(),
+    ))
+    .await
+    .unwrap();
+    store.pool().close().await;
+}
+
+#[tokio::test]
+async fn restore_into_an_empty_data_directory_installs_the_backup() {
+    let f = fixture().await;
+    let seeded = seed_data(&f).await;
+    let backup = f.backup_dir();
+    maintenance::backup(f.data_dir(), &backup).await.unwrap();
+
+    let fresh = tempfile::tempdir().unwrap();
+    let recovery = maintenance::restore(fresh.path(), &backup).await.unwrap();
+    assert_eq!(
+        std::fs::read_dir(fresh.path().join(recovery))
+            .unwrap()
+            .count(),
+        0,
+        "nothing was live, so nothing is preserved"
+    );
+
+    let store = open(testing::store_options(
+        fresh.path(),
+        "shepherd.db",
+        f.clock.clone(),
+    ))
+    .await
+    .unwrap();
+    let owner = store
+        .ensure_owner(&IdentityPaths::new(fresh.path()))
+        .await
+        .unwrap();
+    assert_eq!(owner.actor.id, seeded.owner.id);
+    assert!(!owner.created);
+    store.pool().close().await;
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
