@@ -7,7 +7,9 @@ mod convert;
 )]
 pub mod generated;
 mod handlers;
+pub mod logging;
 mod middleware;
+pub mod shutdown;
 pub mod sweeper;
 
 use std::path::Path;
@@ -28,6 +30,7 @@ use crate::generated::server::router::{
     tasks_api_router, work_api_router,
 };
 pub use crate::middleware::{AuthConfig, REDACTED_HEADERS, redact_header};
+use crate::shutdown::Shutdown;
 
 pub enum ServiceState {
     Normal(Arc<Store>),
@@ -42,21 +45,30 @@ pub enum ServiceState {
 pub struct AppState {
     pub service: Arc<ServiceState>,
     pub auth: Arc<AuthConfig>,
+    /// Ends long-lived event streams so shutdown can drain (plan/13).
+    pub shutdown: Shutdown,
 }
 
 impl AppState {
     pub fn new(store: Arc<Store>, auth: AuthConfig) -> Self {
-        Self {
-            service: Arc::new(ServiceState::Normal(store)),
-            auth: Arc::new(auth),
-        }
+        Self::with_service(ServiceState::Normal(store), auth)
     }
 
     pub fn diagnostic(reason: String, auth: AuthConfig) -> Self {
+        Self::with_service(ServiceState::Diagnostic { reason }, auth)
+    }
+
+    fn with_service(service: ServiceState, auth: AuthConfig) -> Self {
         Self {
-            service: Arc::new(ServiceState::Diagnostic { reason }),
+            service: Arc::new(service),
             auth: Arc::new(auth),
+            shutdown: Shutdown::default(),
         }
+    }
+
+    pub fn with_shutdown(mut self, shutdown: Shutdown) -> Self {
+        self.shutdown = shutdown;
+        self
     }
 
     fn store(&self) -> Result<&Store, DomainError> {

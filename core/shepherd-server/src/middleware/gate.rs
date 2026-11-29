@@ -1,5 +1,7 @@
+use std::time::Instant;
+
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::{MatchedPath, Request, State};
 use axum::http::{HeaderValue, Method, Response, StatusCode, header};
 use axum::middleware::Next;
 use shepherd_core::error::DomainError;
@@ -15,9 +17,16 @@ use crate::{AppState, ServiceState};
 // ── The gate: request id, Host/Origin, authentication, CSRF, cookies ────
 
 pub async fn gate(State(state): State<AppState>, req: Request, next: Next) -> Response<Body> {
+    let started = Instant::now();
     let request_id = Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext));
     let path = req.uri().path().to_string();
     let method = req.method().clone();
+    // The route template, never the raw path, so ids and queries stay out of logs.
+    let route = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map_or("fallback", MatchedPath::as_str)
+        .to_string();
     let is_api = path.starts_with(API_PREFIX);
 
     // Exact Host allowlist (plan/12) on every served path — health and
@@ -55,6 +64,13 @@ pub async fn gate(State(state): State<AppState>, req: Request, next: Next) -> Re
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
              img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
         ),
+    );
+    tracing::info!(
+        request_id = %request_id,
+        operation = %format_args!("{method} {route}"),
+        status = response.status().as_u16(),
+        duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        "request completed"
     );
     response
 }

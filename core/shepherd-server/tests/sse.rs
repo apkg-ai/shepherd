@@ -473,3 +473,22 @@ async fn sse_frames_validate_against_the_embedded_asyncapi_contract() {
     let resync_schema = &asyncapi["components"]["messages"]["Resync"]["payload"];
     common::validate_schema_value(&asyncapi, resync_schema, &body, "Resync payload");
 }
+
+#[tokio::test]
+async fn shutdown_closes_open_streams_so_the_server_can_drain() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let shutdown = shepherd_server::shutdown::Shutdown::default();
+    let app = shepherd_server::router(
+        AppState::new(w.store.clone(), AuthConfig::new(7437, false))
+            .with_shutdown(shutdown.clone()),
+        "does-not-exist",
+    );
+    let mut stream = connect_app(&app, &w.owner_token, &h.project, &[]).await;
+    shutdown.trigger();
+    let ended = tokio::time::timeout(Duration::from_secs(5), stream.next_frame()).await;
+    assert!(
+        matches!(ended, Ok(None)),
+        "the stream must close on shutdown"
+    );
+}

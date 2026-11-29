@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use anyhow::Context;
 use clap::{Parser, Subcommand};
 use shepherd_core::storage::maintenance;
+use shepherd_server::logging::JsonLogger;
 
 /// Local-first hub for agent-driven work.
 #[derive(Parser, Debug)]
@@ -56,6 +57,12 @@ enum Command {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
+    // Logs go to stderr so stdout stays the CLI's own output.
+    tracing::subscriber::set_global_default(JsonLogger::new(
+        std::io::stderr(),
+        tracing::Level::INFO,
+    ))
+    .context("log subscriber")?;
     let data_dir = match cli.data_dir {
         Some(dir) => dir,
         None => {

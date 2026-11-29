@@ -81,6 +81,17 @@ impl Store {
         &self.pool
     }
 
+    /// Health's liveness probe: the database still answers a query.
+    pub async fn ping(&self) -> Result<(), StorageError> {
+        sqlx::query("SELECT 1").execute(&self.pool).await?;
+        Ok(())
+    }
+
+    /// Waits for checked-out connections to return, then closes the pool.
+    pub async fn close(&self) {
+        self.pool.close().await;
+    }
+
     pub fn clock(&self) -> &dyn Clock {
         self.clock.as_ref()
     }
@@ -509,5 +520,15 @@ mod tests {
             codec.open(&aad, &empty_nonce),
             Err(StorageError::Codec(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn ping_answers_until_the_pool_closes() {
+        let dir = tempfile::tempdir().unwrap();
+        let options = testing::store_options(dir.path(), "shepherd.db", testing::test_clock());
+        let store = open(options).await.unwrap();
+        store.ping().await.unwrap();
+        store.close().await;
+        assert!(matches!(store.ping().await, Err(StorageError::Sqlx(_))));
     }
 }

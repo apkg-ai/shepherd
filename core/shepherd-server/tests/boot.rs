@@ -535,3 +535,58 @@ fn serve_finishes_an_interrupted_restore_instead_of_provisioning() {
     assert!(!data.join("restore-journal.json").exists());
     assert!(!staging.exists());
 }
+
+fn wait_for_exit(child: &mut Child, limit: Duration) -> std::process::ExitStatus {
+    let deadline = Instant::now() + limit;
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            return status;
+        }
+        assert!(Instant::now() < deadline, "the daemon did not exit");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+// plan/13: SIGTERM lets the in-flight command answer, then frees the data dir.
+#[tokio::test]
+async fn sigterm_drains_the_in_flight_command_and_releases_the_lock() {
+    let fake_home = tempfile::tempdir().unwrap();
+    let data_dir = private_dir();
+    let ui_dist = ui_dir();
+    let mut daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
+    let token = std::fs::read_to_string(data_dir.path().join("owner-token")).unwrap();
+
+    // An outside writer holds SQLite's write lock, so the command waits in flight.
+    let options =
+        sqlx::sqlite::SqliteConnectOptions::new().filename(data_dir.path().join("shepherd.db"));
+    let mut conn = sqlx::ConnectOptions::connect(&options).await.unwrap();
+    sqlx::raw_sql("BEGIN IMMEDIATE")
+        .execute(&mut conn)
+        .await
+        .unwrap();
+    let addr = daemon.addr.clone();
+    let head = format!(
+        "POST /api/v1/projects HTTP/1.1\r\nAuthorization: Bearer {}\r\n\
+         Idempotency-Key: {}\r\nContent-Type: application/json\r\n",
+        token.trim(),
+        uuid::Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
+    );
+    let command = std::thread::spawn(move || http(&addr, &head, "{\"name\":\"P\"}"));
+    std::thread::sleep(Duration::from_millis(500));
+    let pid = daemon.child.0.id().to_string();
+    let killed = Command::new("kill").args(["-TERM", &pid]).status().unwrap();
+    assert!(killed.success());
+    std::thread::sleep(Duration::from_millis(300));
+    sqlx::raw_sql("ROLLBACK").execute(&mut conn).await.unwrap();
+    sqlx::Connection::close(conn).await.unwrap();
+
+    let response = command.join().unwrap();
+    assert!(response.starts_with("HTTP/1.1 201"), "{response}");
+    let status = wait_for_exit(&mut daemon.child.0, Duration::from_secs(15));
+    assert!(status.success(), "{status:?}");
+    drop(daemon);
+
+    let next = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
+    let health = http(&next.addr, "GET /health HTTP/1.1\r\n", "");
+    assert!(health.contains("\"status\":\"pass\""), "{health}");
+}

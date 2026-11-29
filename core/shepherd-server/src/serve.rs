@@ -1,15 +1,24 @@
+use std::future::IntoFuture;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::{Context, bail};
+use axum::Router;
 use shepherd_core::commands::IdentityPaths;
 use shepherd_core::model::SystemClock;
 use shepherd_core::storage::{
     AesGcmCodec, DaemonLock, FileReplayKeyProvider, StorageError, Store, StoreOptions, maintenance,
     open,
 };
+use shepherd_server::shutdown::Shutdown;
 use shepherd_server::{AppState, AuthConfig, sweeper};
+use tokio::net::TcpListener;
+use tokio::signal::unix::{SignalKind, signal};
+
+/// plan/13: in-flight requests get 10 seconds once a shutdown signal arrives.
+const DRAIN: Duration = Duration::from_secs(10);
 
 pub struct ServeArgs {
     pub data_dir: PathBuf,
@@ -44,30 +53,81 @@ pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
     let bootstrapped = bootstrap(&paths, &db_path, args.reissue_owner_token).await?;
 
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, args.port));
-    let listener = tokio::net::TcpListener::bind(addr)
+    let listener = TcpListener::bind(addr)
         .await
         .with_context(|| format!("failed to bind {addr}"))?;
     let local_addr = listener.local_addr().context("failed to read bound addr")?;
     let auth = AuthConfig::new(local_addr.port(), args.dev);
-    let state = match bootstrapped {
+    let shutdown = Shutdown::default();
+    trigger_on_signal(&shutdown)?;
+    let (state, store, sweeper) = match bootstrapped {
         Bootstrapped::Normal(store) => {
-            sweeper::spawn_claim_sweeper(store.clone());
-            AppState::new(store, auth)
+            let sweeper = sweeper::spawn_claim_sweeper(store.clone(), shutdown.clone());
+            (
+                AppState::new(store.clone(), auth),
+                Some(store),
+                Some(sweeper),
+            )
         }
         Bootstrapped::Diagnostic(reason) => {
             eprintln!("diagnostic-only mode: {reason}");
-            AppState::diagnostic(reason, auth)
+            (AppState::diagnostic(reason, auth), None, None)
         }
     };
+    let app = shepherd_server::router(state.with_shutdown(shutdown.clone()), &args.ui_dir);
     // Resolved nonsecret paths only (plan/13); token values never print.
     println!("shepherd-server listening on http://{local_addr}");
     println!("data dir: {}", args.data_dir.display());
     println!("database: {}", db_path.display());
     println!("ui dir: {}", args.ui_dir.display());
-    axum::serve(listener, shepherd_server::router(state, &args.ui_dir))
-        .await
-        .context("server error")?;
+
+    serve_until_drained(listener, app, &shutdown).await?;
+    if let Some(sweeper) = sweeper {
+        let _ = sweeper.await;
+    }
+    if let Some(store) = store {
+        store.close().await;
+    }
+    drop(lock);
     Ok(())
+}
+
+/// SIGINT or SIGTERM fires the shutdown.
+fn trigger_on_signal(shutdown: &Shutdown) -> anyhow::Result<()> {
+    let mut terminate = signal(SignalKind::terminate()).context("SIGTERM handler")?;
+    let shutdown = shutdown.clone();
+    tokio::spawn(async move {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = terminate.recv() => {}
+        }
+        tracing::info!("shutdown requested; draining in-flight requests");
+        shutdown.trigger();
+    });
+    Ok(())
+}
+
+/// Serves until shutdown fires, then gives in-flight requests the drain window.
+async fn serve_until_drained(
+    listener: TcpListener,
+    app: Router,
+    shutdown: &Shutdown,
+) -> anyhow::Result<()> {
+    let graceful = shutdown.clone();
+    let served = axum::serve(listener, app)
+        .with_graceful_shutdown(async move { graceful.fired().await })
+        .into_future();
+    let drain_expired = async {
+        shutdown.fired().await;
+        tokio::time::sleep(DRAIN).await;
+    };
+    tokio::select! {
+        result = served => result.context("server error"),
+        () = drain_expired => {
+            tracing::warn!("requests still in flight after the drain were dropped");
+            Ok(())
+        }
+    }
 }
 
 async fn bootstrap(

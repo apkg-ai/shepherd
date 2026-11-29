@@ -21,11 +21,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.151"
 serde_urlencoded = "0.7"
 shepherd-core = { path = "../shepherd-core" }
-tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 # ReceiverStream adapts the SSE producer channel; version already resolved in Cargo.lock.
 tokio-stream = "0.1.19"
 tower = "0.5.3"
 tower-http = { version = "0.7.1", features = ["cors", "fs"] }
+tracing = "0.1.44"
 url = "2"
 uuid = { version = "1.26.1", features = ["serde", "v7"] }
 

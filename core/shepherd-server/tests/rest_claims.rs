@@ -744,3 +744,15 @@ async fn the_largest_context_that_succeeds_fits_the_wire_budget() {
         body.len()
     );
 }
+
+#[tokio::test]
+async fn the_sweeper_stops_once_shutdown_fires() {
+    let w = world().await;
+    let shutdown = shepherd_server::shutdown::Shutdown::default();
+    let sweeper = shepherd_server::sweeper::spawn_claim_sweeper(w.store.clone(), shutdown.clone());
+    shutdown.trigger();
+    tokio::time::timeout(std::time::Duration::from_secs(5), sweeper)
+        .await
+        .expect("the sweeper must stop on shutdown")
+        .unwrap();
+}

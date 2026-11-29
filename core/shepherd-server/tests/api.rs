@@ -78,6 +78,15 @@ async fn health_reports_pass_and_core_version() {
 }
 
 #[tokio::test]
+async fn health_fails_once_the_database_stops_answering() {
+    let w = common::world().await;
+    w.store.close().await;
+    let (status, body) = get(&w.app, "/health").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["status"], "fail");
+}
+
+#[tokio::test]
 async fn openapi_spec_is_served_as_yaml() {
     let f = test_app().await;
     let response = get_response(&f.app, "/api/v1/openapi.yaml").await;

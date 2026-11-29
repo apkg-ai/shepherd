@@ -58,6 +58,7 @@ use tokio_stream::wrappers::ReceiverStream;
 
 use crate::convert::request_id;
 use crate::middleware::{current_context, problem, problem_body_response, problem_for};
+use crate::shutdown::Shutdown;
 
 #[derive(Deserialize)]
 pub(crate) struct EventsQuery {
@@ -155,6 +156,7 @@ pub(crate) async fn get_events(
         principal,
         session_token,
         cursor,
+        state.shutdown.clone(),
     ));
     Sse::new(ReceiverStream::new(frames)).into_response()
 }
@@ -166,6 +168,7 @@ fn parse_cursor(text: &str) -> Option<EventId> {
     text.parse().ok()
 }
 
+#[allow(clippy::too_many_arguments)] // One spawned task owning each piece of stream state.
 async fn produce(
     store: Arc<Store>,
     mut notifications: broadcast::Receiver<EventNotice>,
@@ -174,6 +177,7 @@ async fn produce(
     principal: Actor,
     session_token: Option<SecretString>,
     mut cursor: EventId,
+    shutdown: Shutdown,
 ) {
     if !emit_replay(&store, &tx, &project, &mut cursor).await {
         return;
@@ -183,6 +187,7 @@ async fn produce(
     let mut heartbeat = tokio::time::interval_at(start, Duration::from_secs(15));
     loop {
         tokio::select! {
+            () = shutdown.fired() => return,
             notified = notifications.recv() => match notified {
                 Ok(first) => {
                     // Coalesce the burst; other projects' commits cost no query.
