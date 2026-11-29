@@ -8,8 +8,9 @@ impl Store {
         input: GoalCreate,
     ) -> Result<CommandResult<Goal>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 201, move |tx| {
+        self.idempotent_command(&ctx, 201, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope_archived = project_archived(tx, &project).await?;
                 require_capability(&actor, Capability::AdministerProject)?;
@@ -19,14 +20,14 @@ impl Store {
                 let title = validate_required_text("title", &input.title, NAME_MAX_CHARS)?;
                 let description = input.description.unwrap_or_default();
                 validate_long_text("description", &description, DESCRIPTION_MAX_CHARS)?;
-                let id = GoalId::generate(closure_ctx.now);
+                let id = GoalId::generate(now);
                 sqlx::query(
                     "INSERT INTO goals (id, revision, created_at, updated_at, project_id, \
                      title, description, archived) VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, 0)",
                 )
                 .bind(id.to_string())
                 .bind(Revision::INITIAL.value())
-                .bind(format_ts(&closure_ctx.now))
+                .bind(format_ts(&now))
                 .bind(project.to_string())
                 .bind(&title)
                 .bind(&description)
@@ -35,7 +36,7 @@ impl Store {
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "createGoal",
                     "",
                     vec![PendingEvent::goal(id, Revision::INITIAL)],
@@ -61,8 +62,9 @@ impl Store {
         patch: TextPatch,
     ) -> Result<CommandResult<Goal>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 // Membership precedes the revision check: a foreign goal is 404, never 412.
                 let current = goal_row(tx, &project, &goal)
@@ -96,7 +98,7 @@ impl Store {
                      description = ?4 WHERE id = ?5",
                 )
                 .bind(next.value())
-                .bind(format_ts(&closure_ctx.now))
+                .bind(format_ts(&now))
                 .bind(&title)
                 .bind(&description)
                 .bind(goal.to_string())
@@ -105,7 +107,7 @@ impl Store {
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "updateGoal",
                     "",
                     vec![PendingEvent::goal(goal, next)],

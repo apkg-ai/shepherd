@@ -16,7 +16,7 @@ use crate::workflow::eligibility::{GateCode, GateReason, evaluate_task, load_tas
 
 use super::claims::{load_claim_row, reconcile_task_claims};
 use super::{
-    ClaimScope, CommandContext, PendingEvent, Replay, append_events, missing_after_write,
+    ClaimScope, CommandContext, PendingEvent, Replay, Stamp, append_events, missing_after_write,
     require_revision, revoke_active_claims, task_scope, withdraw_pending_submissions,
 };
 
@@ -82,11 +82,10 @@ impl Store {
     ) -> Result<Replay<Review>, DomainError> {
         let actor_id = ctx.actor.id;
         let expected_revision = ctx.expected_revision;
-        let now = ctx.now;
         let command_id = ctx.command_id;
         let token = lease_token.map(str::to_string);
 
-        self.idempotent_transaction(&ctx, request_hash, 201, move |tx| {
+        self.idempotent_transaction(&ctx, request_hash, 201, move |tx, now| {
             Box::pin(async move {
                 let now_text = format_ts(&now);
 
@@ -219,7 +218,11 @@ impl Store {
                     task_id,
                 ));
 
-                let events_ctx = CommandContext::for_events(actor, command_id, now);
+                let stamp = Stamp {
+                    actor_id: actor.id,
+                    command_id,
+                    now,
+                };
                 let epic_id = scope.task.epic_id;
                 let mut did_complete = false;
                 match (submission.kind, input.decision) {
@@ -250,8 +253,7 @@ impl Store {
                         .await?;
                     }
                     (SubmissionKind::Work, ReviewDecision::Approve) => {
-                        workflow::task::complete(tx, &events_ctx, &scope.task, &mut pending)
-                            .await?;
+                        workflow::task::complete(tx, &stamp, &scope.task, &mut pending).await?;
                         did_complete = true;
                     }
                     // Plan retained: selection and acceptance stay untouched.
@@ -288,15 +290,7 @@ impl Store {
                     pending.push(PendingEvent::task(task_id, updated.revision, epic_id));
                 }
 
-                append_events(
-                    tx,
-                    &project,
-                    &events_ctx,
-                    "reviewSubmission",
-                    &reason,
-                    pending,
-                )
-                .await?;
+                append_events(tx, &project, &stamp, "reviewSubmission", &reason, pending).await?;
 
                 Ok(Review {
                     id: review_id,
@@ -321,10 +315,9 @@ impl Store {
     ) -> Result<Replay<Submission>, DomainError> {
         let actor_id = ctx.actor.id;
         let expected_revision = ctx.expected_revision;
-        let now = ctx.now;
         let command_id = ctx.command_id;
 
-        self.idempotent_transaction(&ctx, request_hash, 200, move |tx| {
+        self.idempotent_transaction(&ctx, request_hash, 200, move |tx, now| {
             Box::pin(async move {
                 let now_text = format_ts(&now);
 
@@ -395,16 +388,12 @@ impl Store {
                     .ok_or_else(|| missing_after_write("task"))?;
                 pending.push(PendingEvent::task(task_id, updated.revision, epic_id));
 
-                let events_ctx = CommandContext::for_events(actor, command_id, now);
-                append_events(
-                    tx,
-                    &project,
-                    &events_ctx,
-                    "withdrawSubmission",
-                    &reason,
-                    pending,
-                )
-                .await?;
+                let stamp = Stamp {
+                    actor_id: actor.id,
+                    command_id,
+                    now,
+                };
+                append_events(tx, &project, &stamp, "withdrawSubmission", &reason, pending).await?;
 
                 let withdrawn = submission_row(tx, &project, &submission_id)
                     .await?
@@ -451,7 +440,6 @@ mod tests {
             idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
             request_hash: Some("test-request".into()),
             expected_revision: revision,
-            now: clock.now(),
         }
     }
 

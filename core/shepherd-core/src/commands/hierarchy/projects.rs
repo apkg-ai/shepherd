@@ -12,16 +12,17 @@ impl Store {
         input: ProjectCreate,
     ) -> Result<CommandResult<Project>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 201, move |tx| {
+        self.idempotent_command(&ctx, 201, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 require_capability(&actor, Capability::AdministerProject)?;
                 let name = validate_required_text("name", &input.name, NAME_MAX_CHARS)?;
                 let description = input.description.unwrap_or_default();
                 validate_long_text("description", &description, DESCRIPTION_MAX_CHARS)?;
                 let settings = input.settings.unwrap_or_default();
-                let id = ProjectId::generate(closure_ctx.now);
-                let now_text = format_ts(&closure_ctx.now);
+                let id = ProjectId::generate(now);
+                let now_text = format_ts(&now);
                 sqlx::query(
                     "INSERT INTO projects (id, revision, created_at, updated_at, name, \
                      description, settings, archived) VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, 0)",
@@ -38,7 +39,7 @@ impl Store {
                 // Every project starts with the six built-in registry entries (plan/00).
                 let mut pending = vec![PendingEvent::project(id, Revision::INITIAL)];
                 for (key, label) in BUILTIN_TASK_TYPES {
-                    let type_id = TaskTypeId::generate(closure_ctx.now);
+                    let type_id = TaskTypeId::generate(now);
                     sqlx::query(
                         "INSERT INTO task_types (id, revision, created_at, updated_at, \
                          project_id, key, label, archived, builtin) \
@@ -55,8 +56,7 @@ impl Store {
                     pending.push(PendingEvent::task_type(type_id, Revision::INITIAL));
                 }
 
-                let events =
-                    append_events(tx, &id, &closure_ctx, "createProject", "", pending).await?;
+                let events = append_events(tx, &id, &stamp, "createProject", "", pending).await?;
                 let project = find_project(tx, &id)
                     .await?
                     .ok_or_else(|| missing_after_write("project"))?;
@@ -76,8 +76,9 @@ impl Store {
         patch: ProjectPatch,
     ) -> Result<CommandResult<Project>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let current = project_row(tx, &project)
                     .await?
@@ -111,7 +112,7 @@ impl Store {
                      description = ?4, settings = ?5 WHERE id = ?6",
                 )
                 .bind(next.value())
-                .bind(format_ts(&closure_ctx.now))
+                .bind(format_ts(&now))
                 .bind(&name)
                 .bind(&description)
                 .bind(settings_json(&settings)?)
@@ -121,7 +122,7 @@ impl Store {
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "updateProject",
                     "",
                     vec![PendingEvent::project(project, next)],

@@ -243,7 +243,6 @@ mod tests {
             idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
             request_hash: Some("test-request".into()),
             expected_revision: None,
-            now: clock.now(),
         }
     }
 

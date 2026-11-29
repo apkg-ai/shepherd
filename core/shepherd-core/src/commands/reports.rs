@@ -14,7 +14,9 @@ use crate::workflow;
 
 use super::claims::{load_claim_row, reconcile_task_claims};
 use super::content::{require_output_kinds, selected_plan_revision, task_owned_revision_kinds};
-use super::{CommandContext, PendingEvent, Replay, append_events, missing_after_write, task_scope};
+use super::{
+    CommandContext, PendingEvent, Replay, Stamp, append_events, missing_after_write, task_scope,
+};
 
 /// Submissions are accepted inline under policy none, pending otherwise.
 fn submission_status(policy: ReviewPolicy) -> &'static str {
@@ -36,7 +38,6 @@ impl Store {
         request_hash: &str,
     ) -> Result<Replay<Session>, DomainError> {
         let actor_id = ctx.actor.id;
-        let now = ctx.now;
         let command_id = ctx.command_id;
         let token = lease_token.to_string();
         let actor = ctx.actor.clone();
@@ -46,7 +47,7 @@ impl Store {
             .report_failpoint
             .load(std::sync::atomic::Ordering::Relaxed);
 
-        self.idempotent_transaction(&ctx, request_hash, 201, move |tx| {
+        self.idempotent_transaction(&ctx, request_hash, 201, move |tx, now| {
             Box::pin(async move {
                 let mut input = input;
                 let now_text = format_ts(&now);
@@ -192,7 +193,11 @@ impl Store {
 
                 // idempotent_transaction re-checks the actor inside this
                 // transaction, so the context snapshot is safe here.
-                let events_ctx = CommandContext::for_events(actor, command_id, now);
+                let stamp = Stamp {
+                    actor_id: actor.id,
+                    command_id,
+                    now,
+                };
 
                 match (row.phase, input.outcome) {
                     (ClaimPhase::Plan, SessionOutcome::Failed) => {
@@ -293,8 +298,7 @@ impl Store {
                             let refreshed = task_row(tx, &project, &row.task_id)
                                 .await?
                                 .ok_or_else(|| missing_after_write("task"))?;
-                            workflow::task::complete(tx, &events_ctx, &refreshed, &mut pending)
-                                .await?;
+                            workflow::task::complete(tx, &stamp, &refreshed, &mut pending).await?;
                             did_complete = true;
                         } else {
                             sqlx::query(
@@ -357,7 +361,7 @@ impl Store {
                 }
                 pending.push(PendingEvent::session(session_id, row.task_id));
 
-                append_events(tx, &project, &events_ctx, "reportClaim", "", pending).await?;
+                append_events(tx, &project, &stamp, "reportClaim", "", pending).await?;
 
                 #[cfg(any(test, feature = "test-support"))]
                 crate::storage::failpoint::check(
@@ -457,7 +461,6 @@ mod tests {
             idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
             request_hash: Some("test-request".into()),
             expected_revision: revision,
-            now: clock.now(),
         }
     }
 

@@ -10,10 +10,9 @@ impl Store {
         request_hash: &str,
     ) -> Result<Replay<Document>, DomainError> {
         let actor_id = ctx.actor.id;
-        let now = ctx.now;
         let command_id = ctx.command_id;
 
-        self.idempotent_transaction(&ctx, request_hash, 201, move |tx| {
+        self.idempotent_transaction(&ctx, request_hash, 201, move |tx, now| {
             Box::pin(async move {
                 let now_text = format_ts(&now);
 
@@ -59,11 +58,15 @@ impl Store {
                 .execute(&mut **tx)
                 .await?;
 
-                let events_ctx = CommandContext::for_events(actor, command_id, now);
+                let stamp = Stamp {
+                    actor_id: actor.id,
+                    command_id,
+                    now,
+                };
                 append_events(
                     tx,
                     &project,
-                    &events_ctx,
+                    &stamp,
                     "createDocument",
                     "",
                     vec![PendingEvent::document(
@@ -91,11 +94,10 @@ impl Store {
         request_hash: &str,
     ) -> Result<Replay<DocumentRevision>, DomainError> {
         let actor_id = ctx.actor.id;
-        let now = ctx.now;
         let command_id = ctx.command_id;
         let expected_revision = ctx.expected_revision;
 
-        self.idempotent_transaction(&ctx, request_hash, 201, move |tx| {
+        self.idempotent_transaction(&ctx, request_hash, 201, move |tx, now| {
             Box::pin(async move {
                 let now_text = format_ts(&now);
 
@@ -161,11 +163,15 @@ impl Store {
                 .execute(&mut **tx)
                 .await?;
 
-                let events_ctx = CommandContext::for_events(actor, command_id, now);
+                let stamp = Stamp {
+                    actor_id: actor.id,
+                    command_id,
+                    now,
+                };
                 append_events(
                     tx,
                     &project,
-                    &events_ctx,
+                    &stamp,
                     "createDocumentRevision",
                     "",
                     vec![PendingEvent::document(document_id, next, document.owner_id)],

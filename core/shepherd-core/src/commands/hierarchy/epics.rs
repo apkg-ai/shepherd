@@ -10,8 +10,9 @@ impl Store {
         input: EpicCreate,
     ) -> Result<CommandResult<Epic>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 201, move |tx| {
+        self.idempotent_command(&ctx, 201, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let proj = project_row(tx, &project)
                     .await?
@@ -31,8 +32,8 @@ impl Store {
                 // Agents get Proposed when proposal_gate is true; humans always get Open.
                 let status = policy::initial_epic_status(actor.kind, proj.settings.proposal_gate);
 
-                let id = EpicId::generate(closure_ctx.now);
-                let now_text = format_ts(&closure_ctx.now);
+                let id = EpicId::generate(now);
+                let now_text = format_ts(&now);
                 sqlx::query(
                     "INSERT INTO epics (id, revision, created_at, updated_at, project_id, \
                      goal_id, title, description, status, archived) \
@@ -51,7 +52,7 @@ impl Store {
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "createEpic",
                     "",
                     vec![PendingEvent::epic(id, Revision::INITIAL, goal)],
@@ -78,8 +79,9 @@ impl Store {
         patch: TextPatch,
     ) -> Result<CommandResult<Epic>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 live_actor(tx, &closure_ctx.actor.id).await?;
                 let current = epic_row(tx, &project, &epic)
                     .await?
@@ -120,7 +122,7 @@ impl Store {
                      description = ?4 WHERE id = ?5",
                 )
                 .bind(next.value())
-                .bind(format_ts(&closure_ctx.now))
+                .bind(format_ts(&now))
                 .bind(&title)
                 .bind(&description)
                 .bind(epic.to_string())
@@ -129,7 +131,7 @@ impl Store {
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "updateEpic",
                     "",
                     vec![PendingEvent::epic(epic, next, current.goal_id)],
@@ -154,8 +156,9 @@ impl Store {
         epic: EpicId,
     ) -> Result<CommandResult<Epic>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 // Membership precedes capability (plan/04): a missing or foreign epic is 404.
                 let scope = epic_scope(tx, &project, &epic).await?;
@@ -174,7 +177,7 @@ impl Store {
                      WHERE id = ?4",
                 )
                 .bind(next.value())
-                .bind(format_ts(&closure_ctx.now))
+                .bind(format_ts(&now))
                 .bind(EpicStatus::Open.as_str())
                 .bind(epic.to_string())
                 .execute(&mut **tx)
@@ -188,11 +191,10 @@ impl Store {
                         epics: vec![epic],
                     },
                     &mut pending,
-                    closure_ctx.now,
+                    now,
                 )
                 .await?;
-                let events =
-                    append_events(tx, &project, &closure_ctx, "acceptEpic", "", pending).await?;
+                let events = append_events(tx, &project, &stamp, "acceptEpic", "", pending).await?;
                 let updated = find_epic(tx, &project, &epic)
                     .await?
                     .ok_or_else(|| missing_after_write("epic"))?;
@@ -214,8 +216,9 @@ impl Store {
         reason: String,
     ) -> Result<CommandResult<Epic>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope = epic_scope(tx, &project, &epic).await?;
                 require_revision(closure_ctx.expected_revision, scope.epic.revision)?;
@@ -228,10 +231,9 @@ impl Store {
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
                 let mut pending = Vec::new();
-                workflow::epic::block(tx, &closure_ctx, &scope.epic, &reason, &mut pending).await?;
+                workflow::epic::block(tx, &stamp, &scope.epic, &reason, &mut pending).await?;
                 let events =
-                    append_events(tx, &project, &closure_ctx, "blockEpic", &reason, pending)
-                        .await?;
+                    append_events(tx, &project, &stamp, "blockEpic", &reason, pending).await?;
                 let updated = find_epic(tx, &project, &epic)
                     .await?
                     .ok_or_else(|| missing_after_write("epic"))?;
@@ -251,8 +253,9 @@ impl Store {
         epic: EpicId,
     ) -> Result<CommandResult<Epic>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope = epic_scope(tx, &project, &epic).await?;
                 require_capability(&actor, Capability::RemoveDependencyOrUnblock)?;
@@ -263,7 +266,7 @@ impl Store {
                 };
                 let cleared = block.reason.clone();
                 let mut pending = Vec::new();
-                workflow::epic::unblock(tx, &closure_ctx, &scope.epic, &mut pending).await?;
+                workflow::epic::unblock(tx, &stamp, &scope.epic, &mut pending).await?;
                 // Unblocking re-evaluates children finished before the block.
                 workflow::recompute(
                     tx,
@@ -272,12 +275,11 @@ impl Store {
                         epics: vec![epic],
                     },
                     &mut pending,
-                    closure_ctx.now,
+                    now,
                 )
                 .await?;
                 let events =
-                    append_events(tx, &project, &closure_ctx, "unblockEpic", &cleared, pending)
-                        .await?;
+                    append_events(tx, &project, &stamp, "unblockEpic", &cleared, pending).await?;
                 let updated = find_epic(tx, &project, &epic)
                     .await?
                     .ok_or_else(|| missing_after_write("epic"))?;
@@ -298,8 +300,9 @@ impl Store {
         reason: String,
     ) -> Result<CommandResult<Epic>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope = epic_scope(tx, &project, &epic).await?;
                 require_capability(&actor, Capability::ResolveWork)?;
@@ -310,11 +313,9 @@ impl Store {
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
                 let mut pending = Vec::new();
-                workflow::epic::cancel(tx, &closure_ctx, &scope.epic, &reason, &mut pending)
-                    .await?;
+                workflow::epic::cancel(tx, &stamp, &scope.epic, &reason, &mut pending).await?;
                 let events =
-                    append_events(tx, &project, &closure_ctx, "cancelEpic", &reason, pending)
-                        .await?;
+                    append_events(tx, &project, &stamp, "cancelEpic", &reason, pending).await?;
                 let updated = find_epic(tx, &project, &epic)
                     .await?
                     .ok_or_else(|| missing_after_write("epic"))?;
@@ -337,8 +338,9 @@ impl Store {
         reason: String,
     ) -> Result<CommandResult<Epic>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope = epic_scope(tx, &project, &epic).await?;
                 require_capability(&actor, Capability::ResolveWork)?;
@@ -355,19 +357,15 @@ impl Store {
                 if scope.epic.block.is_some() {
                     return Err(DomainError::InvalidState("epic is blocked".into()));
                 }
-                let snapshot = workflow::eligibility::load_epic_snapshots(
-                    tx,
-                    &project,
-                    &[epic],
-                    closure_ctx.now,
-                )
-                .await?
-                .remove(&epic)
-                .ok_or_else(|| {
-                    DomainError::from(StorageError::Corrupt(
-                        "epic snapshot missing during completion checks".into(),
-                    ))
-                })?;
+                let snapshot =
+                    workflow::eligibility::load_epic_snapshots(tx, &project, &[epic], now)
+                        .await?
+                        .remove(&epic)
+                        .ok_or_else(|| {
+                            DomainError::from(StorageError::Corrupt(
+                                "epic snapshot missing during completion checks".into(),
+                            ))
+                        })?;
                 if !snapshot
                     .epic_prereqs
                     .iter()
@@ -384,7 +382,7 @@ impl Store {
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
                 let mut pending = Vec::new();
-                workflow::epic::complete(tx, &closure_ctx, &scope.epic, &mut pending).await?;
+                workflow::epic::complete(tx, &stamp, &scope.epic, &mut pending).await?;
                 let dependents = workflow::dependents_of(tx, &[epic]).await?;
                 workflow::recompute(
                     tx,
@@ -393,12 +391,11 @@ impl Store {
                         epics: dependents,
                     },
                     &mut pending,
-                    closure_ctx.now,
+                    now,
                 )
                 .await?;
                 let events =
-                    append_events(tx, &project, &closure_ctx, "completeEpic", &reason, pending)
-                        .await?;
+                    append_events(tx, &project, &stamp, "completeEpic", &reason, pending).await?;
                 let updated = find_epic(tx, &project, &epic)
                     .await?
                     .ok_or_else(|| missing_after_write("epic"))?;

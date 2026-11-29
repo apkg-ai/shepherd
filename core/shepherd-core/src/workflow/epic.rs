@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use sqlx::SqliteConnection;
 
 use crate::commands::{
-    ClaimScope, CommandContext, PendingEvent, revoke_active_claims, withdraw_pending_submissions,
+    ClaimScope, PendingEvent, Stamp, revoke_active_claims, withdraw_pending_submissions,
 };
 use crate::error::DomainError;
 use crate::model::{Counts, Epic, EpicStatus, Revision, TaskId, TaskPhase, TaskStatus};
@@ -22,20 +22,20 @@ pub(crate) fn explicitly_completable(counts: Counts) -> bool {
 
 pub(crate) async fn block(
     conn: &mut SqliteConnection,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     epic: &Epic,
     reason: &str,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
     let next = epic.revision.next();
-    let now = format_ts(&ctx.now);
+    let now = format_ts(&stamp.now);
     sqlx::query(
         "UPDATE epics SET revision = ?1, updated_at = ?2, block_actor_id = ?3, \
          block_reason = ?4, block_created_at = ?2 WHERE id = ?5",
     )
     .bind(next.value())
     .bind(&now)
-    .bind(ctx.actor.id.to_string())
+    .bind(stamp.actor_id.to_string())
     .bind(reason)
     .bind(epic.id.to_string())
     .execute(&mut *conn)
@@ -61,7 +61,7 @@ pub(crate) async fn block(
 
 pub(crate) async fn unblock(
     conn: &mut SqliteConnection,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     epic: &Epic,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
@@ -71,7 +71,7 @@ pub(crate) async fn unblock(
          block_reason = NULL, block_created_at = NULL WHERE id = ?3",
     )
     .bind(next.value())
-    .bind(format_ts(&ctx.now))
+    .bind(format_ts(&stamp.now))
     .bind(epic.id.to_string())
     .execute(&mut *conn)
     .await?;
@@ -81,13 +81,13 @@ pub(crate) async fn unblock(
 
 pub(crate) async fn cancel(
     conn: &mut SqliteConnection,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     epic: &Epic,
     reason: &str,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
     let next = epic.revision.next();
-    let now = format_ts(&ctx.now);
+    let now = format_ts(&stamp.now);
     let closed = revoke_active_claims(conn, ClaimScope::Epic(epic.id), &now, reason).await?;
     for claim in closed.all() {
         events.push(PendingEvent::claim(
@@ -117,7 +117,7 @@ pub(crate) async fn cancel(
     .bind(&now)
     .bind(TaskStatus::Cancelled.as_str())
     .bind(TaskPhase::Complete.as_str())
-    .bind(ctx.actor.id.to_string())
+    .bind(stamp.actor_id.to_string())
     .bind(reason)
     .bind(epic.id.to_string())
     .fetch_all(&mut *conn)
@@ -143,7 +143,7 @@ pub(crate) async fn cancel(
     .bind(next.value())
     .bind(&now)
     .bind(EpicStatus::Cancelled.as_str())
-    .bind(ctx.actor.id.to_string())
+    .bind(stamp.actor_id.to_string())
     .bind(reason)
     .bind(epic.id.to_string())
     .execute(&mut *conn)
@@ -154,14 +154,14 @@ pub(crate) async fn cancel(
 
 pub(crate) async fn complete(
     conn: &mut SqliteConnection,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     epic: &Epic,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
     let next = epic.revision.next();
     sqlx::query("UPDATE epics SET revision = ?1, updated_at = ?2, status = ?3 WHERE id = ?4")
         .bind(next.value())
-        .bind(format_ts(&ctx.now))
+        .bind(format_ts(&stamp.now))
         .bind(EpicStatus::Done.as_str())
         .bind(epic.id.to_string())
         .execute(&mut *conn)
@@ -214,6 +214,7 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
+    use crate::commands::CommandContext;
     use crate::model::{Actor, ActorKind, Clock, EpicCreate, GoalCreate, ProjectCreate, TestClock};
     use crate::storage::open;
     use crate::storage::rows::insert_actor;
@@ -227,7 +228,6 @@ mod tests {
             idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
             request_hash: Some("test-request".into()),
             expected_revision: None,
-            now: clock.now(),
         }
     }
 

@@ -8,6 +8,7 @@ mod convert;
 pub mod generated;
 mod handlers;
 mod middleware;
+pub mod sweeper;
 
 use std::path::Path;
 use std::sync::Arc;

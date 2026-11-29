@@ -8,8 +8,9 @@ impl Store {
         input: TaskTypeCreate,
     ) -> Result<CommandResult<TaskType>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 201, move |tx| {
+        self.idempotent_command(&ctx, 201, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope_archived = project_archived(tx, &project).await?;
                 require_capability(&actor, Capability::AdministerProject)?;
@@ -28,14 +29,14 @@ impl Store {
                 if duplicate.is_some() {
                     return Err(DomainError::DuplicateTaskTypeKey { key });
                 }
-                let id = TaskTypeId::generate(closure_ctx.now);
+                let id = TaskTypeId::generate(now);
                 sqlx::query(
                     "INSERT INTO task_types (id, revision, created_at, updated_at, project_id, \
                      key, label, archived, builtin) VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, 0, 0)",
                 )
                 .bind(id.to_string())
                 .bind(Revision::INITIAL.value())
-                .bind(format_ts(&closure_ctx.now))
+                .bind(format_ts(&now))
                 .bind(project.to_string())
                 .bind(&key)
                 .bind(&label)
@@ -44,7 +45,7 @@ impl Store {
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "createTaskType",
                     "",
                     vec![PendingEvent::task_type(id, Revision::INITIAL)],
@@ -72,8 +73,9 @@ impl Store {
         patch: TaskTypePatch,
     ) -> Result<CommandResult<TaskType>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let current = find_task_type(tx, &project, &task_type)
                     .await?
@@ -105,7 +107,7 @@ impl Store {
                      archived = ?4 WHERE id = ?5",
                 )
                 .bind(next.value())
-                .bind(format_ts(&closure_ctx.now))
+                .bind(format_ts(&now))
                 .bind(&label)
                 .bind(i64::from(patch.archived.unwrap_or(false)))
                 .bind(task_type.to_string())
@@ -114,7 +116,7 @@ impl Store {
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "updateTaskType",
                     "",
                     vec![PendingEvent::task_type(task_type, next)],

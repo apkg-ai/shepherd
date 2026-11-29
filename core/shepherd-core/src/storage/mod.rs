@@ -20,17 +20,23 @@ use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use crate::model::{ActorId, Clock, EventId};
+use crate::model::{ActorId, Clock, EventId, ProjectId};
 
 /// Broadcast backlog per subscriber; a receiver this far behind lags out and
 /// must resynchronize from persisted history (plan/08).
 pub const EVENT_CHANNEL_CAPACITY: usize = 256;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventNotice {
+    pub project_id: ProjectId,
+    pub last_event_id: EventId,
+}
+
 pub struct Store {
     pool: SqlitePool,
     clock: Arc<dyn Clock>,
     codec: Arc<dyn IdempotencyCodec>,
-    events_tx: broadcast::Sender<EventId>,
+    events_tx: broadcast::Sender<EventNotice>,
     #[cfg(any(test, feature = "test-support"))]
     pub report_failpoint: std::sync::atomic::AtomicU8,
 }
@@ -51,15 +57,17 @@ impl Store {
         }
     }
 
-    /// Commit notifications carrying the last event ID; subscribers re-read
-    /// persisted history, never the notification payload alone (plan/05 step 7).
-    pub fn subscribe_events(&self) -> broadcast::Receiver<EventId> {
+    /// One notice per project a commit appended events to; subscribers re-read
+    /// persisted history, never the notice alone (plan/05 step 7).
+    pub fn subscribe_events(&self) -> broadcast::Receiver<EventNotice> {
         self.events_tx.subscribe()
     }
 
-    pub(crate) fn notify_events(&self, last_event_id: EventId) {
-        // No receivers is not a failure; committed work already stands.
-        let _ = self.events_tx.send(last_event_id);
+    pub(crate) fn notify_events(&self, notices: Vec<EventNotice>) {
+        for notice in notices {
+            // No receivers is not a failure; committed work already stands.
+            let _ = self.events_tx.send(notice);
+        }
     }
 
     // crate-internal in production: downstream crates must not bypass command_transaction.
@@ -321,7 +329,6 @@ pub mod testing {
                     idempotency_key: uuid::Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
                     request_hash: None,
                     expected_revision: None,
-                    now,
                 },
                 project,
                 DocumentCreate {

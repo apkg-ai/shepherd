@@ -50,7 +50,6 @@ fn ctx(store: &Store, actor: &Actor) -> CommandContext {
         idempotency_key: uuid::Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
         request_hash: Some("test-request".into()),
         expected_revision: None,
-        now,
     }
 }
 
@@ -274,7 +273,6 @@ async fn restore_preserves_completed_state_and_credentials() {
             idempotency_key: key,
             request_hash: Some("test-request".into()),
             expected_revision: Some(seeded.task.revision.value()),
-            now,
         }
     };
     let grant = store

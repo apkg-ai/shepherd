@@ -9,7 +9,7 @@ use shepherd_core::storage::{
     AesGcmCodec, DaemonLock, FileReplayKeyProvider, StorageError, Store, StoreOptions, maintenance,
     open,
 };
-use shepherd_server::{AppState, AuthConfig};
+use shepherd_server::{AppState, AuthConfig, sweeper};
 
 pub struct ServeArgs {
     pub data_dir: PathBuf,
@@ -50,7 +50,10 @@ pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
     let local_addr = listener.local_addr().context("failed to read bound addr")?;
     let auth = AuthConfig::new(local_addr.port(), args.dev);
     let state = match bootstrapped {
-        Bootstrapped::Normal(store) => AppState::new(store, auth),
+        Bootstrapped::Normal(store) => {
+            sweeper::spawn_claim_sweeper(store.clone());
+            AppState::new(store, auth)
+        }
         Bootstrapped::Diagnostic(reason) => {
             eprintln!("diagnostic-only mode: {reason}");
             AppState::diagnostic(reason, auth)

@@ -52,7 +52,7 @@ use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 use shepherd_core::model::{Actor, EventId, SecretString};
 use shepherd_core::queries::ReplayOutcome;
-use shepherd_core::storage::Store;
+use shepherd_core::storage::{EventNotice, Store};
 use tokio::sync::{broadcast, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
 
@@ -168,7 +168,7 @@ fn parse_cursor(text: &str) -> Option<EventId> {
 
 async fn produce(
     store: Arc<Store>,
-    mut notifications: broadcast::Receiver<EventId>,
+    mut notifications: broadcast::Receiver<EventNotice>,
     tx: mpsc::Sender<Frame>,
     project: ProjectId,
     principal: Actor,
@@ -184,10 +184,21 @@ async fn produce(
     loop {
         tokio::select! {
             notified = notifications.recv() => match notified {
-                Ok(_) => {
-                    // Coalesce burst notifications into one replay query.
-                    while notifications.try_recv().is_ok() {}
-                    if !emit_replay(&store, &tx, &project, &mut cursor).await {
+                Ok(first) => {
+                    // Coalesce the burst; other projects' commits cost no query.
+                    let concerns_us = |notice: &EventNotice| {
+                        notice.project_id == project && notice.last_event_id > cursor
+                    };
+                    let mut relevant = concerns_us(&first);
+                    loop {
+                        match notifications.try_recv() {
+                            Ok(next) => relevant |= concerns_us(&next),
+                            Err(broadcast::error::TryRecvError::Empty) => break,
+                            // A lag here disconnects exactly like one in recv().
+                            Err(_) => return,
+                        }
+                    }
+                    if relevant && !emit_replay(&store, &tx, &project, &mut cursor).await {
                         return;
                     }
                 }

@@ -317,6 +317,12 @@ impl ActorKind {
     }
 }
 
+impl ActorId {
+    /// The revoked, credential-less System actor that system.expire events
+    /// are attributed to (plan/08); seeded by the system_actor migration.
+    pub const SYSTEM: ActorId = ActorId(Uuid::from_u128(1));
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Actor {
     pub id: ActorId,

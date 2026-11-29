@@ -18,8 +18,8 @@ use crate::storage::rows::{format_ts, parse_ts, parse_uuid};
 use crate::storage::{StorageError, Store};
 
 use super::{
-    CommandContext, CommandResult, PendingEvent, Replay, append_events, epic_scope, live_actor,
-    missing_after_write, require_revision, task_scope,
+    CommandContext, CommandResult, PendingEvent, Replay, Stamp, append_events, epic_scope,
+    live_actor, missing_after_write, require_revision, task_scope,
 };
 
 /// Validate that every UUID in `revision_ids` is a revision of a document

@@ -58,7 +58,6 @@ fn ctx(actor: &Actor, now: DateTime<Utc>, expected_revision: Option<i64>) -> Com
         idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
         request_hash: Some("test-request".into()),
         expected_revision,
-        now,
     }
 }
 
@@ -234,7 +233,6 @@ async fn ten_simultaneous_claims_yield_one_active_winner() {
                         idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
                         request_hash: Some("test-request".into()),
                         expected_revision: Some(rev),
-                        now,
                     },
                     pid,
                     tid,
@@ -519,7 +517,6 @@ async fn lost_claim_response_replay_returns_same_lease_release_does_not_erase_sa
         idempotency_key,
         request_hash: None,
         expected_revision: Some(task.revision.value()),
-        now: s.clock.now(),
     };
 
     // First claim.
@@ -548,7 +545,6 @@ async fn lost_claim_response_replay_returns_same_lease_release_does_not_erase_sa
         idempotency_key,
         request_hash: None,
         expected_revision: Some(task.revision.value()),
-        now: s.clock.now(),
     };
 
     let replayed = s
@@ -592,7 +588,6 @@ async fn lost_claim_response_replay_returns_same_lease_release_does_not_erase_sa
         idempotency_key,
         request_hash: None,
         expected_revision: Some(task.revision.value()),
-        now: s.clock.now(),
     };
 
     let post_release = s

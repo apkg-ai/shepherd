@@ -1,6 +1,7 @@
 use super::{
-    CommandContext, CommandResult, PendingEvent, append_events, epic_has_active_work, epic_scope,
-    live_actor, missing_after_write, require_revision, task_has_active_work, task_scope,
+    CommandContext, CommandResult, PendingEvent, Stamp, append_events, epic_has_active_work,
+    epic_scope, live_actor, missing_after_write, require_revision, task_has_active_work,
+    task_scope,
 };
 use crate::error::DomainError;
 use crate::model::{
@@ -22,7 +23,7 @@ async fn set_archived(
     table: &'static str,
     id: &str,
     revision: Revision,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     reason: &str,
 ) -> Result<(), DomainError> {
     let query = AssertSqlSafe(format!(
@@ -31,8 +32,8 @@ async fn set_archived(
     ));
     sqlx::query(query)
         .bind(revision.value())
-        .bind(format_ts(&ctx.now))
-        .bind(ctx.actor.id.to_string())
+        .bind(format_ts(&stamp.now))
+        .bind(stamp.actor_id.to_string())
         .bind(reason)
         .bind(id)
         .execute(&mut *conn)
@@ -101,8 +102,9 @@ impl Store {
         reason: String,
     ) -> Result<CommandResult<Project>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let current = project_row(tx, &project)
                     .await?
@@ -117,13 +119,8 @@ impl Store {
                         "project contains nonterminal work".into(),
                     ));
                 }
-                if scope_has_active_work(
-                    tx,
-                    "project_id",
-                    &project.to_string(),
-                    &format_ts(&closure_ctx.now),
-                )
-                .await?
+                if scope_has_active_work(tx, "project_id", &project.to_string(), &format_ts(&now))
+                    .await?
                 {
                     return Err(DomainError::ActiveWork(
                         "a task in the project has an active claim or pending submission".into(),
@@ -131,19 +128,11 @@ impl Store {
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
                 let next = current.revision.next();
-                set_archived(
-                    tx,
-                    "projects",
-                    &project.to_string(),
-                    next,
-                    &closure_ctx,
-                    &reason,
-                )
-                .await?;
+                set_archived(tx, "projects", &project.to_string(), next, &stamp, &reason).await?;
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "archiveProject",
                     &reason,
                     vec![PendingEvent::project(project, next)],
@@ -169,8 +158,9 @@ impl Store {
         reason: String,
     ) -> Result<CommandResult<Goal>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let current = goal_row(tx, &project, &goal)
                     .await?
@@ -185,13 +175,7 @@ impl Store {
                         "goal contains nonterminal work".into(),
                     ));
                 }
-                if scope_has_active_work(
-                    tx,
-                    "goal_id",
-                    &goal.to_string(),
-                    &format_ts(&closure_ctx.now),
-                )
-                .await?
+                if scope_has_active_work(tx, "goal_id", &goal.to_string(), &format_ts(&now)).await?
                 {
                     return Err(DomainError::ActiveWork(
                         "a task in the goal has an active claim or pending submission".into(),
@@ -199,11 +183,11 @@ impl Store {
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
                 let next = current.revision.next();
-                set_archived(tx, "goals", &goal.to_string(), next, &closure_ctx, &reason).await?;
+                set_archived(tx, "goals", &goal.to_string(), next, &stamp, &reason).await?;
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "archiveGoal",
                     &reason,
                     vec![PendingEvent::goal(goal, next)],
@@ -229,8 +213,9 @@ impl Store {
         reason: String,
     ) -> Result<CommandResult<Epic>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope = epic_scope(tx, &project, &epic).await?;
                 require_capability(&actor, Capability::AdministerProject)?;
@@ -256,18 +241,18 @@ impl Store {
                         "epic contains nonterminal work".into(),
                     ));
                 }
-                if epic_has_active_work(tx, epic, &format_ts(&closure_ctx.now)).await? {
+                if epic_has_active_work(tx, epic, &format_ts(&now)).await? {
                     return Err(DomainError::ActiveWork(
                         "a descendant task has an active claim or pending submission".into(),
                     ));
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
                 let next = scope.epic.revision.next();
-                set_archived(tx, "epics", &epic.to_string(), next, &closure_ctx, &reason).await?;
+                set_archived(tx, "epics", &epic.to_string(), next, &stamp, &reason).await?;
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "archiveEpic",
                     &reason,
                     vec![PendingEvent::epic(epic, next, scope.epic.goal_id)],
@@ -293,8 +278,9 @@ impl Store {
         reason: String,
     ) -> Result<CommandResult<Task>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope = task_scope(tx, &project, &task).await?;
                 require_capability(&actor, Capability::AdministerProject)?;
@@ -305,18 +291,18 @@ impl Store {
                         "task must be terminal before archive".into(),
                     ));
                 }
-                if task_has_active_work(tx, task, &format_ts(&closure_ctx.now)).await? {
+                if task_has_active_work(tx, task, &format_ts(&now)).await? {
                     return Err(DomainError::ActiveWork(
                         "task has an active claim or pending submission".into(),
                     ));
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
                 let next = scope.task.revision.next();
-                set_archived(tx, "tasks", &task.to_string(), next, &closure_ctx, &reason).await?;
+                set_archived(tx, "tasks", &task.to_string(), next, &stamp, &reason).await?;
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "archiveTask",
                     &reason,
                     vec![PendingEvent::task(task, next, scope.task.epic_id)],
@@ -364,7 +350,6 @@ mod tests {
             idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
             request_hash: Some("test-request".into()),
             expected_revision,
-            now: clock.now(),
         }
     }
 

@@ -2,8 +2,8 @@ use sqlx::{AssertSqlSafe, SqliteConnection};
 use uuid::Uuid;
 
 use super::{
-    CommandContext, CommandResult, PendingEvent, append_events, epic_has_active_work, live_actor,
-    missing_after_write, require_revision, task_has_active_work,
+    CommandContext, CommandResult, PendingEvent, Stamp, append_events, epic_has_active_work,
+    live_actor, missing_after_write, require_revision, task_has_active_work,
 };
 use crate::dag;
 use crate::error::DomainError;
@@ -135,7 +135,7 @@ async fn guard_mutation(
 async fn bump_endpoints(
     conn: &mut SqliteConnection,
     level: DependencyLevel,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     dependent: &Endpoint,
     prerequisite: Option<&Endpoint>,
 ) -> Result<(Revision, Option<Revision>), DomainError> {
@@ -157,7 +157,7 @@ async fn bump_endpoints(
         ));
         sqlx::query(query)
             .bind(next.value())
-            .bind(format_ts(&ctx.now))
+            .bind(format_ts(&stamp.now))
             .bind(id.to_string())
             .execute(&mut *conn)
             .await?;
@@ -211,8 +211,9 @@ impl Store {
         input: DependencyCreate,
     ) -> Result<CommandResult<Dependency>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 201, move |tx| {
+        self.idempotent_command(&ctx, 201, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let level = input.level();
                 let (dependent_id, prerequisite_id) = match input {
@@ -228,7 +229,7 @@ impl Store {
                 // Membership first: missing or foreign endpoints are 404 (plan/04).
                 let dependent = load_endpoint(tx, &project, level, dependent_id).await?;
                 let prerequisite = load_endpoint(tx, &project, level, prerequisite_id).await?;
-                let now_text = format_ts(&closure_ctx.now);
+                let now_text = format_ts(&now);
                 guard_mutation(
                     tx,
                     &project,
@@ -299,7 +300,7 @@ impl Store {
                     return Err(DomainError::DependencyCycle);
                 }
 
-                let id = DependencyId::generate(closure_ctx.now);
+                let id = DependencyId::generate(now);
                 let insert = AssertSqlSafe(format!(
                     "INSERT INTO {table} (id, revision, project_id, dependent_id, \
                      prerequisite_id, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)"
@@ -316,8 +317,7 @@ impl Store {
                 // Both endpoints' structural picture changed: bump to invalidate
                 // stale edits (plan/03); descendants stay untouched.
                 let (dependent_next, prerequisite_next) =
-                    bump_endpoints(tx, level, &closure_ctx, &dependent, Some(&prerequisite))
-                        .await?;
+                    bump_endpoints(tx, level, &stamp, &dependent, Some(&prerequisite)).await?;
                 let mut pending = vec![PendingEvent::dependency(
                     id,
                     Revision::INITIAL,
@@ -331,8 +331,7 @@ impl Store {
                     prerequisite_next,
                 ));
                 let events =
-                    append_events(tx, &project, &closure_ctx, "createDependency", "", pending)
-                        .await?;
+                    append_events(tx, &project, &stamp, "createDependency", "", pending).await?;
                 let created = find_dependency(tx, &project, &id)
                     .await?
                     .ok_or_else(|| missing_after_write("dependency"))?;
@@ -353,8 +352,9 @@ impl Store {
         dependency: DependencyId,
     ) -> Result<CommandResult<()>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 // Membership precedes capability (plan/04): a foreign link is 404.
                 let current = find_dependency(tx, &project, &dependency)
@@ -366,7 +366,7 @@ impl Store {
                 let dependent = load_endpoint(tx, &project, level, current.dependent_id).await?;
                 let prerequisite =
                     load_endpoint(tx, &project, level, current.prerequisite_id).await?;
-                let now_text = format_ts(&closure_ctx.now);
+                let now_text = format_ts(&now);
                 // None: an archived prerequisite must not trap the live dependent.
                 guard_mutation(tx, &project, level, &dependent, None, &now_text).await?;
 
@@ -384,7 +384,7 @@ impl Store {
                 let (dependent_next, prerequisite_next) = bump_endpoints(
                     tx,
                     level,
-                    &closure_ctx,
+                    &stamp,
                     &dependent,
                     (!prerequisite.archived).then_some(&prerequisite),
                 )
@@ -411,13 +411,12 @@ impl Store {
                             epics: vec![EpicId::from_uuid(dependent.id)],
                         },
                         &mut pending,
-                        closure_ctx.now,
+                        now,
                     )
                     .await?;
                 }
                 let events =
-                    append_events(tx, &project, &closure_ctx, "deleteDependency", "", pending)
-                        .await?;
+                    append_events(tx, &project, &stamp, "deleteDependency", "", pending).await?;
                 Ok(CommandResult { value: (), events })
             })
         })
@@ -487,7 +486,6 @@ mod tests {
             idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
             request_hash: Some("test-request".into()),
             expected_revision,
-            now: clock.now(),
         }
     }
 

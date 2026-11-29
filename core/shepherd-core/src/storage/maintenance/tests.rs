@@ -31,7 +31,6 @@ async fn create_project(store: &Store, owner: &Actor, name: &str) {
         idempotency_key: uuid::Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
         request_hash: Some(format!("create-{name}")),
         expected_revision: None,
-        now,
     };
     let project = ProjectCreate {
         name: name.into(),

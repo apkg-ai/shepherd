@@ -50,6 +50,16 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "immutable_event_revision",
         include_str!("../../migrations/20261025000001_immutable_event_revision.sql"),
     ),
+    (
+        20_261_129_000_001,
+        "idempotency_expiry_index",
+        include_str!("../../migrations/20261129000001_idempotency_expiry_index.sql"),
+    ),
+    (
+        20_261_129_000_002,
+        "system_actor",
+        include_str!("../../migrations/20261129000002_system_actor.sql"),
+    ),
 ];
 const SQLITE_MAGIC: &[u8] = b"SQLite format 3\0";
 // SQLite file format: 100-byte header, application_id big-endian at offset 68.
@@ -1062,7 +1072,6 @@ mod migration_tests {
                     idempotency_key: uuid::Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
                     request_hash: Some("legacy-fixture".into()),
                     expected_revision: None,
-                    now,
                 },
                 ProjectCreate {
                     name: "P".into(),

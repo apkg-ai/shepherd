@@ -1,7 +1,7 @@
 use sqlx::SqliteConnection;
 
 use crate::commands::{
-    ClaimScope, CommandContext, PendingEvent, revoke_active_claims, withdraw_pending_submissions,
+    ClaimScope, PendingEvent, Stamp, revoke_active_claims, withdraw_pending_submissions,
 };
 use crate::error::DomainError;
 use crate::model::{Revision, Task, TaskPhase, TaskStatus};
@@ -12,20 +12,20 @@ use crate::storage::rows::format_ts;
 
 pub(crate) async fn block(
     conn: &mut SqliteConnection,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     task: &Task,
     reason: &str,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
     let next = task.revision.next();
-    let now = format_ts(&ctx.now);
+    let now = format_ts(&stamp.now);
     sqlx::query(
         "UPDATE tasks SET revision = ?1, updated_at = ?2, block_actor_id = ?3, \
          block_reason = ?4, block_created_at = ?2 WHERE id = ?5",
     )
     .bind(next.value())
     .bind(&now)
-    .bind(ctx.actor.id.to_string())
+    .bind(stamp.actor_id.to_string())
     .bind(reason)
     .bind(task.id.to_string())
     .execute(&mut *conn)
@@ -45,7 +45,7 @@ pub(crate) async fn block(
 
 pub(crate) async fn unblock(
     conn: &mut SqliteConnection,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     task: &Task,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
@@ -55,7 +55,7 @@ pub(crate) async fn unblock(
          block_reason = NULL, block_created_at = NULL WHERE id = ?3",
     )
     .bind(next.value())
-    .bind(format_ts(&ctx.now))
+    .bind(format_ts(&stamp.now))
     .bind(task.id.to_string())
     .execute(&mut *conn)
     .await?;
@@ -65,13 +65,13 @@ pub(crate) async fn unblock(
 
 pub(crate) async fn cancel(
     conn: &mut SqliteConnection,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     task: &Task,
     reason: &str,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
     let next = task.revision.next();
-    let now = format_ts(&ctx.now);
+    let now = format_ts(&stamp.now);
     sqlx::query(
         "UPDATE tasks SET revision = ?1, updated_at = ?2, status = ?3, phase = ?4, \
          cancellation_actor_id = ?5, cancellation_reason = ?6, cancellation_created_at = ?2 \
@@ -81,7 +81,7 @@ pub(crate) async fn cancel(
     .bind(&now)
     .bind(TaskStatus::Cancelled.as_str())
     .bind(TaskPhase::Complete.as_str())
-    .bind(ctx.actor.id.to_string())
+    .bind(stamp.actor_id.to_string())
     .bind(reason)
     .bind(task.id.to_string())
     .execute(&mut *conn)
@@ -109,7 +109,7 @@ pub(crate) async fn cancel(
 
 pub(crate) async fn waive(
     conn: &mut SqliteConnection,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     task: &Task,
     reason: &str,
     events: &mut Vec<PendingEvent>,
@@ -120,8 +120,8 @@ pub(crate) async fn waive(
          waiver_reason = ?4, waiver_created_at = ?2 WHERE id = ?5",
     )
     .bind(next.value())
-    .bind(format_ts(&ctx.now))
-    .bind(ctx.actor.id.to_string())
+    .bind(format_ts(&stamp.now))
+    .bind(stamp.actor_id.to_string())
     .bind(reason)
     .bind(task.id.to_string())
     .execute(&mut *conn)
@@ -132,7 +132,7 @@ pub(crate) async fn waive(
 
 pub(crate) async fn complete(
     conn: &mut SqliteConnection,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     task: &Task,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
@@ -141,7 +141,7 @@ pub(crate) async fn complete(
         "UPDATE tasks SET revision = ?1, updated_at = ?2, status = ?3, phase = ?4 WHERE id = ?5",
     )
     .bind(next.value())
-    .bind(format_ts(&ctx.now))
+    .bind(format_ts(&stamp.now))
     .bind(TaskStatus::Done.as_str())
     .bind(TaskPhase::Complete.as_str())
     .bind(task.id.to_string())

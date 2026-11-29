@@ -36,14 +36,13 @@ pub(crate) fn command_context(
     request_hash: Option<String>,
     store: &Store,
 ) -> CommandContext {
-    let now = store.clock().now();
     CommandContext {
         actor: actor.clone(),
-        command_id: CommandId::generate(now),
+        // Ordering only; the command reads its own time under the write lock.
+        command_id: CommandId::generate(store.clock().now()),
         idempotency_key,
         request_hash,
         expected_revision,
-        now,
     }
 }
 

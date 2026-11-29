@@ -2,6 +2,7 @@ mod archive;
 mod claims;
 mod content;
 mod dependencies;
+mod expiry;
 mod hierarchy;
 mod identity;
 mod reports;
@@ -27,7 +28,7 @@ use crate::model::{
 use crate::queries::hierarchy::{epic_row, goal_row, project_archived, task_row};
 use crate::queries::history::high_water;
 use crate::storage::rows::format_ts;
-use crate::storage::{IdempotencyAad, StorageError, Store, rows};
+use crate::storage::{EventNotice, IdempotencyAad, StorageError, Store, rows};
 
 #[derive(Debug, Clone)]
 pub struct CommandContext {
@@ -39,22 +40,25 @@ pub struct CommandContext {
     /// idempotent commands, absent on non-replayable ones.
     pub request_hash: Option<String>,
     pub expected_revision: Option<i64>,
-    pub now: DateTime<Utc>,
 }
 
 impl CommandContext {
-    /// append_events reads only the actor, command id and timestamp; the
-    /// idempotency fields are irrelevant to event rows.
-    pub(crate) fn for_events(actor: Actor, command_id: CommandId, now: DateTime<Utc>) -> Self {
-        Self {
-            actor,
-            command_id,
-            idempotency_key: Uuid::nil(),
-            request_hash: None,
-            expected_revision: None,
+    pub(crate) fn stamp(&self, now: DateTime<Utc>) -> Stamp {
+        Stamp {
+            actor_id: self.actor.id,
+            command_id: self.command_id,
             now,
         }
     }
+}
+
+/// Who performs a write and when. `now` is read once the write lock is held,
+/// so expiry checks see the time the command runs, not when it was sent.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Stamp {
+    pub(crate) actor_id: ActorId,
+    pub(crate) command_id: CommandId,
+    pub(crate) now: DateTime<Utc>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -89,21 +93,14 @@ impl<T> Replay<T> {
 impl Store {
     pub(crate) async fn domain_transaction<T, F>(&self, command: F) -> Result<T, DomainError>
     where
-        F: for<'t> FnOnce(&'t mut Transaction<'static, Sqlite>) -> DomainTxFuture<'t, T>,
+        F: for<'t> FnOnce(
+            &'t mut Transaction<'static, Sqlite>,
+            DateTime<Utc>,
+        ) -> DomainTxFuture<'t, T>,
     {
-        let mut tx = self.begin_command().await?;
-        match command(&mut tx).await {
-            Ok(value) => {
-                let high = high_water(&mut tx).await?;
-                tx.commit().await.map_err(StorageError::from)?;
-                self.notify_events(high);
-                Ok(value)
-            }
-            Err(err) => {
-                tx.rollback().await.ok();
-                Err(err)
-            }
-        }
+        let (mut tx, now, before) = self.begin_write().await?;
+        let outcome = command(&mut tx, now).await;
+        self.finish_write(tx, before, outcome).await
     }
 
     // Plan/05 command algorithm step 2: revocation check strictly before the
@@ -117,24 +114,44 @@ impl Store {
     ) -> Result<Replay<T>, DomainError>
     where
         T: serde::Serialize + serde::de::DeserializeOwned,
-        F: for<'t> FnOnce(&'t mut Transaction<'static, Sqlite>) -> DomainTxFuture<'t, T>,
+        F: for<'t> FnOnce(
+            &'t mut Transaction<'static, Sqlite>,
+            DateTime<Utc>,
+        ) -> DomainTxFuture<'t, T>,
     {
+        let (mut tx, now, before) = self.begin_write().await?;
+        let outcome = self
+            .idempotent_body(&mut tx, now, ctx, request_hash, response_status, command)
+            .await;
+        self.finish_write(tx, before, outcome).await
+    }
+
+    async fn begin_write(
+        &self,
+    ) -> Result<(Transaction<'static, Sqlite>, DateTime<Utc>, EventId), DomainError> {
         let mut tx = self.begin_command().await?;
-        match self
-            .idempotent_body(&mut tx, ctx, request_hash, response_status, command)
-            .await
-        {
-            Ok(value) => {
-                let high = high_water(&mut tx).await?;
-                tx.commit().await.map_err(StorageError::from)?;
-                self.notify_events(high);
-                Ok(value)
-            }
+        let now = self.clock().now();
+        let before = high_water(&mut tx).await?;
+        Ok((tx, now, before))
+    }
+
+    async fn finish_write<T>(
+        &self,
+        mut tx: Transaction<'static, Sqlite>,
+        before: EventId,
+        outcome: Result<T, DomainError>,
+    ) -> Result<T, DomainError> {
+        let value = match outcome {
+            Ok(value) => value,
             Err(err) => {
                 tx.rollback().await.ok();
-                Err(err)
+                return Err(err);
             }
-        }
+        };
+        let notices = new_event_notices(&mut tx, before).await?;
+        tx.commit().await.map_err(StorageError::from)?;
+        self.notify_events(notices);
+        Ok(value)
     }
 
     /// Same transactional semantics as idempotent_transaction, for commands
@@ -151,6 +168,7 @@ impl Store {
         T: serde::Serialize + serde::de::DeserializeOwned,
         F: for<'t> FnOnce(
             &'t mut Transaction<'static, Sqlite>,
+            DateTime<Utc>,
         ) -> DomainTxFuture<'t, CommandResult<T>>,
     {
         let request_hash = ctx.request_hash.as_deref().ok_or_else(|| {
@@ -167,6 +185,7 @@ impl Store {
     async fn idempotent_body<T, F>(
         &self,
         tx: &mut Transaction<'static, Sqlite>,
+        now: DateTime<Utc>,
         ctx: &CommandContext,
         request_hash: &str,
         response_status: i64,
@@ -174,7 +193,10 @@ impl Store {
     ) -> Result<Replay<T>, DomainError>
     where
         T: serde::Serialize + serde::de::DeserializeOwned,
-        F: for<'t> FnOnce(&'t mut Transaction<'static, Sqlite>) -> DomainTxFuture<'t, T>,
+        F: for<'t> FnOnce(
+            &'t mut Transaction<'static, Sqlite>,
+            DateTime<Utc>,
+        ) -> DomainTxFuture<'t, T>,
     {
         live_actor(tx, &ctx.actor.id).await?;
         let aad = IdempotencyAad {
@@ -183,7 +205,7 @@ impl Store {
             request_hash,
         };
         if let Some(record) =
-            rows::get_idempotency(&mut **tx, &ctx.actor.id, &ctx.idempotency_key, ctx.now).await?
+            rows::get_idempotency(&mut **tx, &ctx.actor.id, &ctx.idempotency_key, now).await?
         {
             if record.request_hash != request_hash {
                 return Err(DomainError::IdempotencyConflict);
@@ -193,7 +215,7 @@ impl Store {
                 .map_err(|err| StorageError::Corrupt(format!("idempotency response: {err}")))?;
             return Ok(Replay::Replayed(value));
         }
-        let value = command(tx).await?;
+        let value = command(tx, now).await?;
         let plaintext = serde_json::to_vec(&value)
             .map_err(|err| StorageError::Corrupt(format!("idempotency response: {err}")))?;
         let sealed = self.codec().seal(&aad, &plaintext)?;
@@ -206,13 +228,35 @@ impl Store {
                 request_hash: request_hash.to_string(),
                 response_status,
                 sealed,
-                created_at: ctx.now,
-                expires_at: ctx.now + chrono::TimeDelta::days(IDEMPOTENCY_TTL_DAYS),
+                created_at: now,
+                expires_at: now + chrono::TimeDelta::days(IDEMPOTENCY_TTL_DAYS),
             },
         )
         .await?;
         Ok(Replay::Fresh(value))
     }
+}
+
+// Commands that append no events (logins, replays, no-ops) notify nobody,
+// and each project's subscribers hear only about their own project.
+async fn new_event_notices(
+    conn: &mut SqliteConnection,
+    before: EventId,
+) -> Result<Vec<EventNotice>, DomainError> {
+    let rows: Vec<(String, EventId)> =
+        sqlx::query_as("SELECT project_id, MAX(id) FROM events WHERE id > ?1 GROUP BY project_id")
+            .bind(before)
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(StorageError::from)?;
+    rows.into_iter()
+        .map(|(project, last_event_id)| {
+            Ok(EventNotice {
+                project_id: ProjectId::from_uuid(rows::parse_uuid("events.project_id", &project)?),
+                last_event_id,
+            })
+        })
+        .collect()
 }
 
 // Authenticated callers are rechecked inside the transaction (plan/05).
@@ -648,14 +692,14 @@ impl PendingEvent {
 pub(crate) async fn append_events(
     conn: &mut SqliteConnection,
     project_id: &ProjectId,
-    ctx: &CommandContext,
+    stamp: &Stamp,
     action: &'static str,
     reason: &str,
     mut events: Vec<PendingEvent>,
 ) -> Result<Vec<EventId>, DomainError> {
     // Deterministic order within a command: resource kind, then UUID (plan/08).
     events.sort_by_key(|event| (event.kind_rank, event.resource_id));
-    let occurred_at = format_ts(&ctx.now);
+    let occurred_at = format_ts(&stamp.now);
     let mut ids = Vec::with_capacity(events.len());
     for event in &events {
         let affected: Vec<String> = event.affected_ids.iter().map(Uuid::to_string).collect();
@@ -669,8 +713,8 @@ pub(crate) async fn append_events(
         .bind(action)
         .bind(reason)
         .bind(project_id.to_string())
-        .bind(ctx.actor.id.to_string())
-        .bind(ctx.command_id.to_string())
+        .bind(stamp.actor_id.to_string())
+        .bind(stamp.command_id.to_string())
         .bind(event.event_type)
         .bind(event.resource_id.to_string())
         .bind(event.resource_revision)
@@ -796,7 +840,6 @@ mod db_tests {
             idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
             request_hash: Some("test-request".into()),
             expected_revision: None,
-            now: clock.now(),
         }
     }
 
@@ -937,7 +980,7 @@ mod db_tests {
         let stamp = now.clone();
         let closed = f
             .store
-            .domain_transaction(move |tx| {
+            .domain_transaction(move |tx, _now| {
                 Box::pin(async move {
                     revoke_active_claims(tx, ClaimScope::Task(task_a), &stamp, "blocked").await
                 })
@@ -964,7 +1007,7 @@ mod db_tests {
         let stamp = now.clone();
         let closed = f
             .store
-            .domain_transaction(move |tx| {
+            .domain_transaction(move |tx, _now| {
                 Box::pin(async move {
                     revoke_active_claims(tx, ClaimScope::Epic(epic), &stamp, "cancelled").await
                 })
@@ -991,7 +1034,7 @@ mod db_tests {
         let stamp = now.clone();
         let withdrawn = f
             .store
-            .domain_transaction(move |tx| {
+            .domain_transaction(move |tx, _now| {
                 Box::pin(async move {
                     withdraw_pending_submissions(tx, ClaimScope::Epic(epic), &stamp, "cancelled")
                         .await
@@ -1040,7 +1083,13 @@ mod db_tests {
             .await
             .unwrap();
         let after_goal = rx.recv().await.unwrap();
-        assert_eq!(after_goal, f.store.event_high_water().await.unwrap());
+        assert_eq!(
+            after_goal,
+            EventNotice {
+                project_id: f.project,
+                last_event_id: f.store.event_high_water().await.unwrap(),
+            }
+        );
 
         // Idempotent transaction path notifies too.
         crate::storage::testing::create_task_document(
@@ -1052,8 +1101,59 @@ mod db_tests {
         )
         .await;
         let after_document = rx.recv().await.unwrap();
-        assert_eq!(after_document, f.store.event_high_water().await.unwrap());
-        assert!(after_document > after_goal);
+        assert_eq!(
+            after_document.last_event_id,
+            f.store.event_high_water().await.unwrap()
+        );
+        assert!(after_document.last_event_id > after_goal.last_event_id);
+    }
+
+    #[tokio::test]
+    async fn only_commands_that_append_events_notify_and_only_their_project() {
+        let f = fixture().await;
+        let goal_ctx = ctx(&f.owner, &f.clock);
+        let goal = || crate::model::GoalCreate {
+            title: "G2".into(),
+            description: None,
+        };
+        let mut rx = f.store.subscribe_events();
+        f.store
+            .create_goal(goal_ctx.clone(), f.project, goal())
+            .await
+            .unwrap();
+        assert_eq!(rx.recv().await.unwrap().project_id, f.project);
+
+        // A replay returns the sealed response and an idle sweep changes nothing.
+        f.store
+            .create_goal(goal_ctx, f.project, goal())
+            .await
+            .unwrap();
+        f.store.sweep_expired_claims(100).await.unwrap();
+        assert!(matches!(
+            rx.try_recv(),
+            Err(tokio::sync::broadcast::error::TryRecvError::Empty)
+        ));
+
+        let other = f
+            .store
+            .create_project(
+                ctx(&f.owner, &f.clock),
+                ProjectCreate {
+                    name: "Q".to_string(),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap()
+            .value
+            .id;
+        assert_eq!(
+            rx.recv().await.unwrap(),
+            EventNotice {
+                project_id: other,
+                last_event_id: f.store.event_high_water().await.unwrap(),
+            }
+        );
     }
 
     #[tokio::test]
@@ -1093,12 +1193,12 @@ mod db_tests {
         let project = f.project;
         let epic_event = PendingEvent::claim(Uuid::nil(), 1, f.task_a);
         f.store
-            .domain_transaction(move |tx| {
+            .domain_transaction(move |tx, now| {
                 Box::pin(async move {
                     append_events(
                         tx,
                         &project,
-                        &command,
+                        &command.stamp(now),
                         "blockTask",
                         "why not",
                         vec![epic_event],

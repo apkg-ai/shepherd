@@ -46,7 +46,6 @@ pub fn ctx(actor: &Actor, now: DateTime<Utc>, expected_revision: Option<i64>) ->
         idempotency_key: Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
         request_hash: Some("test-request".into()),
         expected_revision,
-        now,
     }
 }
 
@@ -57,7 +56,6 @@ pub fn ctx_with_key(actor: &Actor, now: DateTime<Utc>, key: Uuid) -> CommandCont
         idempotency_key: key,
         request_hash: None,
         expected_revision: None,
-        now,
     }
 }
 

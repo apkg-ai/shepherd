@@ -10,8 +10,9 @@ impl Store {
         input: TaskCreate,
     ) -> Result<CommandResult<Task>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 201, move |tx| {
+        self.idempotent_command(&ctx, 201, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let proj = project_row(tx, &project)
                     .await?
@@ -68,8 +69,8 @@ impl Store {
                 let phase = policy::initial_phase(resolved.planning_required);
                 let status = policy::initial_status(actor.kind, proj.settings.proposal_gate);
 
-                let id = TaskId::generate(closure_ctx.now);
-                let now_text = format_ts(&closure_ctx.now);
+                let id = TaskId::generate(now);
+                let now_text = format_ts(&now);
                 sqlx::query(
                     "INSERT INTO tasks (id, revision, created_at, updated_at, project_id, \
                      epic_id, title, description, type_key, status, phase, \
@@ -94,7 +95,7 @@ impl Store {
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "createTask",
                     "",
                     vec![PendingEvent::task(id, Revision::INITIAL, epic)],
@@ -120,8 +121,9 @@ impl Store {
         patch: TaskPatch,
     ) -> Result<CommandResult<Task>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let current = task_row(tx, &project, &task)
                     .await?
@@ -154,7 +156,7 @@ impl Store {
                     return Err(DomainError::TerminalScope);
                 }
                 // No edit while a claim is held or a review is pending (plan/03).
-                let now_text = format_ts(&closure_ctx.now);
+                let now_text = format_ts(&now);
                 if task_has_active_work(tx, task, &now_text).await? {
                     return Err(DomainError::ActiveWork(
                         "task has an active claim or pending submission".into(),
@@ -247,7 +249,7 @@ impl Store {
                      WHERE id = ?11",
                 )
                 .bind(next.value())
-                .bind(format_ts(&closure_ctx.now))
+                .bind(format_ts(&now))
                 .bind(&title)
                 .bind(&description)
                 .bind(&type_key)
@@ -262,7 +264,7 @@ impl Store {
                 let events = append_events(
                     tx,
                     &project,
-                    &closure_ctx,
+                    &stamp,
                     "updateTask",
                     "",
                     vec![PendingEvent::task(task, next, current.epic_id)],
@@ -287,8 +289,9 @@ impl Store {
         task: TaskId,
     ) -> Result<CommandResult<Task>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 // Membership precedes capability (plan/04): a missing or foreign task is 404.
                 let scope = task_scope(tx, &project, &task).await?;
@@ -310,7 +313,7 @@ impl Store {
                      WHERE id = ?4",
                 )
                 .bind(next.value())
-                .bind(format_ts(&closure_ctx.now))
+                .bind(format_ts(&now))
                 .bind(TaskStatus::Open.as_str())
                 .bind(task.to_string())
                 .execute(&mut **tx)
@@ -319,8 +322,7 @@ impl Store {
                 // include proposed tasks and task blocks never gate epic
                 // completion, so accepting a task cannot flip any epic state.
                 let pending = vec![PendingEvent::task(task, next, scope.task.epic_id)];
-                let events =
-                    append_events(tx, &project, &closure_ctx, "acceptTask", "", pending).await?;
+                let events = append_events(tx, &project, &stamp, "acceptTask", "", pending).await?;
                 let updated = find_task(tx, &project, &task)
                     .await?
                     .ok_or_else(|| missing_after_write("task"))?;
@@ -342,8 +344,9 @@ impl Store {
         reason: String,
     ) -> Result<CommandResult<Task>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope = task_scope(tx, &project, &task).await?;
                 require_revision(closure_ctx.expected_revision, scope.task.revision)?;
@@ -356,10 +359,9 @@ impl Store {
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
                 let mut pending = Vec::new();
-                workflow::task::block(tx, &closure_ctx, &scope.task, &reason, &mut pending).await?;
+                workflow::task::block(tx, &stamp, &scope.task, &reason, &mut pending).await?;
                 let events =
-                    append_events(tx, &project, &closure_ctx, "blockTask", &reason, pending)
-                        .await?;
+                    append_events(tx, &project, &stamp, "blockTask", &reason, pending).await?;
                 let updated = find_task(tx, &project, &task)
                     .await?
                     .ok_or_else(|| missing_after_write("task"))?;
@@ -379,8 +381,9 @@ impl Store {
         task: TaskId,
     ) -> Result<CommandResult<Task>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope = task_scope(tx, &project, &task).await?;
                 require_capability(&actor, Capability::RemoveDependencyOrUnblock)?;
@@ -395,10 +398,9 @@ impl Store {
                 // never gates epic completion, so clearing it cannot flip any
                 // epic state.
                 let mut pending = Vec::new();
-                workflow::task::unblock(tx, &closure_ctx, &scope.task, &mut pending).await?;
+                workflow::task::unblock(tx, &stamp, &scope.task, &mut pending).await?;
                 let events =
-                    append_events(tx, &project, &closure_ctx, "unblockTask", &cleared, pending)
-                        .await?;
+                    append_events(tx, &project, &stamp, "unblockTask", &cleared, pending).await?;
                 let updated = find_task(tx, &project, &task)
                     .await?
                     .ok_or_else(|| missing_after_write("task"))?;
@@ -419,8 +421,9 @@ impl Store {
         reason: String,
     ) -> Result<CommandResult<Task>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope = task_scope(tx, &project, &task).await?;
                 require_capability(&actor, Capability::ResolveWork)?;
@@ -431,11 +434,9 @@ impl Store {
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
                 let mut pending = Vec::new();
-                workflow::task::cancel(tx, &closure_ctx, &scope.task, &reason, &mut pending)
-                    .await?;
+                workflow::task::cancel(tx, &stamp, &scope.task, &reason, &mut pending).await?;
                 let events =
-                    append_events(tx, &project, &closure_ctx, "cancelTask", &reason, pending)
-                        .await?;
+                    append_events(tx, &project, &stamp, "cancelTask", &reason, pending).await?;
                 let updated = find_task(tx, &project, &task)
                     .await?
                     .ok_or_else(|| missing_after_write("task"))?;
@@ -456,8 +457,9 @@ impl Store {
         reason: String,
     ) -> Result<CommandResult<Task>, DomainError> {
         let closure_ctx = ctx.clone();
-        self.idempotent_command(&ctx, 200, move |tx| {
+        self.idempotent_command(&ctx, 200, move |tx, now| {
             Box::pin(async move {
+                let stamp = closure_ctx.stamp(now);
                 let actor = live_actor(tx, &closure_ctx.actor.id).await?;
                 let scope = task_scope(tx, &project, &task).await?;
                 require_capability(&actor, Capability::ResolveWork)?;
@@ -477,13 +479,13 @@ impl Store {
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
                 let mut pending = Vec::new();
-                workflow::task::waive(tx, &closure_ctx, &scope.task, &reason, &mut pending).await?;
+                workflow::task::waive(tx, &stamp, &scope.task, &reason, &mut pending).await?;
                 // The waiver changes the epic's completion denominator: bump it
                 // once here; the cascade reuses this revision if it completes.
                 let epic_next = scope.epic.revision.next();
                 sqlx::query("UPDATE epics SET revision = ?1, updated_at = ?2 WHERE id = ?3")
                     .bind(epic_next.value())
-                    .bind(format_ts(&closure_ctx.now))
+                    .bind(format_ts(&now))
                     .bind(scope.task.epic_id.to_string())
                     .execute(&mut **tx)
                     .await?;
@@ -499,12 +501,11 @@ impl Store {
                         epics: vec![scope.task.epic_id],
                     },
                     &mut pending,
-                    closure_ctx.now,
+                    now,
                 )
                 .await?;
                 let events =
-                    append_events(tx, &project, &closure_ctx, "waiveTask", &reason, pending)
-                        .await?;
+                    append_events(tx, &project, &stamp, "waiveTask", &reason, pending).await?;
                 let updated = find_task(tx, &project, &task)
                     .await?
                     .ok_or_else(|| missing_after_write("task"))?;
@@ -525,8 +526,9 @@ impl Store {
         project: ProjectId,
         task: TaskId,
     ) -> Result<CommandResult<Task>, DomainError> {
-        self.domain_transaction(move |tx| {
+        self.domain_transaction(move |tx, now| {
             Box::pin(async move {
+                let stamp = ctx.stamp(now);
                 live_actor(tx, &ctx.actor.id).await?;
                 let scope = task_scope(tx, &project, &task).await?;
                 require_revision(ctx.expected_revision, scope.task.revision)?;
@@ -541,7 +543,7 @@ impl Store {
                     return Err(DomainError::InvalidState("task is blocked".into()));
                 }
                 let mut pending = Vec::new();
-                workflow::task::complete(tx, &ctx, &scope.task, &mut pending).await?;
+                workflow::task::complete(tx, &stamp, &scope.task, &mut pending).await?;
                 workflow::recompute(
                     tx,
                     AffectedScope {
@@ -549,12 +551,18 @@ impl Store {
                         epics: vec![scope.task.epic_id],
                     },
                     &mut pending,
-                    ctx.now,
+                    now,
                 )
                 .await?;
-                let events =
-                    append_events(tx, &project, &ctx, "system.test.completeTask", "", pending)
-                        .await?;
+                let events = append_events(
+                    tx,
+                    &project,
+                    &stamp,
+                    "system.test.completeTask",
+                    "",
+                    pending,
+                )
+                .await?;
                 let updated = find_task(tx, &project, &task)
                     .await?
                     .ok_or_else(|| missing_after_write("task"))?;

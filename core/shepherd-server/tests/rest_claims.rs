@@ -587,3 +587,23 @@ async fn replayed_claim_with_failing_context_keeps_the_original_lease() {
     assert_eq!(active["items"][0]["id"], grant["claim"]["id"], "{active}");
     assert_eq!(active["items"][0]["status"], "active");
 }
+
+#[tokio::test]
+async fn the_sweeper_closes_lapsed_claims_batch_after_batch() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    w.clock.advance(chrono::TimeDelta::hours(1));
+
+    // A batch of one comes back full, so the loop runs a second, empty one.
+    let closed = shepherd_server::sweeper::sweep_expired_claims(&w.store, 1)
+        .await
+        .unwrap();
+    assert_eq!(closed, 1);
+    let status: String = sqlx::query_scalar("SELECT status FROM claims WHERE id = ?1")
+        .bind(grant["claim"]["id"].as_str().unwrap())
+        .fetch_one(w.store.pool())
+        .await
+        .unwrap();
+    assert_eq!(status, "expired");
+}

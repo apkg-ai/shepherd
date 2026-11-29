@@ -99,10 +99,22 @@ pub struct IdempotencyRecord {
     pub expires_at: DateTime<Utc>,
 }
 
+/// Expired replay records each write removes besides its own key.
+pub const IDEMPOTENCY_PRUNE_BATCH: i64 = 64;
+
 pub async fn put_idempotency(
     conn: &mut SqliteConnection,
     record: &IdempotencyRecord,
 ) -> Result<(), StorageError> {
+    // Bounded so no single command pays for a long idle backlog.
+    sqlx::query(
+        "DELETE FROM idempotency WHERE rowid IN \
+         (SELECT rowid FROM idempotency WHERE expires_at <= ?1 LIMIT ?2)",
+    )
+    .bind(format_ts(&record.created_at))
+    .bind(IDEMPOTENCY_PRUNE_BATCH)
+    .execute(&mut *conn)
+    .await?;
     // An expired key must stay reusable; live-key conflict semantics arrive in step 010.
     sqlx::query("DELETE FROM idempotency WHERE actor_id = ?1 AND key = ?2 AND expires_at <= ?3")
         .bind(record.actor_id.to_string())
