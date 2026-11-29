@@ -90,12 +90,17 @@ jobs:
       - name: Install cargo-llvm-cov
         uses: ./.github/actions/install-cargo-llvm-cov
 
-      # Scoped to shepherd-core; server and client are covered by the integration suite.
+      # Gates shepherd-core product code under core's own suites (unit and tests/).
+      # cargo-llvm-cov already skips tests/, tests.rs and *_tests.rs; server and
+      # client are covered by the integration suite.
       - name: Unit Tests (Coverage)
         run: |
           mkdir -p coverage
-          cargo llvm-cov --workspace --lib --bins \
-            --ignore-filename-regex 'shepherd-server/|shepherd-client/' \
+          cargo llvm-cov clean --workspace
+          cargo llvm-cov --no-report --workspace --lib --bins
+          cargo llvm-cov --no-report --package shepherd-core --test '*'
+          cargo llvm-cov report \
+            --ignore-filename-regex 'shepherd-server/|shepherd-client/|/test_support\.rs$' \
             --lcov --output-path coverage/core-unit.lcov
 
       - name: Doc Tests
@@ -659,6 +664,8 @@ jobs:
       - name: Build UI
         working-directory: ui
         run: node --run build
+        env:
+          E2E_COVERAGE: "1"
 
       - name: Resolve Playwright version
         id: playwright

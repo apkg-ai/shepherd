@@ -8,12 +8,12 @@ Retain current package manifests and lockfiles for existing functionality. New a
 | rmcp | =3.3.0, default-features=false, features=[server,macros,transport-io,schemars] | Official Rust stdio MCP server | [Crate documentation](https://docs.rs/rmcp/3.3.0/rmcp/) |
 | react-markdown | 10.1.0 | Safe Markdown preview without raw HTML | [Release](https://github.com/remarkjs/react-markdown/releases/tag/10.1.0) |
 | getrandom | =0.3.4 | Random token bytes; per-process cursor-MAC key; version already in lockfile | core/Cargo.lock inspected |
-| sha2 | =0.10.9 | Credential/request hashes; cursor payload HMAC-SHA256 (RFC 4231 construction); existing lockfile version | core/Cargo.lock inspected |
+| sha2 | =0.11.2 | Credential/request hashes; cursor payload HMAC-SHA256 (RFC 4231 construction); existing lockfile version | core/Cargo.lock inspected |
 | aes-gcm | =0.10.3 | Encrypted idempotency response cache | [Crate documentation](https://docs.rs/aes-gcm/0.10.3/aes_gcm/) |
 | subtle | =2.6.1 | Constant-time credential digest and cursor-MAC comparison | Verify via pinned crate resolution; no custom crypto comparison |
 | tracing | =0.1.44 | Structured diagnostic events; existing lockfile version | core/Cargo.lock inspected |
 | serde | =1.0.229, features=[derive] | ProjectSettings snapshot and cursor payload (de)serialization | version already in lockfile; core/Cargo.lock inspected |
-| serde_json | =1.0.151 | Settings/affected_ids JSON text and cursor payloads | version already in lockfile; core/Cargo.lock inspected |
+| serde_json | =1.0.154 | Settings/affected_ids JSON text and cursor payloads | version already in lockfile; core/Cargo.lock inspected |
 | base64 | =0.23.1 | base64url no-pad cursor codec | version already in lockfile; core/Cargo.lock inspected |
 | tokio-stream | 0.1.19 | `ReceiverStream` adapts the SSE producer channel for axum's stream body | version already in lockfile; core/Cargo.lock inspected |
 
