@@ -60,12 +60,13 @@ describe("GraphScreen", () => {
     expect(screen.getByRole("button", { name: "List view" })).toBeInTheDocument();
   });
 
-  it("shows empty state when graph has no nodes", async () => {
+  it("leaves an empty graph to the scope's own empty state", async () => {
     renderRoute("/projects/p1/goals/g1", {
       handlers: [...baseHandlers, epicListHandler(epics), goalGraphHandler(emptyGraph)],
     });
 
-    expect(await screen.findByText("No items to display")).toBeInTheDocument();
+    expect(await screen.findByText("No epics yet")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Graph controls" })).not.toBeInTheDocument();
   });
 
   it("toggles between graph and list views", async () => {

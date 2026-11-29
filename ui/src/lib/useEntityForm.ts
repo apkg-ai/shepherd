@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { errorSlug, isShepherdError, fieldErrors, type ShepherdError } from "../api/problem";
+import { errorSlug, isShepherdError, validationErrors, type ShepherdError } from "../api/problem";
 import { newIdempotencyKey } from "./idempotency";
+import { invalidateList } from "./paging";
 
 export interface ConflictState {
   localTitle: string;
@@ -46,6 +47,8 @@ interface UseEntityFormOptions<TEntity> {
   /** Query keys to invalidate on success. */
   listQueryKey: readonly unknown[];
   detailQueryKey?: readonly unknown[];
+  /** The parent's graph, whose nodes mirror the list. */
+  graphQueryKey?: readonly unknown[];
 
   /** Where Cancel navigates (create → parent, edit → detail). */
   createBackPath: string;
@@ -73,6 +76,7 @@ export function useEntityForm<TEntity>(options: UseEntityFormOptions<TEntity>) {
     getRevision,
     listQueryKey,
     detailQueryKey,
+    graphQueryKey,
     createBackPath,
     editBackPath,
     conflictInspectKey,
@@ -96,20 +100,25 @@ export function useEntityForm<TEntity>(options: UseEntityFormOptions<TEntity>) {
 
   const setDirty = () => setDirtyState(true);
 
+  const refreshCollections = () => {
+    void invalidateList(queryClient, listQueryKey);
+    if (graphQueryKey) void queryClient.invalidateQueries({ queryKey: graphQueryKey });
+  };
+
   const create = useMutation<TEntity, unknown, Record<string, unknown>>({
     mutationFn: (vars) => createFn!(vars, { headers: { "Idempotency-Key": idempotencyKey } }),
     meta: { silent: true },
     onSuccess: (data) => {
-      void queryClient.invalidateQueries({ queryKey: listQueryKey });
+      refreshCollections();
       onCreateSuccess?.(data);
     },
     onError: (error) => {
       if (isShepherdError(error) && error.status === 422) {
         setIdempotencyKey(newIdempotencyKey());
         setCreateConflict(false);
-        setErrors(fieldErrors(error));
+        setErrors(validationErrors(error));
       } else if (isShepherdError(error) && isIdempotencyConflict(error)) {
-        void queryClient.invalidateQueries({ queryKey: listQueryKey });
+        refreshCollections();
         setCreateConflict(true);
         setErrors({
           _form: conflictInspectKey ? t(conflictInspectKey) : t("common.error.unexpected"),
@@ -136,7 +145,7 @@ export function useEntityForm<TEntity>(options: UseEntityFormOptions<TEntity>) {
       if (detailQueryKey) {
         void queryClient.invalidateQueries({ queryKey: detailQueryKey });
       }
-      void queryClient.invalidateQueries({ queryKey: listQueryKey });
+      refreshCollections();
       onUpdateSuccess?.();
     },
     onError: async (error) => {
@@ -158,7 +167,7 @@ export function useEntityForm<TEntity>(options: UseEntityFormOptions<TEntity>) {
         }
       } else if (isShepherdError(error) && error.status === 422) {
         setIdempotencyKey(newIdempotencyKey());
-        setErrors(fieldErrors(error));
+        setErrors(validationErrors(error));
       } else {
         setErrors({
           _form: isShepherdError(error) ? error.title : t("common.error.unexpected"),

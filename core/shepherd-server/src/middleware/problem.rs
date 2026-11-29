@@ -52,7 +52,20 @@ pub fn problem_for(err: &DomainError, request_id: Uuid) -> (StatusCode, wire::Pr
         DomainError::Storage(_) => "internal storage error".to_string(),
         other => other.to_string(),
     };
-    (status, problem(status, err.code(), &detail, request_id))
+    let mut body = problem(status, err.code(), &detail, request_id);
+    if let DomainError::Validation { field, message } = err {
+        // A JSON Pointer into the request body; `patch` names the body itself.
+        let pointer = if *field == "patch" {
+            String::new()
+        } else {
+            format!("/{field}")
+        };
+        body.errors = Some(vec![wire::ProblemErrorsItem {
+            field: pointer,
+            message: message.clone(),
+        }]);
+    }
+    (status, body)
 }
 
 pub(crate) fn problem_response(
@@ -113,7 +126,7 @@ pub async fn problem_shaper(req: Request, next: Next) -> Response<Body> {
             items
                 .iter()
                 .map(|item| wire::ProblemErrorsItem {
-                    field: item["location"].as_str().unwrap_or("").to_string(),
+                    field: body_pointer(item["location"].as_str().unwrap_or("")),
                     message: item["message"].as_str().unwrap_or("").to_string(),
                 })
                 .collect()
@@ -141,9 +154,36 @@ pub async fn problem_shaper(req: Request, next: Next) -> Response<Body> {
     response
 }
 
+/// The generated layer locates body errors under `/body`; the contract points into the body.
+fn body_pointer(location: &str) -> String {
+    match location.strip_prefix("/body") {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => rest.to_string(),
+        _ => location.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validation_errors_carry_a_body_pointer() {
+        let field = |err: DomainError| {
+            problem_for(&err, Uuid::nil()).1.errors.unwrap()[0]
+                .field
+                .clone()
+        };
+        let validation = |field| DomainError::Validation {
+            field,
+            message: "bad".into(),
+        };
+        assert_eq!(field(validation("title")), "/title");
+        assert_eq!(field(validation("patch")), "");
+        assert_eq!(body_pointer("/body/name"), "/name");
+        assert_eq!(body_pointer("/body"), "");
+        assert_eq!(body_pointer("/bodyguard"), "/bodyguard");
+        assert_eq!(body_pointer("/query/limit"), "/query/limit");
+    }
 
     #[test]
     fn problem_for_maps_every_domain_code_to_its_plan07_status() {

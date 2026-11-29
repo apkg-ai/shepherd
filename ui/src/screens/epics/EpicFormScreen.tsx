@@ -2,7 +2,7 @@ import { type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useGetProject } from "../../api/generated/projects/projects";
-import { useGetGoal } from "../../api/generated/goals/goals";
+import { getGetGoalGraphQueryKey, useGetGoal } from "../../api/generated/goals/goals";
 import {
   useGetEpic,
   getEpic,
@@ -41,18 +41,18 @@ export function EpicFormScreen() {
     query: { enabled: Boolean(resolvedGoalId) },
   });
 
-  if (project.isPending || (isEdit && epic.isPending) || (!resolvedGoalId && isEdit)) {
-    return <LoadingState />;
-  }
+  // Failures first, in dependency order: a failed parent leaves its dependents disabled.
   if (project.isError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
   if (isEdit && epic.isError) {
     return <ErrorState error={epic.error} onRetry={() => void epic.refetch()} />;
   }
-  if (goal.isPending) return <LoadingState />;
   if (goal.isError) {
     return <ErrorState error={goal.error} onRetry={() => void goal.refetch()} />;
+  }
+  if (project.isPending || (isEdit && epic.isPending) || goal.isPending) {
+    return <LoadingState />;
   }
 
   const breadcrumbItems: BreadcrumbItem[] = isEdit
@@ -128,6 +128,7 @@ function EpicForm({
     getRevision: (e) => e.revision,
     listQueryKey: getListEpicsQueryKey(projectId),
     detailQueryKey: getGetEpicQueryKey(projectId, epicId!),
+    graphQueryKey: getGetGoalGraphQueryKey(projectId, goalId),
     createBackPath: `/projects/${projectId}/goals/${goalId}`,
     editBackPath: `/projects/${projectId}/epics/${epicId}`,
     conflictInspectKey: "epic.form.conflictPreviousSubmission",

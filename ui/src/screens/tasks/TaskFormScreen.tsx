@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useGetProject } from "../../api/generated/projects/projects";
-import { useGetEpic } from "../../api/generated/epics/epics";
+import { getGetEpicGraphQueryKey, useGetEpic } from "../../api/generated/epics/epics";
 import { useGetGoal } from "../../api/generated/goals/goals";
 import {
   useGetTask,
@@ -12,10 +12,9 @@ import {
   getGetTaskQueryKey,
   getListTasksQueryKey,
 } from "../../api/generated/tasks/tasks";
-import { useListTaskTypes } from "../../api/generated/task-types/task-types";
 import type { Task } from "../../api/generated/model/task";
-import type { ReviewPolicy } from "../../api/generated/model/reviewPolicy";
 import { useEntityForm } from "../../lib/useEntityForm";
+import { useAllTaskTypes } from "../../lib/paging";
 import { Breadcrumbs, type BreadcrumbItem } from "../../components/Breadcrumbs";
 import { Button } from "../../components/Button";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -25,6 +24,7 @@ import inputStyles from "../../components/Input.module.css";
 import { LinkButton } from "../../components/LinkButton";
 import { PageHeader } from "../../components/PageHeader";
 import { ErrorState, LoadingState } from "../../components/states";
+import { TaskSettingsFields, type TaskSettings } from "./TaskSettingsFields";
 import styles from "./TaskFormScreen.module.css";
 
 export function TaskFormScreen() {
@@ -47,18 +47,9 @@ export function TaskFormScreen() {
   const goal = useGetGoal(projectId!, epic.data?.goal_id ?? "", {
     query: { enabled: Boolean(epic.data?.goal_id) },
   });
-  const taskTypes = useListTaskTypes(projectId!);
+  const taskTypes = useAllTaskTypes(projectId!);
 
-  const isLoading =
-    project.isPending ||
-    (isEdit && task.isPending) ||
-    !resolvedEpicId ||
-    epic.isPending ||
-    !epic.data?.goal_id ||
-    goal.isPending ||
-    taskTypes.isPending;
-
-  if (isLoading) return <LoadingState />;
+  // Failures first, in dependency order: a failed parent leaves its dependents disabled.
   if (project.isError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
@@ -74,8 +65,17 @@ export function TaskFormScreen() {
   if (taskTypes.isError) {
     return <ErrorState error={taskTypes.error} onRetry={() => void taskTypes.refetch()} />;
   }
+  if (
+    project.isPending ||
+    (isEdit && task.isPending) ||
+    epic.isPending ||
+    goal.isPending ||
+    taskTypes.isPending
+  ) {
+    return <LoadingState />;
+  }
 
-  const activeTypes = taskTypes.data.items.filter((tt) => !tt.archived);
+  const activeTypes = taskTypes.data.filter((tt) => !tt.archived);
   // The list query excludes archived types, so an edited task's current type
   // can be missing from the options; keep it selectable so the select shows
   // the stored value instead of rendering blank.
@@ -85,8 +85,7 @@ export function TaskFormScreen() {
       ? [
           {
             key: currentTypeKey,
-            label:
-              taskTypes.data.items.find((tt) => tt.key === currentTypeKey)?.label ?? currentTypeKey,
+            label: taskTypes.data.find((tt) => tt.key === currentTypeKey)?.label ?? currentTypeKey,
           },
           ...activeTypes,
         ]
@@ -119,12 +118,12 @@ export function TaskFormScreen() {
       initialTitle={isEdit ? task.data!.title : ""}
       initialDescription={isEdit ? task.data!.description : ""}
       initialRevision={isEdit ? task.data!.revision : 0}
-      initialTypeKey={isEdit ? task.data!.type_key : (typeOptions[0]?.key ?? "")}
-      initialPlanningRequired={
-        isEdit ? task.data!.planning_required : project.data.settings.planning_required
-      }
-      initialPlanReview={isEdit ? task.data!.plan_review : project.data.settings.plan_review}
-      initialWorkReview={isEdit ? task.data!.work_review : project.data.settings.work_review}
+      initialSettings={{
+        type_key: isEdit ? task.data!.type_key : (typeOptions[0]?.key ?? ""),
+        planning_required: (isEdit ? task.data! : project.data.settings).planning_required,
+        plan_review: (isEdit ? task.data! : project.data.settings).plan_review,
+        work_review: (isEdit ? task.data! : project.data.settings).work_review,
+      }}
       taskTypes={typeOptions}
       key={`${projectId}:${taskId ?? "new"}`}
     />
@@ -140,10 +139,7 @@ function TaskForm({
   initialTitle,
   initialDescription,
   initialRevision,
-  initialTypeKey,
-  initialPlanningRequired,
-  initialPlanReview,
-  initialWorkReview,
+  initialSettings,
   taskTypes,
 }: {
   projectId: string;
@@ -154,19 +150,15 @@ function TaskForm({
   initialTitle: string;
   initialDescription: string;
   initialRevision: number;
-  initialTypeKey: string;
-  initialPlanningRequired: boolean;
-  initialPlanReview: ReviewPolicy;
-  initialWorkReview: ReviewPolicy;
+  initialSettings: TaskSettings;
   taskTypes: Array<{ key: string; label: string }>;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const [typeKey, setTypeKey] = useState(initialTypeKey);
-  const [planningRequired, setPlanningRequired] = useState(initialPlanningRequired);
-  const [planReview, setPlanReview] = useState<ReviewPolicy>(initialPlanReview);
-  const [workReview, setWorkReview] = useState<ReviewPolicy>(initialWorkReview);
+  // Only the settings the user edited: the rest follow the stored task, so a conflict retry adopts remote changes.
+  const [edited, setEdited] = useState<Partial<TaskSettings>>({});
+  const settings: TaskSettings = { ...initialSettings, ...edited };
 
   const form = useEntityForm<Task>({
     entityId: taskId,
@@ -188,37 +180,36 @@ function TaskForm({
     getRevision: (tk) => tk.revision,
     listQueryKey: getListTasksQueryKey(projectId),
     detailQueryKey: getGetTaskQueryKey(projectId, taskId!),
+    graphQueryKey: getGetEpicGraphQueryKey(projectId, epicId),
     createBackPath: `/projects/${projectId}/epics/${epicId}`,
     editBackPath: `/projects/${projectId}/tasks/${taskId}`,
     conflictInspectKey: "task.form.conflictPreviousSubmission",
     conflictInspectPath: `/projects/${projectId}/epics/${epicId}`,
   });
 
+  const editSetting = <K extends keyof TaskSettings>(key: K, value: TaskSettings[K]) => {
+    setEdited((prev) => ({ ...prev, [key]: value }));
+    form.setDirty();
+  };
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (isEdit) {
-      // Settings fields ship only when the user changed them: unchanged ones
-      // must not clobber concurrent edits after a conflict-retry resubmit,
-      // and policy fields trigger a capability check server-side.
+      // Policy fields trigger a capability check server-side, so only real changes ship.
+      const changed = Object.entries(edited).filter(
+        ([key, value]) => value !== initialSettings[key as keyof TaskSettings],
+      );
       form.submitUpdate({
         title: form.title.trim(),
         description: form.description.trim(),
-        ...(typeKey !== initialTypeKey && { type_key: typeKey }),
-        ...(planningRequired !== initialPlanningRequired && {
-          planning_required: planningRequired,
-        }),
-        ...(planReview !== initialPlanReview && { plan_review: planReview }),
-        ...(workReview !== initialWorkReview && { work_review: workReview }),
+        ...Object.fromEntries(changed),
       });
     } else {
       form.submitCreate({
         epic_id: epicId,
         title: form.title.trim(),
         description: form.description.trim() || undefined,
-        type_key: typeKey,
-        planning_required: planningRequired,
-        plan_review: planReview,
-        work_review: workReview,
+        ...settings,
       });
     }
   };
@@ -285,82 +276,12 @@ function TaskForm({
           )}
         </FormField>
 
-        <fieldset className={styles.fieldset}>
-          <legend className={styles.legend}>{t("task.form.settingsLegend")}</legend>
-
-          <div className={styles.settingsGrid}>
-            <FormField label={t("task.form.typeLabel")} error={form.errors.type_key}>
-              {(props) => (
-                <select
-                  {...props}
-                  className={inputStyles.select}
-                  value={typeKey}
-                  onChange={(e) => {
-                    setTypeKey(e.target.value);
-                    form.setDirty();
-                  }}
-                >
-                  {taskTypes.map((tt) => (
-                    <option key={tt.key} value={tt.key}>
-                      {tt.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </FormField>
-
-            <FormField label={t("task.form.planReviewLabel")} error={form.errors.plan_review}>
-              {(props) => (
-                <select
-                  {...props}
-                  className={inputStyles.select}
-                  value={planReview}
-                  onChange={(e) => {
-                    setPlanReview(e.target.value as ReviewPolicy);
-                    form.setDirty();
-                  }}
-                >
-                  <option value="human">{t("common.review.human")}</option>
-                  <option value="agent">{t("common.review.agent")}</option>
-                  <option value="none">{t("common.review.none")}</option>
-                </select>
-              )}
-            </FormField>
-
-            <FormField label={t("task.form.workReviewLabel")} error={form.errors.work_review}>
-              {(props) => (
-                <select
-                  {...props}
-                  className={inputStyles.select}
-                  value={workReview}
-                  onChange={(e) => {
-                    setWorkReview(e.target.value as ReviewPolicy);
-                    form.setDirty();
-                  }}
-                >
-                  <option value="human">{t("common.review.human")}</option>
-                  <option value="agent">{t("common.review.agent")}</option>
-                  <option value="none">{t("common.review.none")}</option>
-                </select>
-              )}
-            </FormField>
-          </div>
-
-          <FormField label={t("task.form.planningRequiredLabel")} inline>
-            {(props) => (
-              <input
-                {...props}
-                type="checkbox"
-                className={inputStyles.checkbox}
-                checked={planningRequired}
-                onChange={(e) => {
-                  setPlanningRequired(e.target.checked);
-                  form.setDirty();
-                }}
-              />
-            )}
-          </FormField>
-        </fieldset>
+        <TaskSettingsFields
+          value={settings}
+          onChange={editSetting}
+          taskTypes={taskTypes}
+          errors={form.errors}
+        />
 
         {form.errors._form ? <p className={styles.formError}>{form.errors._form}</p> : null}
         {form.createConflict && form.conflictInspectPath ? (
@@ -376,7 +297,7 @@ function TaskForm({
             type="submit"
             variant="primary"
             busy={form.isPending}
-            disabled={!form.title.trim() || !typeKey}
+            disabled={!form.title.trim() || !settings.type_key}
           >
             {isEdit ? t("task.form.updateSubmit") : t("task.form.createSubmit")}
           </Button>

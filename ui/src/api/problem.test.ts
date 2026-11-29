@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { errorSlug, fieldErrors, isShepherdError, ShepherdError } from "./problem";
+import {
+  errorSlug,
+  fieldErrors,
+  isShepherdError,
+  ShepherdError,
+  validationErrors,
+} from "./problem";
 
 describe("ShepherdError", () => {
   it("uses detail as the message when present", () => {
@@ -76,5 +82,34 @@ describe("fieldErrors", () => {
       status: 422,
     });
     expect(fieldErrors(err)).toEqual({});
+  });
+});
+
+describe("validationErrors", () => {
+  const problem = (extra: object) =>
+    new ShepherdError({
+      type: "urn:shepherd:error:validation_error",
+      title: "Unprocessable Entity",
+      status: 422,
+      ...extra,
+    });
+
+  it("keys a whole-body pointer as the form error", () => {
+    const err = problem({
+      errors: [{ field: "", message: "at least one field must be provided" }],
+    });
+    expect(validationErrors(err)).toEqual({ _form: "at least one field must be provided" });
+  });
+
+  it("falls back to the detail when no field is named", () => {
+    expect(validationErrors(problem({ detail: "name must not be blank" }))).toEqual({
+      _form: "name must not be blank",
+    });
+    expect(validationErrors(problem({}))).toEqual({ _form: "Unprocessable Entity" });
+  });
+
+  it("adds no form error when a field error exists", () => {
+    const err = problem({ detail: "d", errors: [{ field: "/name", message: "required" }] });
+    expect(validationErrors(err)).toEqual({ name: "required" });
   });
 });

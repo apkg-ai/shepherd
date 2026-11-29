@@ -158,6 +158,7 @@ describe("GraphActions — add dependency", () => {
 describe("GraphActions — remove dependency", () => {
   const edge = {
     dependencyId: "dep-1",
+    revision: 3,
     dependentTitle: "Node A",
     prerequisiteTitle: "Node B",
   };
@@ -173,13 +174,15 @@ describe("GraphActions — remove dependency", () => {
     expect(screen.getByText(/Node A/)).toBeInTheDocument();
   });
 
-  it("confirms deletion", async () => {
+  it("confirms deletion with the edge's revision as If-Match", async () => {
     const user = userEvent.setup();
     let deletedId: string | undefined;
+    let ifMatch: string | null = null;
 
     server.use(
-      http.delete("*/api/v1/projects/p1/dependencies/:depId", ({ params }) => {
+      http.delete("*/api/v1/projects/p1/dependencies/:depId", ({ params, request }) => {
         deletedId = params.depId as string;
+        ifMatch = request.headers.get("if-match");
         return new Response(null, { status: 204 });
       }),
     );
@@ -189,6 +192,7 @@ describe("GraphActions — remove dependency", () => {
     await user.click(screen.getByRole("button", { name: "Remove" }));
 
     await waitFor(() => expect(deletedId).toBe("dep-1"));
+    expect(ifMatch).toBe('"3"');
   });
 
   it("calls onSuccess after delete", async () => {

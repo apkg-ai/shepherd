@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { useListGoals } from "../../api/generated/goals/goals";
-import { useListEpics } from "../../api/generated/epics/epics";
-import { useListTasks } from "../../api/generated/tasks/tasks";
+import { useListEpicsInfinite } from "../../api/generated/epics/epics";
+import { useListTasksInfinite } from "../../api/generated/tasks/tasks";
 import type { Goal } from "../../api/generated/model/goal";
 import type { Epic } from "../../api/generated/model/epic";
+import { LoadMore } from "../../components/LoadMore";
 import { StatusBadge } from "../../components/StatusBadge";
 import { PhaseBadge } from "../../components/PhaseBadge";
 import { ProgressCounts } from "../../components/ProgressCounts";
 import { LoadingState } from "../../components/states";
+import { cursorPaging, loadedItems, useAllGoals } from "../../lib/paging";
+import { isClosed } from "../../lib/status";
 import styles from "./TabsView.module.css";
 
 interface TabsViewProps {
@@ -19,12 +21,12 @@ interface TabsViewProps {
 
 export function TabsView({ projectId, hideCompleted }: TabsViewProps) {
   const { t } = useTranslation();
-  const { data, isLoading, isError } = useListGoals(projectId);
+  const { data, isLoading, isError } = useAllGoals(projectId);
 
   if (isLoading) return <LoadingState />;
   if (isError) return <div role="alert">{t("tabs.view.error")}</div>;
 
-  const goals = (data?.items ?? []).filter((g) => !hideCompleted || !g.completed);
+  const goals = (data ?? []).filter((g) => !hideCompleted || !g.completed);
 
   return (
     <div role="group" aria-label={t("tabs.view.label")}>
@@ -90,24 +92,27 @@ function EpicList({
   hideCompleted: boolean;
 }) {
   const { t } = useTranslation();
-  const { data, isLoading, isError } = useListEpics(projectId, { goal_id: goalId });
+  const epicsQuery = useListEpicsInfinite(projectId, { goal_id: goalId }, { query: cursorPaging });
 
-  if (isLoading) {
+  if (epicsQuery.isLoading) {
     return <div className={styles.loadingEpic}>{t("tabs.view.loading")}</div>;
   }
-  if (isError) {
+  if (epicsQuery.isError) {
     return <div role="alert">{t("tabs.view.error")}</div>;
   }
 
-  const epics = (data?.items ?? []).filter(
-    (e) => !hideCompleted || (e.status !== "done" && e.status !== "cancelled"),
-  );
+  const epics = loadedItems(epicsQuery.data).filter((e) => !hideCompleted || !isClosed(e));
 
   return (
     <>
       {epics.map((epic) => (
         <EpicRow key={epic.id} epic={epic} projectId={projectId} hideCompleted={hideCompleted} />
       ))}
+      <LoadMore
+        hasNextPage={epicsQuery.hasNextPage}
+        isFetchingNextPage={epicsQuery.isFetchingNextPage}
+        onLoadMore={() => void epicsQuery.fetchNextPage()}
+      />
     </>
   );
 }
@@ -123,7 +128,7 @@ function EpicRow({
 }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const isDone = epic.status === "done" || epic.status === "cancelled";
+  const isDone = isClosed(epic);
   const label = expanded ? t("tabs.view.collapseEpic") : t("tabs.view.expandEpic");
 
   return (
@@ -168,23 +173,21 @@ function TaskList({
   hideCompleted: boolean;
 }) {
   const { t } = useTranslation();
-  const { data, isLoading, isError } = useListTasks(projectId, { epic_id: epicId });
+  const tasksQuery = useListTasksInfinite(projectId, { epic_id: epicId }, { query: cursorPaging });
 
-  if (isLoading) {
+  if (tasksQuery.isLoading) {
     return <div className={styles.loadingTask}>{t("tabs.view.loading")}</div>;
   }
-  if (isError) {
+  if (tasksQuery.isError) {
     return <div role="alert">{t("tabs.view.error")}</div>;
   }
 
-  const tasks = (data?.items ?? []).filter(
-    (tk) => !hideCompleted || (tk.status !== "done" && tk.status !== "cancelled"),
-  );
+  const tasks = loadedItems(tasksQuery.data).filter((tk) => !hideCompleted || !isClosed(tk));
 
   return (
     <>
       {tasks.map((task) => {
-        const isDone = task.status === "done" || task.status === "cancelled";
+        const isDone = isClosed(task);
         return (
           <div
             key={task.id}
@@ -205,6 +208,11 @@ function TaskList({
           </div>
         );
       })}
+      <LoadMore
+        hasNextPage={tasksQuery.hasNextPage}
+        isFetchingNextPage={tasksQuery.isFetchingNextPage}
+        onLoadMore={() => void tasksQuery.fetchNextPage()}
+      />
     </>
   );
 }

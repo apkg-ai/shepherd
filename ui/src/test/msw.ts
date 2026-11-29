@@ -41,6 +41,18 @@ export function expiredSessionHandler() {
   return http.get("/api/v1/session", () => problemResponse(401, "unauthenticated"));
 }
 
+/** Serves `items` in cursor pages of at most `pageSize`, as the API's keyset lists do. */
+export function pagedListHandler<T>(path: string, items: T[], pageSize = 50) {
+  return http.get(path, ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const start = Number(params.get("cursor") ?? 0);
+    const end = start + Math.min(Number(params.get("limit") ?? 50), pageSize);
+    return HttpResponse.json(
+      makePage(items.slice(start, end), end < items.length ? String(end) : undefined),
+    );
+  });
+}
+
 export function projectListHandler(projects: Project[]) {
   return http.get("/api/v1/projects", () => HttpResponse.json(makePage(projects)));
 }

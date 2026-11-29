@@ -75,8 +75,10 @@
     "status": {
       "active": "Active",
       "all": "All",
+      "atLeast": "{{count}}+",
       "done": "Done",
       "label": "Filter by status",
+      "noLoadedResults": "No loaded items match this filter yet.",
       "noResults": "No items match this filter."
     }
   },
@@ -203,6 +205,7 @@
     },
     "state": {
       "empty": "No items to display",
+      "openGoalList": "Open this goal's epic list",
       "tooLarge": "This graph is too large to display. Use the list view instead."
     },
     "toolbar": {

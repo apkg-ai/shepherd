@@ -3,26 +3,28 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  useListProjects,
+  useListProjectsInfinite,
   createProject,
   getListProjectsQueryKey,
 } from "../../api/generated/projects/projects";
 import type { Project } from "../../api/generated/model/project";
-import { isShepherdError, fieldErrors, errorSlug } from "../../api/problem";
+import { isShepherdError, validationErrors, errorSlug } from "../../api/problem";
 import { newIdempotencyKey } from "../../lib/idempotency";
 import { Button } from "../../components/Button";
 import { Card, CardGrid } from "../../components/CardGrid";
 import { Dialog } from "../../components/Dialog";
 import { FormField } from "../../components/FormField";
+import { LoadMore } from "../../components/LoadMore";
 import inputStyles from "../../components/Input.module.css";
 import { PageHeader } from "../../components/PageHeader";
 import { EmptyState, ErrorState, LoadingState } from "../../components/states";
+import { cursorPaging, invalidateList, loadedItems } from "../../lib/paging";
 import styles from "./ProjectListScreen.module.css";
 
 export function ProjectListScreen() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const projects = useListProjects();
+  const projects = useListProjectsInfinite(undefined, { query: cursorPaging });
   const [dialogOpen, setDialogOpen] = useState(false);
 
   if (projects.isPending) return <LoadingState />;
@@ -30,7 +32,7 @@ export function ProjectListScreen() {
     return <ErrorState error={projects.error} onRetry={() => void projects.refetch()} />;
   }
 
-  const allItems = projects.data.items;
+  const allItems = loadedItems(projects.data);
 
   return (
     <>
@@ -62,6 +64,11 @@ export function ProjectListScreen() {
           ))}
         </CardGrid>
       )}
+      <LoadMore
+        hasNextPage={projects.hasNextPage}
+        isFetchingNextPage={projects.isFetchingNextPage}
+        onLoadMore={() => void projects.fetchNextPage()}
+      />
 
       <CreateProjectDialog
         open={dialogOpen}
@@ -95,7 +102,7 @@ function CreateProjectDialog({
       }),
     meta: { silent: true },
     onSuccess: (data) => {
-      void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+      void invalidateList(queryClient, getListProjectsQueryKey());
       resetForm();
       onClose();
       onCreated(data.id);
@@ -105,14 +112,14 @@ function CreateProjectDialog({
         // The payload must change, so the next attempt needs a fresh key; other
         // failures reuse it so the server can replay a committed request.
         setIdempotencyKey(newIdempotencyKey());
-        setErrors(fieldErrors(error));
+        setErrors(validationErrors(error));
       } else if (
         isShepherdError(error) &&
         error.status === 409 &&
         errorSlug(error) === "idempotency_conflict"
       ) {
         // The REST contract: refetch and explain; do not repeat with a new key.
-        void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+        void invalidateList(queryClient, getListProjectsQueryKey());
         setErrors({ _form: error.detail ?? error.title });
       } else {
         setErrors({ _form: isShepherdError(error) ? error.title : t("common.error.unexpected") });

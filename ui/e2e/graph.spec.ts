@@ -57,6 +57,35 @@ test.describe("dependency graph", () => {
     });
   });
 
+  test("a failed goal expansion stays open and explains itself", async ({ page }) => {
+    await login(page);
+    await page.route(`**/api/v1/projects/${projectId}/goals/${goalId}/graph`, (route) =>
+      route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "urn:shepherd:error:graph_too_large",
+          title: "Graph too large",
+          status: 422,
+          code: "graph_too_large",
+          detail: "scripted",
+          request_id: crypto.randomUUID(),
+        }),
+      }),
+    );
+    await page.goto(`/#/projects/${projectId}`);
+    await page.getByRole("button", { name: "Show epics" }).click();
+
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Graph too large");
+    await expect(alert.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open this goal's epic list" })).toHaveAttribute(
+      "href",
+      new RegExp(`/goals/${goalId}$`),
+    );
+    await expect(page.getByRole("button", { name: "Hide epics" })).toBeVisible();
+  });
+
   test("goal detail shows graph toolbar", async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on("console", (msg) => {

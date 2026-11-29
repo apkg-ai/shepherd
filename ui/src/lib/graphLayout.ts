@@ -10,44 +10,18 @@ export const NODE_HEIGHT = 60;
 const NODESEP = 40;
 const RANKSEP = 60;
 
-export function computeLayout(
-  nodes: GraphNodesItem[],
-  dependencies: Dependency[],
-): { nodes: Node[]; edges: Edge[] } {
-  if (nodes.length === 0) return { nodes: [], edges: [] };
+export function graphNode(item: GraphNodesItem): Node {
+  return { id: item.id, type: "graphNode", position: { x: 0, y: 0 }, data: item };
+}
 
-  const g = new graphlib.Graph();
-  g.setGraph({ rankdir: "TB", nodesep: NODESEP, ranksep: RANKSEP });
-  g.setDefaultEdgeLabel(() => ({}));
-
-  for (const n of nodes) {
-    g.setNode(n.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
-  }
-  for (const d of dependencies) {
-    g.setEdge(d.prerequisite_id, d.dependent_id);
-  }
-
-  layout(g);
-
-  const rfNodes: Node[] = nodes.map((n) => {
-    const pos = g.node(n.id) as { x: number; y: number };
-    return {
-      id: n.id,
-      type: "graphNode",
-      position: { x: pos.x - NODE_WIDTH / 2, y: pos.y - NODE_HEIGHT / 2 },
-      data: n,
-    };
-  });
-
-  const rfEdges = dependencies.map<Edge>((d) => ({
-    id: d.id,
-    source: d.prerequisite_id,
-    target: d.dependent_id,
+export function dependencyEdge(dependency: Dependency): Edge {
+  return {
+    id: dependency.id,
+    source: dependency.prerequisite_id,
+    target: dependency.dependent_id,
     markerEnd: { type: MarkerType.ArrowClosed },
-    data: d as unknown as Record<string, unknown>,
-  }));
-
-  return { nodes: rfNodes, edges: rfEdges };
+    data: dependency as unknown as Record<string, unknown>,
+  };
 }
 
 export const DAG_START_ID = "__dag_start__";
@@ -116,35 +90,25 @@ function nodeHeight(n: Node): number {
   return NODE_HEIGHT;
 }
 
-export function computeLayoutWithEndpoints(
-  nodes: Node[],
-  edges: Edge[],
-): { nodes: Node[]; edges: Edge[] } {
-  if (nodes.length === 0) return { nodes: [], edges: [] };
+/** Top-to-bottom Dagre layout; Dagre places centers, React Flow wants top-left corners. */
+export function layoutNodes(nodes: Node[], edges: Pick<Edge, "source" | "target">[]): Node[] {
+  if (nodes.length === 0) return [];
 
   const g = new graphlib.Graph();
   g.setGraph({ rankdir: "TB", nodesep: NODESEP, ranksep: RANKSEP });
   g.setDefaultEdgeLabel(() => ({}));
-
   for (const n of nodes) {
-    const w = nodeWidth(n);
-    const h = nodeHeight(n);
-    g.setNode(n.id, { width: w, height: h });
+    g.setNode(n.id, { width: nodeWidth(n), height: nodeHeight(n) });
   }
   for (const e of edges) {
     g.setEdge(e.source, e.target);
   }
-
   layout(g);
 
-  const positioned = nodes.map((n) => {
+  return nodes.map((n) => {
     const pos = g.node(n.id) as { x: number; y: number };
-    const w = nodeWidth(n);
-    const h = nodeHeight(n);
-    return { ...n, position: { x: pos.x - w / 2, y: pos.y - h / 2 } };
+    return { ...n, position: { x: pos.x - nodeWidth(n) / 2, y: pos.y - nodeHeight(n) / 2 } };
   });
-
-  return { nodes: positioned, edges };
 }
 
 export function topologyKey(nodes: GraphNodesItem[], dependencies: Dependency[]): string {

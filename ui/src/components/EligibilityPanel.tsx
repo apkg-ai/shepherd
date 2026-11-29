@@ -7,8 +7,8 @@ import styles from "./EligibilityPanel.module.css";
 /** Gate reason codes that reference an epic. */
 const epicReasonCodes = new Set(["epic_proposal_required", "epic_block", "epic_prerequisite"]);
 
-/** Gate reason codes that reference a task. */
-const taskReasonCodes = new Set(["task_prerequisite", "claimed"]);
+/** Gate reason codes that reference a task; `claimed` names a claim, which has no page. */
+const taskReasonCodes = new Set(["task_prerequisite"]);
 
 function resourceLink(projectId: string, reason: GateReason): string | undefined {
   if (epicReasonCodes.has(reason.code)) {

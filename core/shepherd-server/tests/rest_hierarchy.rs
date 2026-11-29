@@ -277,6 +277,27 @@ async fn whitespace_only_titles_are_rejected_after_trimming() {
     assert_eq!(body["code"], "validation_error");
 }
 
+// Both 422 producers point into the request body, the shape forms key on.
+#[tokio::test]
+async fn validation_errors_point_at_the_body_field_for_schema_and_domain_failures() {
+    let w = world().await;
+    for (name, origin) in [("", "schema"), ("   ", "domain")] {
+        let (status, _, body) = w
+            .owner(Method::POST, "/api/v1/projects")
+            .idempotency()
+            .json(json!({ "name": name }))
+            .send(&w.app)
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{origin}: {body}");
+        assert_eq!(body["errors"][0]["field"], "/name", "{origin}: {body}");
+        assert!(
+            body["errors"][0]["message"]
+                .as_str()
+                .is_some_and(|m| !m.is_empty())
+        );
+    }
+}
+
 #[tokio::test]
 async fn agent_cannot_create_projects_but_can_read_them() {
     let w = world().await;

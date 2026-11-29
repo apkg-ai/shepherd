@@ -4,12 +4,9 @@ import { useTranslation } from "react-i18next";
 import {
   ReactFlow,
   ReactFlowProvider,
-  MarkerType,
   useReactFlow,
   type OnMoveEnd,
   type Viewport,
-  type Node,
-  type Edge,
   type NodeChange,
   type NodeSelectionChange,
   type EdgeChange,
@@ -17,6 +14,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { UseQueryResult } from "@tanstack/react-query";
+import type { Dependency } from "../../api/generated/model/dependency";
 import type { Graph } from "../../api/generated/model/graph";
 import type { GraphNodesItem } from "../../api/generated/model/graphNodesItem";
 import type { Problem } from "../../api/generated/model/problem";
@@ -24,11 +22,13 @@ import { isShepherdError, errorSlug } from "../../api/problem";
 import {
   topologyKey,
   addDagEndpoints,
-  computeLayoutWithEndpoints,
+  dependencyEdge,
+  graphNode,
+  layoutNodes,
   DAG_START_ID,
   DAG_END_ID,
 } from "../../lib/graphLayout";
-import { EmptyState, ErrorState, LoadingState } from "../../components/states";
+import { ErrorState, LoadingState } from "../../components/states";
 import { GraphNode, type GraphNodeType } from "./GraphNode";
 import { DagEndpointNode } from "./DagEndpointNode";
 import { GraphSidePanel } from "./GraphSidePanel";
@@ -78,6 +78,7 @@ function GraphScreenInner({
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [removeEdge, setRemoveEdge] = useState<{
     dependencyId: string;
+    revision: number;
     dependentTitle: string;
     prerequisiteTitle: string;
   } | null>(null);
@@ -97,24 +98,16 @@ function GraphScreenInner({
 
   const currentTopology = useMemo(() => topologyKey(nodes, dependencies), [nodes, dependencies]);
 
-  const layout = useMemo(() => {
-    const rawNodes: Node[] = nodes.map((n) => ({
-      id: n.id,
-      type: "graphNode",
-      position: { x: 0, y: 0 },
-      data: n,
-    }));
-    const rawEdges: Edge[] = dependencies.map((d) => ({
-      id: d.id,
-      source: d.prerequisite_id,
-      target: d.dependent_id,
-      markerEnd: { type: MarkerType.ArrowClosed },
-      data: d as unknown as Record<string, unknown>,
-    }));
-    const withEndpoints = addDagEndpoints(rawNodes, rawEdges);
-    return computeLayoutWithEndpoints(withEndpoints.nodes, withEndpoints.edges);
+  // Edges follow every refetch: a recreated dependency keeps its endpoints but not its id or revision.
+  const graph = useMemo(
+    () => addDagEndpoints(nodes.map(graphNode), dependencies.map(dependencyEdge)),
+    [nodes, dependencies],
+  );
+  const laidOutNodes = useMemo(
+    () => layoutNodes(graph.nodes, graph.edges),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relayout only on topology change, not status updates
-  }, [currentTopology]);
+    [currentTopology],
+  );
 
   // Derived from the actual node list so a refetch that drops the selected node
   // collapses the panel without a state-reset effect.
@@ -141,7 +134,7 @@ function GraphScreenInner({
 
   const rfNodes = useMemo(() => {
     const freshData = new Map(nodes.map((n) => [n.id, n]));
-    return layout.nodes.map((n) => {
+    return laidOutNodes.map((n) => {
       if (n.type === "dagEndpoint") return n;
       const data = freshData.get(n.id) ?? n.data;
       return {
@@ -162,9 +155,9 @@ function GraphScreenInner({
         },
       };
     }) as GraphNodeType[];
-  }, [layout.nodes, nodes, selection, neighbors, t, level, handleNodeExpand]);
+  }, [laidOutNodes, nodes, selection, neighbors, t, level, handleNodeExpand]);
 
-  const rfEdges = layout.edges;
+  const rfEdges = graph.edges;
 
   const labeledEdges = useMemo(() => {
     const nodeMap = new Map(nodes.map((n) => [n.id, n.title]));
@@ -210,14 +203,14 @@ function GraphScreenInner({
         (c): c is NodeSelectionChange => c.type === "select" && c.selected,
       );
       if (!picked) return;
-      if (layout.nodes.find((n) => n.id === picked.id)?.type === "dagEndpoint") return;
+      if (laidOutNodes.find((n) => n.id === picked.id)?.type === "dagEndpoint") return;
       if (selectedNodeId === null) {
         openerRef.current = document.activeElement as HTMLElement | null;
       }
       setSelectedNodeId(picked.id);
       setTimeout(() => sidePanelRef.current?.focus(), 0);
     },
-    [selectedNodeId, layout.nodes],
+    [selectedNodeId, laidOutNodes],
   );
 
   const onEdgesChange = useCallback(
@@ -234,6 +227,7 @@ function GraphScreenInner({
       if (!prereq || !dep) return;
       setRemoveEdge({
         dependencyId: picked.id,
+        revision: (edge.data as unknown as Dependency).revision,
         prerequisiteTitle: prereq.title,
         dependentTitle: dep.title,
       });
@@ -335,11 +329,6 @@ function GraphScreenInner({
         <>
           <GraphToolbar {...toolbarProps} />
           {listContent}
-        </>
-      ) : nodes.length === 0 ? (
-        <>
-          <GraphToolbar {...toolbarProps} />
-          <EmptyState title={t("graph.state.empty")} icon="🔗" />
         </>
       ) : (
         <div className={styles.canvas}>
