@@ -1,5 +1,6 @@
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
+import { post } from "./helpers/api";
 
 test.describe("dependency graph", () => {
   let projectId: string;
@@ -7,23 +8,6 @@ test.describe("dependency graph", () => {
   let epicIds: string[];
 
   test.beforeAll(async () => {
-    const baseURL = process.env["PLAYWRIGHT_BASE_URL"] ?? "http://127.0.0.1:7543";
-    const token = process.env["SHEPHERD_OWNER_TOKEN"]!;
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
-
-    const post = async (path: string, body: Record<string, unknown>) => {
-      const res = await fetch(`${baseURL}${path}`, {
-        method: "POST",
-        headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(`Seed failed: ${res.status} ${await res.text()}`);
-      return res.json();
-    };
-
     const project = await post("/api/v1/projects", { name: "Graph Test" });
     projectId = project.id;
 

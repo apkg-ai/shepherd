@@ -1,23 +1,7 @@
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
+import { api } from "./helpers/api";
 import type { Page } from "@playwright/test";
-
-const baseURL = process.env["PLAYWRIGHT_BASE_URL"] ?? "http://127.0.0.1:7543";
-
-async function api(method: string, path: string, body?: object, ifMatch?: number) {
-  const res = await fetch(`${baseURL}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${process.env["SHEPHERD_OWNER_TOKEN"]!}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": crypto.randomUUID(),
-      ...(ifMatch !== undefined && { "If-Match": `"${ifMatch}"` }),
-    },
-    body: body && JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`${method} ${path} failed: ${res.status} ${await res.text()}`);
-  return res.status === 204 ? null : res.json();
-}
 
 async function seedPair(projectId: string, title: string) {
   const goal = await api("POST", `/api/v1/projects/${projectId}/goals`, { title });

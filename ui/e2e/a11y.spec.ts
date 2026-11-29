@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
+import { post } from "./helpers/api";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
 const DISABLED_RULES = ["frame-tested", "hidden-content"];
@@ -58,23 +59,6 @@ test.describe("hierarchy a11y", () => {
   let taskId: string;
 
   test.beforeAll(async () => {
-    const baseURL = process.env["PLAYWRIGHT_BASE_URL"] ?? "http://127.0.0.1:7543";
-    const token = process.env["SHEPHERD_OWNER_TOKEN"]!;
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
-
-    const post = async (path: string, body: Record<string, unknown>) => {
-      const res = await fetch(`${baseURL}${path}`, {
-        method: "POST",
-        headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(`Seed failed: ${res.status} ${await res.text()}`);
-      return res.json();
-    };
-
     const project = await post("/api/v1/projects", { name: "A11y Test" });
     projectId = project.id;
 
@@ -146,23 +130,6 @@ test.describe("graph a11y", () => {
   let graphGoalId: string;
 
   test.beforeAll(async () => {
-    const baseURL = process.env["PLAYWRIGHT_BASE_URL"] ?? "http://127.0.0.1:7543";
-    const token = process.env["SHEPHERD_OWNER_TOKEN"]!;
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
-
-    const post = async (path: string, body: Record<string, unknown>) => {
-      const res = await fetch(`${baseURL}${path}`, {
-        method: "POST",
-        headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error(`Seed failed: ${res.status} ${await res.text()}`);
-      return res.json();
-    };
-
     const project = await post("/api/v1/projects", { name: "A11y Graph" });
     graphProjectId = project.id;
 
