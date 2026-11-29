@@ -84,8 +84,7 @@ pub(crate) fn dependency_from_row(
     let revision: i64 = row.try_get("revision")?;
     Ok(Dependency {
         id: DependencyId::from_uuid(parse_uuid(&format!("{table}.id"), &id)?),
-        revision: Revision::from_stored(revision)
-            .ok_or_else(|| StorageError::Corrupt(format!("{table}.revision: {revision}")))?,
+        revision: Revision::from_stored(&format!("{table}.revision"), revision)?,
         created_at: parse_ts(&format!("{table}.created_at"), &created_at)?,
         updated_at: parse_ts(&format!("{table}.updated_at"), &updated_at)?,
         project_id: ProjectId::from_uuid(parse_uuid(&format!("{table}.project_id"), &project_id)?),

@@ -38,11 +38,6 @@ pub(crate) const TASK_COLUMNS: &str = "id, revision, created_at, updated_at, pro
      archive_actor_id, archive_reason, archive_created_at, \
      cancellation_actor_id, cancellation_reason, cancellation_created_at";
 
-fn stored_revision(column: &str, value: i64) -> Result<Revision, DomainError> {
-    Revision::from_stored(value)
-        .ok_or_else(|| StorageError::Corrupt(format!("{column}: {value}")).into())
-}
-
 // Counts are placeholders here; attach_*_counts fills them from the batched GROUP BY.
 pub(crate) fn project_from_row(row: &SqliteRow) -> Result<Project, DomainError> {
     let id: String = row.try_get("id")?;
@@ -51,7 +46,7 @@ pub(crate) fn project_from_row(row: &SqliteRow) -> Result<Project, DomainError> 
     let settings: String = row.try_get("settings")?;
     Ok(Project {
         id: ProjectId::from_uuid(parse_uuid("projects.id", &id)?),
-        revision: stored_revision("projects.revision", row.try_get("revision")?)?,
+        revision: Revision::from_stored("projects.revision", row.try_get("revision")?)?,
         created_at: parse_ts("projects.created_at", &created_at)?,
         updated_at: parse_ts("projects.updated_at", &updated_at)?,
         name: row.try_get("name")?,
@@ -71,7 +66,7 @@ pub(crate) fn goal_from_row(row: &SqliteRow) -> Result<Goal, DomainError> {
     let updated_at: String = row.try_get("updated_at")?;
     Ok(Goal {
         id: GoalId::from_uuid(parse_uuid("goals.id", &id)?),
-        revision: stored_revision("goals.revision", row.try_get("revision")?)?,
+        revision: Revision::from_stored("goals.revision", row.try_get("revision")?)?,
         created_at: parse_ts("goals.created_at", &created_at)?,
         updated_at: parse_ts("goals.updated_at", &updated_at)?,
         project_id: ProjectId::from_uuid(parse_uuid("goals.project_id", &project_id)?),
@@ -91,7 +86,7 @@ pub(crate) fn task_type_from_row(row: &SqliteRow) -> Result<TaskType, DomainErro
     let updated_at: String = row.try_get("updated_at")?;
     Ok(TaskType {
         id: TaskTypeId::from_uuid(parse_uuid("task_types.id", &id)?),
-        revision: stored_revision("task_types.revision", row.try_get("revision")?)?,
+        revision: Revision::from_stored("task_types.revision", row.try_get("revision")?)?,
         created_at: parse_ts("task_types.created_at", &created_at)?,
         updated_at: parse_ts("task_types.updated_at", &updated_at)?,
         project_id: ProjectId::from_uuid(parse_uuid("task_types.project_id", &project_id)?),
@@ -135,7 +130,7 @@ pub(crate) fn epic_from_row(row: &SqliteRow) -> Result<Epic, DomainError> {
     let status: String = row.try_get("status")?;
     Ok(Epic {
         id: EpicId::from_uuid(parse_uuid("epics.id", &id)?),
-        revision: stored_revision("epics.revision", row.try_get("revision")?)?,
+        revision: Revision::from_stored("epics.revision", row.try_get("revision")?)?,
         created_at: parse_ts("epics.created_at", &created_at)?,
         updated_at: parse_ts("epics.updated_at", &updated_at)?,
         project_id: ProjectId::from_uuid(parse_uuid("epics.project_id", &project_id)?),
@@ -173,7 +168,7 @@ pub(crate) fn task_from_row(row: &SqliteRow) -> Result<Task, DomainError> {
     let work_review: String = row.try_get("work_review")?;
     Ok(Task {
         id: TaskId::from_uuid(parse_uuid("tasks.id", &id)?),
-        revision: stored_revision("tasks.revision", row.try_get("revision")?)?,
+        revision: Revision::from_stored("tasks.revision", row.try_get("revision")?)?,
         created_at: parse_ts("tasks.created_at", &created_at)?,
         updated_at: parse_ts("tasks.updated_at", &updated_at)?,
         project_id: ProjectId::from_uuid(parse_uuid("tasks.project_id", &project_id)?),

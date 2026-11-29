@@ -116,7 +116,7 @@ impl Store {
                     }
                     None => current.description,
                 };
-                let next = current.revision.next();
+                let next = current.revision.next()?;
                 sqlx::query(
                     "UPDATE epics SET revision = ?1, updated_at = ?2, title = ?3, \
                      description = ?4 WHERE id = ?5",
@@ -171,7 +171,7 @@ impl Store {
                         scope.epic.status.as_str()
                     )));
                 }
-                let next = scope.epic.revision.next();
+                let next = scope.epic.revision.next()?;
                 sqlx::query(
                     "UPDATE epics SET revision = ?1, updated_at = ?2, status = ?3 \
                      WHERE id = ?4",

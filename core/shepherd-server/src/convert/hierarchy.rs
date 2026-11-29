@@ -5,6 +5,8 @@ use shepherd_core::workflow::eligibility::{Eligibility, GateCode};
 use crate::generated::server::api::ListDependenciesLevel;
 use crate::generated::types as wire;
 
+use super::int32;
+
 pub(crate) fn review_policy(policy: core::ReviewPolicy) -> wire::ReviewPolicy {
     match policy {
         core::ReviewPolicy::Human => wire::ReviewPolicy::Human,
@@ -23,10 +25,10 @@ pub(crate) fn core_review_policy(policy: wire::ReviewPolicy) -> core::ReviewPoli
 
 pub(crate) fn counts(counts: &core::Counts) -> wire::Counts {
     wire::Counts {
-        total: counts.total as i32,
-        done: counts.done as i32,
-        cancelled: counts.cancelled as i32,
-        waived: counts.waived as i32,
+        total: int32(counts.total),
+        done: int32(counts.done),
+        cancelled: int32(counts.cancelled),
+        waived: int32(counts.waived),
     }
 }
 
@@ -64,7 +66,7 @@ pub(crate) fn core_settings(settings: wire::ProjectSettings) -> core::ProjectSet
 pub(crate) fn project(project: core::Project) -> wire::Project {
     wire::Project {
         id: project.id.as_uuid(),
-        revision: project.revision.value() as i32,
+        revision: int32(project.revision.value()),
         created_at: project.created_at,
         updated_at: project.updated_at,
         name: project.name,
@@ -79,7 +81,7 @@ pub(crate) fn project(project: core::Project) -> wire::Project {
 pub(crate) fn goal(goal: core::Goal) -> wire::Goal {
     wire::Goal {
         id: goal.id.as_uuid(),
-        revision: goal.revision.value() as i32,
+        revision: int32(goal.revision.value()),
         created_at: goal.created_at,
         updated_at: goal.updated_at,
         project_id: goal.project_id.as_uuid(),
@@ -95,7 +97,7 @@ pub(crate) fn goal(goal: core::Goal) -> wire::Goal {
 pub(crate) fn task_type(task_type: core::TaskType) -> wire::TaskType {
     wire::TaskType {
         id: task_type.id.as_uuid(),
-        revision: task_type.revision.value() as i32,
+        revision: int32(task_type.revision.value()),
         created_at: task_type.created_at,
         updated_at: task_type.updated_at,
         project_id: task_type.project_id.as_uuid(),
@@ -255,7 +257,7 @@ pub(crate) fn epic(view: EpicView) -> wire::Epic {
     let value = view.epic;
     wire::Epic {
         id: value.id.as_uuid(),
-        revision: value.revision.value() as i32,
+        revision: int32(value.revision.value()),
         created_at: value.created_at,
         updated_at: value.updated_at,
         project_id: value.project_id.as_uuid(),
@@ -276,7 +278,7 @@ pub(crate) fn task(view: TaskView) -> wire::Task {
     let value = view.task;
     wire::Task {
         id: value.id.as_uuid(),
-        revision: value.revision.value() as i32,
+        revision: int32(value.revision.value()),
         created_at: value.created_at,
         updated_at: value.updated_at,
         project_id: value.project_id.as_uuid(),
@@ -300,7 +302,7 @@ pub(crate) fn task(view: TaskView) -> wire::Task {
             .map(ToString::to_string)
             .collect(),
         archived: value.archived,
-        attempt_count: value.attempt_count as i32,
+        attempt_count: int32(value.attempt_count),
         eligibility: eligibility(view.eligibility),
         blocks: blocks(&value.block),
         waivers: waivers(&value.waiver),
@@ -326,7 +328,7 @@ pub(crate) fn core_dependency_level(level: ListDependenciesLevel) -> core::Depen
 pub(crate) fn dependency(value: core::Dependency) -> wire::Dependency {
     wire::Dependency {
         id: value.id.as_uuid(),
-        revision: value.revision.value() as i32,
+        revision: int32(value.revision.value()),
         created_at: value.created_at,
         updated_at: value.updated_at,
         project_id: value.project_id.as_uuid(),

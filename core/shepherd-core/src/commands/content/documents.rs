@@ -129,12 +129,7 @@ impl Store {
 
                 // Invariant: documents.revision always equals the latest
                 // revision number; one binding drives both writes and the event.
-                let next = document.revision.next();
-                if crate::model::revision_number_from_stored(next.value()).is_none() {
-                    return Err(DomainError::InvalidState(
-                        "document has reached the maximum revision number".into(),
-                    ));
-                }
+                let next = document.revision.next()?;
                 let revision_id = DocumentRevisionId::generate(now);
                 let links_text = links_json(&input.links)?;
 

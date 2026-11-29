@@ -27,7 +27,7 @@ pub(crate) async fn block(
     reason: &str,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
-    let next = epic.revision.next();
+    let next = epic.revision.next()?;
     let now = format_ts(&stamp.now);
     sqlx::query(
         "UPDATE epics SET revision = ?1, updated_at = ?2, block_actor_id = ?3, \
@@ -65,7 +65,7 @@ pub(crate) async fn unblock(
     epic: &Epic,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
-    let next = epic.revision.next();
+    let next = epic.revision.next()?;
     sqlx::query(
         "UPDATE epics SET revision = ?1, updated_at = ?2, block_actor_id = NULL, \
          block_reason = NULL, block_created_at = NULL WHERE id = ?3",
@@ -86,7 +86,7 @@ pub(crate) async fn cancel(
     reason: &str,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
-    let next = epic.revision.next();
+    let next = epic.revision.next()?;
     let now = format_ts(&stamp.now);
     let closed = revoke_active_claims(conn, ClaimScope::Epic(epic.id), &now, reason).await?;
     for claim in closed.all() {
@@ -125,8 +125,7 @@ pub(crate) async fn cancel(
     for (id, revision) in cancelled {
         let task = TaskId::from_uuid(parse_uuid("tasks.id", &id)?);
         settled.remove(&task);
-        let revision = Revision::from_stored(revision)
-            .ok_or_else(|| crate::storage::StorageError::Corrupt("task revision".into()))?;
+        let revision = Revision::from_stored("tasks.revision", revision)?;
         events.push(PendingEvent::task(task, revision, epic.id));
     }
     // A preserved done task whose claim was revoked or submission withdrawn
@@ -158,7 +157,7 @@ pub(crate) async fn complete(
     epic: &Epic,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
-    let next = epic.revision.next();
+    let next = epic.revision.next()?;
     sqlx::query("UPDATE epics SET revision = ?1, updated_at = ?2, status = ?3 WHERE id = ?4")
         .bind(next.value())
         .bind(format_ts(&stamp.now))
@@ -199,8 +198,7 @@ pub(crate) async fn bump_tasks(
             .into_iter()
             .map(|(id, revision)| {
                 let task = TaskId::from_uuid(parse_uuid("tasks.id", &id)?);
-                let revision = Revision::from_stored(revision)
-                    .ok_or_else(|| crate::storage::StorageError::Corrupt("task revision".into()))?;
+                let revision = Revision::from_stored("tasks.revision", revision)?;
                 Ok((task, revision))
             })
             .collect();

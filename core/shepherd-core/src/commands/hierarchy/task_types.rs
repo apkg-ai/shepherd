@@ -101,7 +101,7 @@ impl Store {
                     Some(value) => validate_type_label(value)?,
                     None => current.label,
                 };
-                let next = current.revision.next();
+                let next = current.revision.next()?;
                 sqlx::query(
                     "UPDATE task_types SET revision = ?1, updated_at = ?2, label = ?3, \
                      archived = ?4 WHERE id = ?5",

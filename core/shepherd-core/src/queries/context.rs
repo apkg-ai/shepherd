@@ -2,19 +2,21 @@ mod measure;
 
 use std::collections::HashMap;
 
+use chrono::{DateTime, Utc};
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
-use uuid::Uuid;
 
 pub use measure::CONTEXT_BUDGET_BYTES;
 use measure::{BudgetFill, mandatory_json, measured};
 
-use super::hierarchy::{epic_row, goal_row, project_row, task_row};
+use super::hierarchy::{goal_row, project_row};
 use super::submissions::{review_from_row, submission_from_row};
+use super::views::{EpicView, TaskView, epic_view_in, task_view_in};
 use crate::commands::{revision_from_row, revision_row};
 use crate::error::DomainError;
 use crate::model::{
-    ActorId, Claim, ClaimPhase, Dependency, DependencyLevel, DocumentRevision, DocumentRevisionId,
-    Epic, Goal, Project, ProjectId, Review, Session, SessionOutcome, Submission, Task, TaskId,
+    Actor, ActorId, Claim, ClaimPhase, Dependency, DependencyLevel, DocumentRevision,
+    DocumentRevisionId, Goal, Project, ProjectId, Review, Session, SessionOutcome, Submission,
+    TaskId,
 };
 use crate::queries::claims::claim_from_row;
 use crate::queries::graph::dependency_from_row;
@@ -27,17 +29,13 @@ const RECENT_CAP: usize = 20;
 const SIBLING_CLAIMS_CAP: usize = 100;
 const DEPENDENCIES_CAP: usize = 2_000;
 
-/// Snapshot context for one task (plan/05); step 015 converts it to the wire
-/// ContextBundle. The selected/accepted id vectors are conversion inputs for
-/// the wire Task, read in the same snapshot.
+/// Context for one task as the caller sees it, read from one snapshot (plan/05).
 #[derive(Debug)]
 pub struct ContextBundle {
-    pub task: Task,
-    pub epic: Epic,
+    pub task: TaskView,
+    pub epic: EpicView,
     pub goal: Goal,
     pub project: Project,
-    pub selected_plan_revision_ids: Vec<Uuid>,
-    pub accepted_plan_submission_ids: Vec<Uuid>,
     pub selected_plan: Vec<DocumentRevision>,
     pub documents: Vec<DocumentRevision>,
     pub submissions: Vec<Submission>,
@@ -88,56 +86,31 @@ pub(crate) fn session_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Session,
     })
 }
 
-async fn selected_ids(
-    conn: &mut SqliteConnection,
-    task: &TaskId,
-) -> Result<(Vec<Uuid>, Vec<Uuid>), DomainError> {
-    let row = sqlx::query(
-        "SELECT selected_plan_revision_id, accepted_plan_submission_id FROM tasks WHERE id = ?1",
-    )
-    .bind(task.to_string())
-    .fetch_one(&mut *conn)
-    .await?;
-    let selected: Option<String> = row.try_get("selected_plan_revision_id")?;
-    let accepted: Option<String> = row.try_get("accepted_plan_submission_id")?;
-    Ok((
-        selected
-            .map(|id| parse_uuid("tasks.selected_plan_revision_id", &id).map(|u| vec![u]))
-            .transpose()?
-            .unwrap_or_default(),
-        accepted
-            .map(|id| parse_uuid("tasks.accepted_plan_submission_id", &id).map(|u| vec![u]))
-            .transpose()?
-            .unwrap_or_default(),
-    ))
-}
-
-pub(crate) async fn task_context(
+async fn task_context(
     conn: &mut SqliteConnection,
     project_id: &ProjectId,
     task_id: &TaskId,
-    now_ts: &str,
+    actor: &Actor,
+    now: DateTime<Utc>,
 ) -> Result<ContextBundle, DomainError> {
-    let task = task_row(conn, project_id, task_id)
-        .await?
-        .ok_or(DomainError::NotFound)?;
+    let now_ts = format_ts(&now);
+    let task = task_view_in(conn, project_id, *task_id, actor, now).await?;
     // A task without its ownership chain is corrupt, not absent.
     let missing = |what: &str| StorageError::Corrupt(format!("context: missing {what}"));
-    let epic = epic_row(conn, project_id, &task.epic_id)
-        .await?
-        .ok_or_else(|| missing("epic"))?;
-    let goal = goal_row(conn, project_id, &epic.goal_id)
+    let epic = match epic_view_in(conn, project_id, task.task.epic_id, actor, now).await {
+        Err(DomainError::NotFound) => return Err(missing("epic").into()),
+        found => found?,
+    };
+    let goal = goal_row(conn, project_id, &epic.epic.goal_id)
         .await?
         .ok_or_else(|| missing("goal"))?;
     let project = project_row(conn, project_id)
         .await?
         .ok_or_else(|| missing("project"))?;
 
-    let (selected_plan_revision_ids, accepted_plan_submission_ids) =
-        selected_ids(conn, task_id).await?;
     // The pinned selected revision, never the document's mutable latest (plan/05).
     let mut selected_plan = Vec::new();
-    for id in &selected_plan_revision_ids {
+    for id in &task.selected_plan_revision_ids {
         let revision = revision_row(conn, project_id, &DocumentRevisionId::from_uuid(*id))
             .await?
             .ok_or_else(|| missing("selected plan revision"))?;
@@ -146,7 +119,7 @@ pub(crate) async fn task_context(
 
     let project_text = project_id.to_string();
     let task_text = task_id.to_string();
-    let epic_text = task.epic_id.to_string();
+    let epic_text = epic.epic.id.to_string();
 
     // Latest committed revisions of project- and epic-owned documents, newest
     // revision first. A metadata pass bounds body I/O to roughly one budget:
@@ -254,7 +227,7 @@ pub(crate) async fn task_context(
     .bind(&project_text)
     .bind(&epic_text)
     .bind(&task_text)
-    .bind(now_ts)
+    .bind(&now_ts)
     .bind(SIBLING_CLAIMS_CAP as i64 + 1)
     .fetch_all(&mut *conn)
     .await?;
@@ -291,8 +264,6 @@ pub(crate) async fn task_context(
         epic,
         goal,
         project,
-        selected_plan_revision_ids,
-        accepted_plan_submission_ids,
         selected_plan,
         documents,
         sessions,
@@ -305,12 +276,10 @@ pub(crate) async fn task_context(
 
 #[expect(clippy::too_many_arguments)]
 fn assemble(
-    task: Task,
-    epic: Epic,
+    task: TaskView,
+    epic: EpicView,
     goal: Goal,
     project: Project,
-    selected_plan_revision_ids: Vec<Uuid>,
-    accepted_plan_submission_ids: Vec<Uuid>,
     selected_plan: Vec<DocumentRevision>,
     documents: Vec<DocumentRevision>,
     sessions: Vec<Session>,
@@ -319,29 +288,26 @@ fn assemble(
     sibling_claims: Vec<Claim>,
     dependencies: Vec<Dependency>,
 ) -> Result<ContextBundle, DomainError> {
-    let prefix = format!("/api/v1/projects/{}", task.project_id);
-    let sessions_path = format!("{prefix}/tasks/{}/sessions", task.id);
+    let prefix = format!("/api/v1/projects/{}", project.id);
+    let task_id = task.task.id;
+    let sessions_path = format!("{prefix}/tasks/{task_id}/sessions");
     // Reviews hang off submissions (one review max per submission), so both
     // sections continue through the submissions collection.
-    let submissions_path = format!("{prefix}/submissions?task_id={}", task.id);
+    let submissions_path = format!("{prefix}/submissions?task_id={task_id}");
     let document_paths = [
         format!(
             "{prefix}/documents?owner_kind=project&owner_id={}",
-            task.project_id
+            project.id
         ),
-        format!("{prefix}/documents?owner_kind=epic&owner_id={}", epic.id),
+        format!(
+            "{prefix}/documents?owner_kind=epic&owner_id={}",
+            epic.epic.id
+        ),
     ];
     let claims_path = format!("{prefix}/claims?active=true");
     let dependencies_path = format!("{prefix}/dependencies");
 
-    let mut mandatory = measured(&mandatory_json(
-        &task,
-        &epic,
-        &goal,
-        &project,
-        &selected_plan_revision_ids,
-        &accepted_plan_submission_ids,
-    ))?;
+    let mut mandatory = measured(&mandatory_json(&task, &epic, &goal, &project))?;
     for revision in &selected_plan {
         mandatory += measured(revision)? + 1;
     }
@@ -349,7 +315,8 @@ fn assemble(
         // Only the selected plan can push mandatory content past the budget
         // (entity field limits sum well below it); return the plan's metadata
         // path rather than silently dropping it (plan/05).
-        let continuation = selected_plan_revision_ids
+        let continuation = task
+            .selected_plan_revision_ids
             .first()
             .map(|id| format!("{prefix}/document-revisions/{id}"))
             .ok_or_else(|| {
@@ -413,7 +380,8 @@ fn assemble(
             let paths_cost: usize =
                 emitted.iter().map(|path| path.len() + 2).sum::<usize>() + emitted.len() - 1;
             if paths_cost > budget_left {
-                let continuation = selected_plan_revision_ids
+                let continuation = task
+                    .selected_plan_revision_ids
                     .first()
                     .map(|id| format!("{prefix}/document-revisions/{id}"))
                     .ok_or_else(|| {
@@ -458,8 +426,6 @@ fn assemble(
         epic,
         goal,
         project,
-        selected_plan_revision_ids,
-        accepted_plan_submission_ids,
         selected_plan,
         documents,
         submissions,
@@ -477,10 +443,11 @@ impl Store {
         &self,
         project: &ProjectId,
         task: &TaskId,
+        actor: &Actor,
     ) -> Result<ContextBundle, DomainError> {
-        let now_ts = format_ts(&self.clock().now());
+        let now = self.clock().now();
         let mut tx = self.read_transaction().await?;
-        let bundle = task_context(&mut tx, project, task, &now_ts).await?;
+        let bundle = task_context(&mut tx, project, task, actor, now).await?;
         tx.commit().await.map_err(StorageError::from)?;
         Ok(bundle)
     }
@@ -491,6 +458,8 @@ mod tests {
     use std::sync::Arc;
 
     use chrono::TimeDelta;
+
+    use uuid::Uuid;
 
     use super::*;
     use crate::commands::CommandContext;
@@ -753,11 +722,15 @@ mod tests {
         )
         .await;
 
-        let bundle = f.store.get_task_context(&f.project, &f.task).await.unwrap();
+        let bundle = f
+            .store
+            .get_task_context(&f.project, &f.task, &f.owner)
+            .await
+            .unwrap();
 
-        assert_eq!(bundle.task.id, f.task);
-        assert_eq!(bundle.epic.id, f.epic);
-        assert_eq!(bundle.selected_plan_revision_ids, vec![pinned]);
+        assert_eq!(bundle.task.task.id, f.task);
+        assert_eq!(bundle.epic.epic.id, f.epic);
+        assert_eq!(bundle.task.selected_plan_revision_ids, vec![pinned]);
         assert_eq!(bundle.selected_plan.len(), 1);
         assert_eq!(bundle.selected_plan[0].body, "v1");
         let document_ids: Vec<Uuid> = bundle
@@ -791,7 +764,11 @@ mod tests {
             .await;
         }
 
-        let bundle = f.store.get_task_context(&f.project, &f.task).await.unwrap();
+        let bundle = f
+            .store
+            .get_task_context(&f.project, &f.task, &f.owner)
+            .await
+            .unwrap();
         assert!(bundle.truncated);
         assert_eq!(bundle.documents.len(), 4, "budget keeps the newest four");
         assert_eq!(
@@ -814,7 +791,9 @@ mod tests {
         let f = fixture().await;
         let unknown = TaskId::generate(f.clock.now());
         assert!(matches!(
-            f.store.get_task_context(&f.project, &unknown).await,
+            f.store
+                .get_task_context(&f.project, &unknown, &f.owner)
+                .await,
             Err(DomainError::NotFound)
         ));
 
@@ -842,7 +821,7 @@ mod tests {
 
         let err = f
             .store
-            .get_task_context(&f.project, &f.task)
+            .get_task_context(&f.project, &f.task, &f.owner)
             .await
             .unwrap_err();
         match err {
@@ -877,15 +856,17 @@ mod tests {
             )
             .await
             .unwrap();
-        let baseline = f.store.get_task_context(&f.project, &f.task).await.unwrap();
+        let baseline = f
+            .store
+            .get_task_context(&f.project, &f.task, &f.owner)
+            .await
+            .unwrap();
         let mandatory_of = |bundle: &ContextBundle| -> usize {
             let mut total = measured(&mandatory_json(
                 &bundle.task,
                 &bundle.epic,
                 &bundle.goal,
                 &bundle.project,
-                &bundle.selected_plan_revision_ids,
-                &bundle.accepted_plan_submission_ids,
             ))
             .unwrap();
             for plan_revision in &bundle.selected_plan {
@@ -943,7 +924,7 @@ mod tests {
 
         let err = f
             .store
-            .get_task_context(&f.project, &f.task)
+            .get_task_context(&f.project, &f.task, &f.owner)
             .await
             .unwrap_err();
         match err {
@@ -964,7 +945,11 @@ mod tests {
     async fn context_saturation_window_without_optional_content_stays_untruncated() {
         let f = fixture().await;
         resize_selected_plan_to_gap(&f, 300).await;
-        let bundle = f.store.get_task_context(&f.project, &f.task).await.unwrap();
+        let bundle = f
+            .store
+            .get_task_context(&f.project, &f.task, &f.owner)
+            .await
+            .unwrap();
         assert!(!bundle.truncated);
         assert!(bundle.continuation_paths.is_empty());
     }
@@ -977,7 +962,11 @@ mod tests {
         create_document(&f, DocumentOwner::Epic(f.epic), DocumentKind::Note, "n").await;
         let revision = resize_selected_plan_to_gap(&f, 550).await;
 
-        let bundle = f.store.get_task_context(&f.project, &f.task).await.unwrap();
+        let bundle = f
+            .store
+            .get_task_context(&f.project, &f.task, &f.owner)
+            .await
+            .unwrap();
         assert_eq!(bundle.selected_plan[0].id.as_uuid(), revision);
         assert!(bundle.truncated);
         assert!(bundle.sessions.is_empty());
@@ -1001,8 +990,6 @@ mod tests {
             &bundle.epic,
             &bundle.goal,
             &bundle.project,
-            &bundle.selected_plan_revision_ids,
-            &bundle.accepted_plan_submission_ids,
         ))
         .unwrap();
         for plan_revision in &bundle.selected_plan {
@@ -1019,5 +1006,47 @@ mod tests {
             mandatory + paths_cost <= CONTEXT_BUDGET_BYTES,
             "wire budget invariant"
         );
+    }
+
+    #[tokio::test]
+    async fn context_and_its_views_come_from_the_callers_snapshot() {
+        let f = fixture().await;
+        let before = f
+            .store
+            .task_view(&f.project, &f.task, &f.owner)
+            .await
+            .unwrap();
+        let mut tx = f.store.read_transaction().await.unwrap();
+        // The first read pins the WAL snapshot.
+        sqlx::query("SELECT count(*) FROM tasks")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+
+        f.store
+            .block_task(
+                ctx(&f.owner, &f.clock, Some(before.task.revision.value())),
+                f.project,
+                f.task,
+                "lands after the snapshot".into(),
+            )
+            .await
+            .unwrap();
+
+        let bundle = task_context(&mut tx, &f.project, &f.task, &f.owner, f.clock.now())
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!(bundle.task.task.revision, before.task.revision);
+        assert!(bundle.task.task.block.is_none());
+        assert_eq!(bundle.task.eligibility, before.eligibility);
+
+        let after = f
+            .store
+            .get_task_context(&f.project, &f.task, &f.owner)
+            .await
+            .unwrap();
+        assert!(after.task.task.block.is_some());
+        assert_ne!(after.task.eligibility, before.eligibility);
     }
 }

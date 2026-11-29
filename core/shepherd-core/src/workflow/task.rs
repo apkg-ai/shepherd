@@ -17,7 +17,7 @@ pub(crate) async fn block(
     reason: &str,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
-    let next = task.revision.next();
+    let next = task.revision.next()?;
     let now = format_ts(&stamp.now);
     sqlx::query(
         "UPDATE tasks SET revision = ?1, updated_at = ?2, block_actor_id = ?3, \
@@ -49,7 +49,7 @@ pub(crate) async fn unblock(
     task: &Task,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
-    let next = task.revision.next();
+    let next = task.revision.next()?;
     sqlx::query(
         "UPDATE tasks SET revision = ?1, updated_at = ?2, block_actor_id = NULL, \
          block_reason = NULL, block_created_at = NULL WHERE id = ?3",
@@ -70,7 +70,7 @@ pub(crate) async fn cancel(
     reason: &str,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
-    let next = task.revision.next();
+    let next = task.revision.next()?;
     let now = format_ts(&stamp.now);
     sqlx::query(
         "UPDATE tasks SET revision = ?1, updated_at = ?2, status = ?3, phase = ?4, \
@@ -114,7 +114,7 @@ pub(crate) async fn waive(
     reason: &str,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
-    let next = task.revision.next();
+    let next = task.revision.next()?;
     sqlx::query(
         "UPDATE tasks SET revision = ?1, updated_at = ?2, waiver_actor_id = ?3, \
          waiver_reason = ?4, waiver_created_at = ?2 WHERE id = ?5",
@@ -136,7 +136,7 @@ pub(crate) async fn complete(
     task: &Task,
     events: &mut Vec<PendingEvent>,
 ) -> Result<Revision, DomainError> {
-    let next = task.revision.next();
+    let next = task.revision.next()?;
     sqlx::query(
         "UPDATE tasks SET revision = ?1, updated_at = ?2, status = ?3, phase = ?4 WHERE id = ?5",
     )

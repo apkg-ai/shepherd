@@ -702,6 +702,10 @@ pub(crate) async fn append_events(
     let occurred_at = format_ts(&stamp.now);
     let mut ids = Vec::with_capacity(events.len());
     for event in &events {
+        // SQL `revision + 1` writes bypass Revision::next; every bump lands here.
+        if event.resource_revision > Revision::MAX.value() {
+            return Err(Revision::limit_reached());
+        }
         let affected: Vec<String> = event.affected_ids.iter().map(Uuid::to_string).collect();
         let affected_json = serde_json::to_string(&affected)
             .map_err(|err| StorageError::Corrupt(err.to_string()))?;
@@ -799,7 +803,7 @@ mod tests {
         let now = "2026-09-14T00:00:00Z".parse().unwrap();
         let document = DocumentId::generate(now);
         let owner = TaskId::generate(now).as_uuid();
-        let event = PendingEvent::document(document, Revision::INITIAL.next(), owner);
+        let event = PendingEvent::document(document, Revision::INITIAL.next().unwrap(), owner);
         assert_eq!(event.event_type, "document.changed");
         assert_eq!(event.resource_id, document.as_uuid());
         assert_eq!(event.resource_revision, 2);

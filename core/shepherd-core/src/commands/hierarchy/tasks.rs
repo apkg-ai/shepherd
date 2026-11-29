@@ -237,7 +237,7 @@ impl Store {
                     current.phase
                 };
 
-                let next = current.revision.next();
+                let next = current.revision.next()?;
                 sqlx::query(
                     "UPDATE tasks SET revision = ?1, updated_at = ?2, title = ?3, \
                      description = ?4, type_key = ?5, planning_required = ?6, \
@@ -307,7 +307,7 @@ impl Store {
                         scope.task.status.as_str()
                     )));
                 }
-                let next = scope.task.revision.next();
+                let next = scope.task.revision.next()?;
                 sqlx::query(
                     "UPDATE tasks SET revision = ?1, updated_at = ?2, status = ?3 \
                      WHERE id = ?4",
@@ -482,7 +482,7 @@ impl Store {
                 workflow::task::waive(tx, &stamp, &scope.task, &reason, &mut pending).await?;
                 // The waiver changes the epic's completion denominator: bump it
                 // once here; the cascade reuses this revision if it completes.
-                let epic_next = scope.epic.revision.next();
+                let epic_next = scope.epic.revision.next()?;
                 sqlx::query("UPDATE epics SET revision = ?1, updated_at = ?2 WHERE id = ?3")
                     .bind(epic_next.value())
                     .bind(format_ts(&now))

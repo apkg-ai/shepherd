@@ -5,7 +5,7 @@ use shepherd_core::queries::{ContextBundle, WorkPhase};
 use crate::generated::server::api::ListWorkPhase;
 use crate::generated::types as wire;
 
-use super::{content, hierarchy};
+use super::{content, hierarchy, int32};
 
 pub(crate) fn claim_phase(phase: core::ClaimPhase) -> wire::ClaimPhase {
     match phase {
@@ -35,7 +35,7 @@ pub(crate) fn claim(claim: core::Claim) -> wire::Claim {
             core::ClaimStatus::Revoked => wire::ClaimStatus::Revoked,
             core::ClaimStatus::Reported => wire::ClaimStatus::Reported,
         },
-        task_revision: claim.task_revision as i32,
+        task_revision: int32(claim.task_revision),
         plan_revision_ids: claim
             .plan_revision_ids
             .iter()
@@ -97,14 +97,10 @@ pub(crate) fn core_work_phase(phase: ListWorkPhase) -> WorkPhase {
 
 /// The bundle's task and epic arrive as pre-built wire bodies (the caller's
 /// eligibility views); everything else converts from the snapshot.
-pub(crate) fn context_bundle(
-    bundle: ContextBundle,
-    task: wire::Task,
-    epic: wire::Epic,
-) -> wire::ContextBundle {
+pub(crate) fn context_bundle(bundle: ContextBundle) -> wire::ContextBundle {
     wire::ContextBundle {
-        task,
-        epic,
+        task: hierarchy::task(bundle.task),
+        epic: hierarchy::epic(bundle.epic),
         goal: hierarchy::goal(bundle.goal),
         project: hierarchy::project(bundle.project),
         selected_plan: bundle
@@ -157,7 +153,7 @@ pub(crate) fn event(event: core::Event) -> wire::Event {
             core::EventType::ReviewRecorded => wire::EventType::ReviewRecorded,
         },
         resource_id: event.resource_id,
-        resource_revision: event.resource_revision as i32,
+        resource_revision: int32(event.resource_revision),
         occurred_at: event.occurred_at,
         affected_ids: event.affected_ids.iter().map(ToString::to_string).collect(),
         action: event.action,

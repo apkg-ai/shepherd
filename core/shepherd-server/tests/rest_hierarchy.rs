@@ -391,3 +391,29 @@ async fn create_goal_retries_replay_and_reused_keys_conflict() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(listed["items"].as_array().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn a_project_at_the_int32_revision_limit_refuses_further_writes() {
+    let w = world().await;
+    let project = create_project(&w, "P").await;
+    sqlx::query("UPDATE projects SET revision = ?1 WHERE id = ?2")
+        .bind(i32::MAX)
+        .bind(&project)
+        .execute(w.store.pool())
+        .await
+        .unwrap();
+    let path = format!("/api/v1/projects/{project}");
+
+    let (status, _, body) = w
+        .owner(Method::PATCH, &path)
+        .idempotency()
+        .if_match(i32::MAX.into())
+        .json(json!({ "description": "one more" }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "invalid_state");
+    let (_, _, current) = w.owner(Method::GET, &path).send(&w.app).await;
+    assert_eq!(current["revision"], i32::MAX);
+    assert_ne!(current["description"], "one more");
+}

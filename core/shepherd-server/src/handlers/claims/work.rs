@@ -45,12 +45,8 @@ impl WorkApi for AppState {
                     &list_params(cursor, limit, None),
                 )
                 .await?;
-            // The advisory list is caller-scoped; the wire Task body needs the
-            // caller's full view (plan pointers included), so re-read as views.
-            let ids: Vec<TaskId> = found.items.iter().map(|item| item.task.id).collect();
-            let views = store.task_views(&project, &ids, &principal).await?;
             Ok::<_, DomainError>(wire::PageTask {
-                items: views.into_iter().map(hierarchy::task).collect(),
+                items: found.items.into_iter().map(hierarchy::task).collect(),
                 next_cursor: found.next_cursor,
             })
         }

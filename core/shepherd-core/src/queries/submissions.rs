@@ -40,8 +40,7 @@ pub(crate) fn submission_from_row(
 
     Ok(Submission {
         id: parse_uuid("submissions.id", &id)?,
-        revision: Revision::from_stored(revision)
-            .ok_or_else(|| StorageError::Corrupt(format!("submissions.revision: {revision}")))?,
+        revision: Revision::from_stored("submissions.revision", revision)?,
         created_at: parse_ts("submissions.created_at", &created_at)?,
         updated_at: parse_ts("submissions.updated_at", &updated_at)?,
         task_id: TaskId::from_uuid(parse_uuid("submissions.task_id", &task_id)?),

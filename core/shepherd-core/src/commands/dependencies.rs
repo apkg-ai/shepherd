@@ -143,11 +143,11 @@ async fn bump_endpoints(
         DependencyLevel::Epic => "epics",
         DependencyLevel::Task => "tasks",
     };
-    let dependent_next = dependent.revision.next();
+    let dependent_next = dependent.revision.next()?;
     let mut updates = vec![(dependent.id, dependent_next)];
     let mut prerequisite_next = None;
     if let Some(prerequisite) = prerequisite {
-        let next = prerequisite.revision.next();
+        let next = prerequisite.revision.next()?;
         updates.push((prerequisite.id, next));
         prerequisite_next = Some(next);
     }

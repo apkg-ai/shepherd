@@ -106,7 +106,7 @@ impl Store {
                     None => current.description,
                 };
                 let settings = patch.settings.unwrap_or(current.settings);
-                let next = current.revision.next();
+                let next = current.revision.next()?;
                 sqlx::query(
                     "UPDATE projects SET revision = ?1, updated_at = ?2, name = ?3, \
                      description = ?4, settings = ?5 WHERE id = ?6",

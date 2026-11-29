@@ -151,10 +151,19 @@ pub struct Claim {
     pub plan_revision_ids: Vec<Uuid>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ClaimGrant {
     pub claim: Claim,
     pub lease_token: String,
+}
+
+impl std::fmt::Debug for ClaimGrant {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ClaimGrant")
+            .field("claim", &self.claim)
+            .field("lease_token", &"[redacted]")
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -231,10 +240,9 @@ mod tests {
         assert_eq!(parsed, ClaimStatus::Revoked);
     }
 
-    #[test]
-    fn claim_round_trips_through_json() {
+    fn sample_claim() -> Claim {
         let now: DateTime<Utc> = "2026-09-14T00:00:00Z".parse().unwrap();
-        let claim = Claim {
+        Claim {
             id: Uuid::nil(),
             task_id: TaskId::from_uuid(Uuid::nil()),
             actor_id: ActorId::from_uuid(Uuid::nil()),
@@ -245,9 +253,25 @@ mod tests {
             status: ClaimStatus::Active,
             task_revision: 1,
             plan_revision_ids: Vec::new(),
-        };
+        }
+    }
+
+    #[test]
+    fn claim_round_trips_through_json() {
+        let claim = sample_claim();
         let json = serde_json::to_string(&claim).unwrap();
         let parsed: Claim = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed, claim);
+    }
+
+    #[test]
+    fn grant_debug_never_shows_the_lease_token() {
+        let grant = ClaimGrant {
+            claim: sample_claim(),
+            lease_token: "lease-sentinel-4f1d".into(),
+        };
+        let shown = format!("{grant:?} {:?}", Some(&grant));
+        assert!(!shown.contains("lease-sentinel-4f1d"), "{shown}");
+        assert!(shown.contains("[redacted]"));
     }
 }

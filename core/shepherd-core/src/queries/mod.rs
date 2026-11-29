@@ -15,7 +15,7 @@ pub use hierarchy::{EpicListFilters, TaskListFilters};
 pub use history::{REPLAY_MAX_EVENTS, REPLAY_WINDOW_DAYS, ReplayOutcome, ResyncReason};
 pub use submissions::SubmissionListFilters;
 pub use views::{EpicView, TaskView};
-pub use work::{WorkFilters, WorkItem, WorkPhase};
+pub use work::{WorkFilters, WorkPhase};
 
 use std::sync::OnceLock;
 

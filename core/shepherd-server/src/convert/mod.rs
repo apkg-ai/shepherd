@@ -13,6 +13,12 @@ use uuid::Uuid;
 use crate::generated::types as wire;
 use crate::middleware::current_context;
 
+// Contract integers are int32. Core caps revisions at that maximum and
+// counters stay far below it; saturating beats wrapping negative regardless.
+pub(crate) fn int32(value: i64) -> i32 {
+    i32::try_from(value).unwrap_or(i32::MAX)
+}
+
 pub(crate) fn request_id() -> Uuid {
     current_context().0.request_id
 }

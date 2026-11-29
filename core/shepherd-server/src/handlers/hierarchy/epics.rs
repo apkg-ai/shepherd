@@ -59,16 +59,15 @@ impl EpicsApi for AppState {
         };
         let outcome = async {
             let page = store
-                .list_epics(
+                .list_epic_views(
                     &project,
                     &filters,
                     &list_params(cursor, limit, include_archived),
+                    &principal,
                 )
                 .await?;
-            let ids: Vec<EpicId> = page.items.iter().map(|epic| epic.id).collect();
-            let views = store.epic_views(&project, &ids, &principal).await?;
             Ok::<_, DomainError>(wire::PageEpic {
-                items: views.into_iter().map(hierarchy::epic).collect(),
+                items: page.items.into_iter().map(hierarchy::epic).collect(),
                 next_cursor: page.next_cursor,
             })
         }

@@ -127,7 +127,7 @@ impl Store {
                     ));
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
-                let next = current.revision.next();
+                let next = current.revision.next()?;
                 set_archived(tx, "projects", &project.to_string(), next, &stamp, &reason).await?;
                 let events = append_events(
                     tx,
@@ -182,7 +182,7 @@ impl Store {
                     ));
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
-                let next = current.revision.next();
+                let next = current.revision.next()?;
                 set_archived(tx, "goals", &goal.to_string(), next, &stamp, &reason).await?;
                 let events = append_events(
                     tx,
@@ -247,7 +247,7 @@ impl Store {
                     ));
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
-                let next = scope.epic.revision.next();
+                let next = scope.epic.revision.next()?;
                 set_archived(tx, "epics", &epic.to_string(), next, &stamp, &reason).await?;
                 let events = append_events(
                     tx,
@@ -297,7 +297,7 @@ impl Store {
                     ));
                 }
                 let reason = validate_required_text("reason", &reason, REASON_MAX_CHARS)?;
-                let next = scope.task.revision.next();
+                let next = scope.task.revision.next()?;
                 set_archived(tx, "tasks", &task.to_string(), next, &stamp, &reason).await?;
                 let events = append_events(
                     tx,

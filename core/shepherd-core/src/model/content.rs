@@ -114,9 +114,8 @@ pub(super) mod serde_revision {
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Revision, D::Error> {
         let value = i64::deserialize(d)?;
-        super::revision_number_from_stored(value)
-            .and_then(Revision::from_stored)
-            .ok_or_else(|| serde::de::Error::custom("revision must be between 1 and 2147483647"))
+        Revision::from_stored("revision", value)
+            .map_err(|_| serde::de::Error::custom("revision must be between 1 and 2147483647"))
     }
 }
 

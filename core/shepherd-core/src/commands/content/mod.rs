@@ -251,8 +251,7 @@ fn document_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Document, DomainEr
     let latest_revision_id: String = row.try_get("latest_revision_id")?;
     Ok(Document {
         id: DocumentId::from_uuid(parse_uuid("documents.id", &id)?),
-        revision: Revision::from_stored(revision)
-            .ok_or_else(|| StorageError::Corrupt(format!("documents.revision: {revision}")))?,
+        revision: Revision::from_stored("documents.revision", revision)?,
         created_at: parse_ts("documents.created_at", &created_at)?,
         updated_at: parse_ts("documents.updated_at", &updated_at)?,
         project_id: ProjectId::from_uuid(parse_uuid("documents.project_id", &project_id)?),

@@ -53,6 +53,7 @@ use uuid::timestamp::context::ContextV7;
 use uuid::{Timestamp, Uuid};
 
 use crate::error::DomainError;
+use crate::storage::StorageError;
 
 macro_rules! typed_uuid {
     ($name:ident) => {
@@ -280,13 +281,30 @@ pub struct Revision(i64);
 
 impl Revision {
     pub const INITIAL: Revision = Revision(1);
+    /// Contract revisions are int32 (openapi maximum 2147483647).
+    pub const MAX: Revision = Revision(i32::MAX as i64);
 
-    pub fn from_stored(value: i64) -> Option<Self> {
-        (value >= 1).then_some(Self(value))
+    /// A stored value above MAX can only come from an increment inside the
+    /// running command, which must then roll back.
+    pub(crate) fn from_stored(column: &str, value: i64) -> Result<Self, DomainError> {
+        if value > Self::MAX.0 {
+            return Err(Self::limit_reached());
+        }
+        if value < 1 {
+            return Err(StorageError::Corrupt(format!("{column}: {value}")).into());
+        }
+        Ok(Self(value))
     }
 
-    pub fn next(self) -> Self {
-        Self(self.0 + 1)
+    pub fn next(self) -> Result<Self, DomainError> {
+        if self == Self::MAX {
+            return Err(Self::limit_reached());
+        }
+        Ok(Self(self.0 + 1))
+    }
+
+    pub(crate) fn limit_reached() -> DomainError {
+        DomainError::InvalidState("revision limit reached".into())
     }
 
     pub fn value(self) -> i64 {
@@ -476,13 +494,28 @@ mod tests {
     #[test]
     fn revision_starts_at_one_and_increments() {
         assert_eq!(Revision::INITIAL.value(), 1);
-        assert_eq!(Revision::INITIAL.next().value(), 2);
+        assert_eq!(Revision::INITIAL.next().unwrap().value(), 2);
         assert_eq!(
-            Revision::from_stored(3),
-            Some(Revision::INITIAL.next().next())
+            Revision::from_stored("r", 3).unwrap(),
+            Revision::INITIAL.next().unwrap().next().unwrap()
         );
-        assert_eq!(Revision::from_stored(0), None);
-        assert_eq!(Revision::from_stored(-1), None);
+        for bad in [0, -1] {
+            assert!(matches!(
+                Revision::from_stored("r", bad),
+                Err(DomainError::Storage(StorageError::Corrupt(_)))
+            ));
+        }
+    }
+
+    #[test]
+    fn revisions_stop_at_the_contract_maximum() {
+        let max = Revision::from_stored("r", i32::MAX.into()).unwrap();
+        assert_eq!(max, Revision::MAX);
+        assert!(matches!(max.next(), Err(DomainError::InvalidState(_))));
+        assert!(matches!(
+            Revision::from_stored("r", i64::from(i32::MAX) + 1),
+            Err(DomainError::InvalidState(_))
+        ));
     }
 
     #[test]

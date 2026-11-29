@@ -92,7 +92,7 @@ impl Store {
                     }
                     None => current.description,
                 };
-                let next = current.revision.next();
+                let next = current.revision.next()?;
                 sqlx::query(
                     "UPDATE goals SET revision = ?1, updated_at = ?2, title = ?3, \
                      description = ?4 WHERE id = ?5",

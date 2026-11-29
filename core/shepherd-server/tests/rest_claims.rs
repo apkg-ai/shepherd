@@ -607,3 +607,140 @@ async fn the_sweeper_closes_lapsed_claims_batch_after_batch() {
         .unwrap();
     assert_eq!(status, "expired");
 }
+
+#[tokio::test]
+async fn a_sql_revision_bump_past_the_int32_limit_rolls_the_command_back() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    sqlx::query("UPDATE tasks SET revision = ?1 WHERE id = ?2")
+        .bind(i32::MAX)
+        .bind(&h.task)
+        .execute(w.store.pool())
+        .await
+        .unwrap();
+
+    // Claiming bumps the task in SQL rather than through Revision::next.
+    let (status, _, body) = w
+        .owner(Method::POST, &claims_path(&h.project, &h.task))
+        .idempotency()
+        .if_match(i32::MAX.into())
+        .json(json!({ "phase": "execute" }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "invalid_state");
+    let claims: i64 = sqlx::query_scalar("SELECT count(*) FROM claims")
+        .fetch_one(w.store.pool())
+        .await
+        .unwrap();
+    assert_eq!(claims, 0);
+}
+
+#[tokio::test]
+async fn listing_claims_of_an_unknown_project_is_404_before_cursor_checks() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let (status, _, body) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/claims", h.project),
+        )
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let unknown = fresh_key();
+    for query in ["", "?cursor=not-a-cursor"] {
+        let (status, _, body) = w
+            .owner(
+                Method::GET,
+                &format!("/api/v1/projects/{unknown}/claims{query}"),
+            )
+            .send(&w.app)
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{query}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn the_largest_context_that_succeeds_fits_the_wire_budget() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let (status, _, planned) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/tasks", h.project),
+        )
+        .idempotency()
+        .json(json!({
+            "epic_id": h.epic,
+            "title": "Planned",
+            "type_key": "code",
+            "planning_required": true,
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{planned}");
+    let task = planned["id"].as_str().unwrap().to_string();
+    let (status, _, document) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/documents", h.project),
+        )
+        .idempotency()
+        .json(json!({
+            "owner_kind": "task",
+            "owner_id": task,
+            "kind": "plan",
+            "title": "Plan",
+            "body": "seed",
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{document}");
+    let revision = document["latest_revision_id"].as_str().unwrap().to_string();
+    let (status, _, selected) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/tasks/{task}/plan", h.project),
+        )
+        .idempotency()
+        .if_match(planned["revision"].as_i64().unwrap())
+        .json(json!({ "document_revision_id": revision }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{selected}");
+
+    // The audit's probe: resize the pinned plan offline and read the context.
+    let context_at = async |scalars: usize| {
+        sqlx::query("UPDATE document_revisions SET body = ?1 WHERE id = ?2")
+            .bind("\u{1F980}".repeat(scalars))
+            .bind(&revision)
+            .execute(w.store.pool())
+            .await
+            .unwrap();
+        w.owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/tasks/{task}/context", h.project),
+        )
+        .send_raw(&w.app)
+        .await
+    };
+    let (mut fits, mut overflows) = (0, 65_536);
+    while overflows - fits > 1 {
+        let middle = (fits + overflows) / 2;
+        match context_at(middle).await.0 {
+            StatusCode::OK => fits = middle,
+            StatusCode::UNPROCESSABLE_ENTITY => overflows = middle,
+            other => panic!("unexpected {other} at {middle} scalars"),
+        }
+    }
+    let (status, body) = context_at(fits).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        body.len() <= shepherd_core::queries::CONTEXT_BUDGET_BYTES,
+        "{} bytes at {fits} scalars",
+        body.len()
+    );
+}

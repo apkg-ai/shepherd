@@ -2,11 +2,12 @@ use sqlx::{QueryBuilder, Row, Sqlite};
 
 use super::{ListParams, Page, decode_after, effective_limit, encode_cursor, split_page};
 use crate::error::DomainError;
-use crate::model::{Actor, EpicId, ProjectId, Task, TaskId};
+use crate::model::{Actor, EpicId, ProjectId, TaskId};
 use crate::queries::hierarchy::{epic_exists, filter_token, project_exists};
+use crate::queries::views::TaskView;
 use crate::storage::rows::{format_ts, parse_uuid};
 use crate::storage::{StorageError, Store};
-use crate::workflow::eligibility::{Eligibility, evaluate_task, load_task_snapshots};
+use crate::workflow::eligibility::{evaluate_task, load_task_snapshots};
 
 /// Requested work phase (listWork contract); claims store the same vocabulary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,12 +42,6 @@ pub struct WorkFilters {
     pub type_key: Option<String>,
 }
 
-#[derive(Debug)]
-pub struct WorkItem {
-    pub task: Task,
-    pub eligibility: Eligibility,
-}
-
 // The result set is caller-dependent (review policy, producer exclusion), so the
 // actor joins the fingerprint: another actor replaying the cursor gets invalid_cursor.
 fn work_filter(
@@ -74,9 +69,9 @@ impl Store {
         phase: WorkPhase,
         filters: &WorkFilters,
         params: &ListParams,
-    ) -> Result<Page<WorkItem>, DomainError> {
+    ) -> Result<Page<TaskView>, DomainError> {
         let limit = effective_limit(params)?;
-        let mut tx = self.pool().begin().await.map_err(StorageError::from)?;
+        let mut tx = self.read_transaction().await?;
         // Route membership before cursor validity (plan/04): unknown project or epic is 404.
         if !project_exists(&mut tx, project).await? {
             return Err(DomainError::NotFound);
@@ -100,7 +95,7 @@ impl Store {
         // The scan chunk stays independent of the page limit so a small page over
         // mostly-ineligible rows does not degrade into per-row snapshot loads.
         let chunk = (limit + 1).max(256);
-        let mut collected: Vec<WorkItem> = Vec::new();
+        let mut collected: Vec<TaskView> = Vec::new();
         loop {
             let mut builder =
                 QueryBuilder::<Sqlite>::new("SELECT id, created_at FROM tasks WHERE project_id = ");
@@ -164,10 +159,7 @@ impl Store {
                     WorkPhase::Review => eligibility.can_review,
                 };
                 if eligible {
-                    collected.push(WorkItem {
-                        task: snapshot.task,
-                        eligibility,
-                    });
+                    collected.push(TaskView::new(snapshot, eligibility));
                     if i64::try_from(collected.len()).expect("page fits in i64") > limit {
                         break;
                     }
@@ -181,7 +173,7 @@ impl Store {
             after = Some(next_after);
         }
         tx.commit().await.map_err(StorageError::from)?;
-        Ok(split_page(collected, limit, |item: &WorkItem| {
+        Ok(split_page(collected, limit, |item: &TaskView| {
             encode_cursor(
                 "listWork",
                 &filter,
@@ -328,14 +320,14 @@ mod tests {
         actor: &Actor,
         phase: WorkPhase,
         params: &ListParams,
-    ) -> Page<WorkItem> {
+    ) -> Page<TaskView> {
         f.store
             .list_work(actor, &f.project, phase, &WorkFilters::default(), params)
             .await
             .unwrap()
     }
 
-    fn ids(page: &Page<WorkItem>) -> Vec<TaskId> {
+    fn ids(page: &Page<TaskView>) -> Vec<TaskId> {
         page.items.iter().map(|item| item.task.id).collect()
     }
 
