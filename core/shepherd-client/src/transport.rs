@@ -85,13 +85,17 @@ pub fn load_token_file(path: &Path) -> Result<Secret, Error> {
 
 /// Reads a secret-bearing file, refusing group/world-accessible modes; `what` names it in errors.
 pub fn read_private_file(path: &Path, what: &str) -> Result<String, Error> {
+    use std::io::Read;
+
     let usage = |err: std::io::Error| Error::Usage {
         message: format!("{what} {}: {err}", path.display()),
     };
+    // Check the opened handle, so a path swapped after the check is never read.
+    let mut file = std::fs::File::open(path).map_err(usage)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(path).map_err(usage)?.permissions().mode();
+        let mode = file.metadata().map_err(usage)?.permissions().mode();
         if mode & 0o077 != 0 {
             return Err(Error::Usage {
                 message: format!(
@@ -102,7 +106,9 @@ pub fn read_private_file(path: &Path, what: &str) -> Result<String, Error> {
             });
         }
     }
-    std::fs::read_to_string(path).map_err(usage)
+    let mut raw = String::new();
+    file.read_to_string(&mut raw).map_err(usage)?;
+    Ok(raw)
 }
 
 #[derive(Clone)]
