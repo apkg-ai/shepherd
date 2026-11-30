@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use clap::Args;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use shepherd_client::CallOptions;
+use shepherd_client::{CallOptions, strict};
 use uuid::Uuid;
 
 use crate::exit::Failure;
@@ -49,39 +49,7 @@ impl Body {
             std::fs::read_to_string(&self.body_file)
                 .map_err(|err| Failure::Usage(format!("body file {source}: {err}")))?
         };
-        parse(&raw).map_err(|detail| Failure::Usage(format!("body {source}: {detail}")))
-    }
-}
-
-/// The generated types ignore unknown keys, so a typo would vanish instead of reaching the daemon's 422.
-fn parse<T: DeserializeOwned>(raw: &str) -> Result<T, String> {
-    let mut unknown = Vec::new();
-    let mut json = serde_json::Deserializer::from_str(raw);
-    let body = serde_ignored::deserialize(&mut json, |path| {
-        unknown.push(format!("`{}`", dotted(&path)))
-    })
-    .and_then(|body| json.end().map(|()| body))
-    .map_err(|err| err.to_string())?;
-    if unknown.is_empty() {
-        Ok(body)
-    } else {
-        Err(format!("not in the contract: {}", unknown.join(", ")))
-    }
-}
-
-/// The JSON path as written in the body: Option and newtype hops are not keys.
-fn dotted(path: &serde_ignored::Path) -> String {
-    use serde_ignored::Path;
-    match path {
-        Path::Root => String::new(),
-        Path::Map { parent, key } => match dotted(parent) {
-            prefix if prefix.is_empty() => key.clone(),
-            prefix => format!("{prefix}.{key}"),
-        },
-        Path::Seq { parent, index } => format!("{}[{index}]", dotted(parent)),
-        Path::Some { parent }
-        | Path::NewtypeStruct { parent }
-        | Path::NewtypeVariant { parent } => dotted(parent),
+        strict::from_str(&raw).map_err(|detail| Failure::Usage(format!("body {source}: {detail}")))
     }
 }
 

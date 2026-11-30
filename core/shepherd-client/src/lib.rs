@@ -6,6 +6,7 @@ mod query;
 mod secrets;
 mod sse;
 pub mod streaming;
+pub mod strict;
 pub mod transport;
 
 // Generated style lints by design; `secrets` shadows the credential-bearing types.
