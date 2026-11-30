@@ -47,7 +47,7 @@ A backup requires both credential files. Restore checks the backup's checksums, 
 
 ## Agent CLI
 
-Agents, scripts and the owner drive the daemon with `shepherd`. Build it with `cargo build --release -p shepherd-cli --manifest-path core/Cargo.toml` (binary `core/target/release/shepherd`); it only talks to a daemon on `127.0.0.1` or `localhost` (`--url`, default `http://127.0.0.1:7437`).
+Agents, scripts and the owner drive the daemon with `shepherd`. Build it with `cargo build --release -p shepherd-cli --manifest-path core/Cargo.toml` and put it on your `PATH` for the examples below (`export PATH="$PWD/core/target/release:$PATH"` from the repository root); it only talks to a daemon on `127.0.0.1` or `localhost` (`--url`, default `http://127.0.0.1:7437`).
 
 Every call reads its credential from `--token-file PATH` or `SHEPHERD_TOKEN_FILE`; the file must not be group or world readable, and there is no `--token` flag. The owner issues each agent its own token, written only to a new 0600 file:
 
