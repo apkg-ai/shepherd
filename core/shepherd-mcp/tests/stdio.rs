@@ -174,7 +174,7 @@ async fn stdin_eof_drains_then_cancels_in_flight_calls() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn cancelled_calls_send_nothing_and_free_their_slots() {
+async fn eight_calls_fill_the_slots_and_cancelling_them_sends_nothing() {
     let w = World::relayed().await;
     let agent = w.agent("executor").await;
     let (seed, task) = w.seed().await;
@@ -188,17 +188,19 @@ async fn cancelled_calls_send_nothing_and_free_their_slots() {
         stalled.push(mcp.start("tools/call", get.clone()).await);
     }
     tokio::time::sleep(Duration::from_millis(300)).await;
+    w.relay().set(Reply::Pass);
+    let ninth = mcp.start("tools/call", get).await;
+    let early = tokio::time::timeout(Duration::from_secs(1), mcp.recv()).await;
+    assert!(early.is_err(), "a ninth call ran beside eight: {early:?}");
+
     for id in stalled {
         mcp.notify("notifications/cancelled", json!({ "requestId": id }))
             .await;
     }
-    w.relay().set(Reply::Pass);
-
     // Strict ordering: a frame for any cancelled id would arrive first and fail `response`.
-    let id = mcp.start("tools/call", get).await;
-    let frame = tokio::time::timeout(Duration::from_secs(10), mcp.response(id))
+    let frame = tokio::time::timeout(Duration::from_secs(10), mcp.response(ninth))
         .await
-        .expect("a cancelled call releases its concurrency slot");
+        .expect("cancelled calls release their slots");
     assert_eq!(frame["result"]["isError"], false, "{frame}");
     assert_eq!(mcp.close().await.code, 0);
 }
