@@ -363,6 +363,9 @@ async fn sse_revoked_actor_closes_on_heartbeat_recheck() {
     let (_, _, agents) = w.owner(Method::GET, "/api/v1/agents").send(&w.app).await;
     let agent_id = agents["items"][0]["id"].as_str().unwrap().to_string();
 
+    // Real time, as in the heartbeat test above: a paused clock races the recheck's SQLite IO.
+    // Counted from before the stream starts its 15s heartbeat timer, so 25s ends before a second recheck.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(25);
     let mut stream = connect_app(&w.app, &agent, &h.project, &[]).await;
     let (status, _, body) = w
         .owner(Method::POST, &format!("/api/v1/agents/{agent_id}/revoke"))
@@ -372,13 +375,16 @@ async fn sse_revoked_actor_closes_on_heartbeat_recheck() {
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
 
-    // Real time, as in the heartbeat test above: a paused clock races the recheck's SQLite IO.
-    // The first recheck runs 15s in; the second heartbeat would only come at 30s.
-    tokio::time::timeout(Duration::from_secs(25), async {
-        while stream.next_frame().await.is_some() {}
+    let heartbeats = tokio::time::timeout_at(deadline, async {
+        let mut heartbeats = 0;
+        while let Some(frame) = stream.next_frame().await {
+            heartbeats += usize::from(frame.comment);
+        }
+        heartbeats
     })
     .await
     .expect("the first heartbeat recheck closes the stream");
+    assert_eq!(heartbeats, 1, "the recheck runs on the first heartbeat");
 }
 
 #[tokio::test]
