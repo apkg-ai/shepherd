@@ -2,7 +2,7 @@
 
 A local-first hub for long, multi-session agentic projects. It never spawns or orchestrates agents — it is a passive hub (storage + REST API + UI) that agentic tools query for their next task and report back to.
 
-Current state: v1 steps 000–018 and 021 are complete. The daemon serves all 68 operations of [openapi/shepherd.yaml](openapi/shepherd.yaml) — health, identity, the project/goal/epic/task hierarchy, task types, dependencies and graphs, work lookup, claims and leases, sessions, documents, reviews, history and the event stream — plus the built React UI. The work is built step by step from the [plan/](plan/steps/README.md) handbook; the remaining steps start at [019 — UI documents and reviews](plan/steps/019-ui-documents-and-reviews.md), and contracts live in [plan/contracts/](plan/contracts/).
+Current state: v1 steps 000–018, 021 and 022 are complete. The daemon serves all 68 operations of [openapi/shepherd.yaml](openapi/shepherd.yaml) — health, identity, the project/goal/epic/task hierarchy, task types, dependencies and graphs, work lookup, claims and leases, sessions, documents, reviews, history and the event stream — plus the built React UI, and the `shepherd` CLI calls every one of them. The work is built step by step from the [plan/](plan/steps/README.md) handbook; the remaining steps start at [019 — UI documents and reviews](plan/steps/019-ui-documents-and-reviews.md), and contracts live in [plan/contracts/](plan/contracts/).
 
 ## Quickstart
 
@@ -44,6 +44,44 @@ shepherd-server restore --from <backup-dir>    # verify, then swap into the data
 ```
 
 A backup requires both credential files. Restore checks the backup's checksums, integrity and foreign keys before any live file moves, keeps the replaced files in a `recovery-*` directory it prints, and journals the swap: an interrupted restore is completed by the next `serve`, `backup` or `restore`.
+
+## Agent CLI
+
+Agents, scripts and the owner drive the daemon with `shepherd`. Build it with `cargo build --release -p shepherd-cli --manifest-path core/Cargo.toml` (binary `core/target/release/shepherd`); it only talks to a daemon on `127.0.0.1` or `localhost` (`--url`, default `http://127.0.0.1:7437`).
+
+Every call reads its credential from `--token-file PATH` or `SHEPHERD_TOKEN_FILE`; the file must not be group or world readable, and there is no `--token` flag. The owner issues each agent its own token, written only to a new 0600 file:
+
+```sh
+echo '{"label": "planner"}' | shepherd --token-file <data-dir>/owner-token api createAgent --body-file - --output planner.token
+```
+
+`shepherd api <operationId>` calls any served operation under its contract name. Path and query parameters are kebab-case flags (`--project-id`), the request body comes from `--body-file PATH` (`-` for stdin), and `--if-match`, `--idempotency-key` and `--lease-file` supply the protocol headers; nothing is defaulted, so a missing header comes back as the daemon's 428. Body fields outside the contract are refused before anything is sent. `--json` prints the response as JSON; `--output PATH` writes it to a new file instead.
+
+The work loop uses the shorter aliases:
+
+```sh
+export SHEPHERD_TOKEN_FILE=planner.token
+shepherd work list --project-id P --phase plan
+shepherd task get --project-id P --task-id T                    # revision R and eligibility
+shepherd task claim --project-id P --task-id T --phase plan --if-match R --idempotency-key "$(uuidgen)" --save-lease t.lease
+shepherd task context --project-id P --task-id T
+shepherd claim renew --lease-file t.lease --idempotency-key "$(uuidgen)"     # every TTL/3 while working
+shepherd claim report --lease-file t.lease --body-file report.json --idempotency-key "$(uuidgen)"
+```
+
+`task claim` writes the lease to a new 0600 file and prints the claim and its context without the token; `claim renew`, `release` and `report` take the project, claim and token from that file. `document append` and `submission review` complete the set. `shepherd api getEvents --project-id P` streams one event JSON per line.
+
+| Exit | Meaning |
+|---|---|
+| 0 | Success |
+| 2 | Usage or validation: 400, 413, 415, 422, 428 |
+| 3 | Authentication or permission: 401, 403 |
+| 4 | Not found |
+| 5 | Conflict (409, 412) or an event stream that must resynchronize |
+| 6 | Unknown outcome: transport failure or unreadable reply |
+| 7 | Daemon error: 500, 503 |
+
+Errors leave stdout empty; with `--json`, stderr carries the daemon's Problem or a local `{code, detail, unknown_outcome}`. After exit 6, re-run the command with the same `--idempotency-key`. Until [#99](https://github.com/apkg-ai/shepherd/issues/99) lands, project, goal, epic, task, task-type, dependency and plan-selection commands do not replay a stored result, so check their state before retrying them.
 
 ## Quality gates
 

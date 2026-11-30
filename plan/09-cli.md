@@ -4,11 +4,11 @@
 
 Add shepherd-client (library), shepherd-cli (binary named shepherd), shepherd-mcp (binary). Shared client owns generated wire structs and typed operation methods; no dependency on shepherd-core or shepherd-server. Use pinned reqwest and existing clap/serde/Tokio; see [dependency choices](dependencies.md).
 
-Canonical complete interface is `shepherd api <operationId>`. operationId is case-sensitive from the mapping table. Every path parameter becomes a required kebab flag (project_id → --project-id); query parameters become optional kebab flags. Body is --body-file PATH or --body-file - for stdin. Refuse unknown fields through generated validation/server contract; no implicit JSON strings in positional arguments. Commands with EmptyInput send {} automatically. --if-match N converts to quoted If-Match; --idempotency-key UUID must be supplied for retryable mutations. Reads never need these flags.
+Canonical complete interface is `shepherd api <operationId>`. operationId is case-sensitive from the mapping table. Every path parameter becomes a required kebab flag (project_id → --project-id); query parameters become optional kebab flags. Body is --body-file PATH or --body-file - for stdin. The generated request types accept unknown keys, so the CLI refuses any body key its typed request would drop (exit 2, naming the JSON path) before sending; no implicit JSON strings in positional arguments. Commands with EmptyInput send {} automatically. --if-match N converts to quoted If-Match; --idempotency-key UUID must be supplied for retryable mutations. Reads never need these flags.
 
-Global flags: --url (default http://127.0.0.1:7437), --token-file PATH (required or SHEPHERD_TOKEN_FILE), --json, --output PATH. No --token argument. Local clients reject non-loopback URLs, redirects and proxies. Token file must not be group/world readable. --lease-file PATH reads a 0600 JSON claim grant for claimant operations and injects X-Lease-Token; --claim-id may be inferred from grant if not supplied. claimTask requires --save-lease PATH and refuses overwriting an existing file. Secret grant is written 0600; stdout prints Claim without lease token unless --output explicitly names a protected file. A credential issuance operation similarly requires --output PATH and never prints token to terminal by default.
+Global flags: --url (default http://127.0.0.1:7437), --token-file PATH (required or SHEPHERD_TOKEN_FILE), --json, --output PATH. No --token argument. Local clients reject non-loopback URLs, redirects and proxies. Token file must not be group/world readable. --lease-file PATH reads a 0600 lease record {project_id, task_id, claim_id, phase, lease_token} and injects X-Lease-Token; the claim aliases take the project and claim ids from it, while the canonical api forms keep their required path flags. claimTask requires --save-lease PATH and refuses an existing file; the record is written 0600 and adds the project_id the ClaimGrant lacks. stdout prints the claim and context, never the lease token. A credential issuance operation similarly requires --output PATH and never prints token to terminal by default.
 
-Generic api getEvents is the only streaming command: write one Event JSON per line, retain cursor in memory, follow documented resync behavior and print resync_required to stderr. Export --output writes complete export JSON. Import body is that file. Full backup/restore/doctor are local shepherd-server maintenance commands, not REST client commands.
+Generic api getEvents is the only streaming command: write one Event JSON per line, retain cursor in memory, follow documented resync behavior and print resync_required to stderr. Export --output writes complete export JSON. Import body is that file. exportProject and importProject are not served until #97; their subcommands land with it. Full backup/restore/doctor are local shepherd-server maintenance commands, not REST client commands.
 
 ## Ergonomic aliases
 
@@ -16,10 +16,10 @@ Generic api getEvents is the only streaming command: write one Event JSON per li
 |---|---|---|
 | shepherd work list | listWork | --phase required |
 | shepherd task get | getTask | --task-id required |
-| shepherd task claim | claimTask | --phase becomes body.phase; --ttl default 300; optional --submission-id; save lease required |
-| shepherd claim renew | renewClaim | --ttl becomes body.ttl_seconds |
-| shepherd claim release | releaseClaim | sends {} |
-| shepherd claim report | reportClaim | --body-file required |
+| shepherd task claim | claimTask | --phase becomes body.phase; --ttl default 300; optional --submission-id; --if-match task revision; save lease required |
+| shepherd claim renew | renewClaim | --ttl becomes body.ttl_seconds; ids from --lease-file |
+| shepherd claim release | releaseClaim | sends {}; ids from --lease-file |
+| shepherd claim report | reportClaim | --body-file required; ids from --lease-file |
 | shepherd task context | getTaskContext | no hidden claim |
 | shepherd document append | createDocumentRevision | --document-id, --body-file, --if-match |
 | shepherd submission review | reviewSubmission | --submission-id, --body-file, --if-match; lease for agent |
@@ -28,7 +28,7 @@ Aliases call the same typed client methods; no separate semantics. Every command
 
 ## Output and failure
 
---json: success is exactly response JSON (except secrets redacted as above); stderr carries diagnostics only. Default human output renders a compact resource/phase/gate table; do not truncate --json content. Exit codes: 0 success, 2 argument/validation 400/413/415/422/428, 3 auth 401/403, 4 not found, 5 conflict 409/412, 6 transport unknown-outcome, 7 server 500/503. Error JSON is Problem on stderr with --json; local errors use code client_transport/client_usage and no invented server request ID. Retry only per REST protocol; client does not create new keys automatically. No auto-renew daemon or background process: caller must renew every TTL/3 while working.
+--json: success is the typed response re-serialized, so the same fields and values for any contract-valid response (except secrets redacted as above); stderr carries diagnostics only. Default human output uses one generic layout: pages as an id/title/name/label/status/phase/revision table with the next cursor, single resources as dotted key: value lines with gate reasons; do not truncate --json content. Exit codes: 0 success, 2 argument/validation 400/413/415/422/428, 3 auth 401/403, 4 not found, 5 conflict 409/412, 6 transport unknown-outcome or an unreadable 2xx reply (the command ran; re-read before retrying), 7 server 500/503. getEvents exits 5 on resync_required, printing {code, cursor, reason} to stderr, and 0 when its reader closes the pipe. Error JSON is Problem on stderr with --json; local errors use code client_transport/client_usage and no invented server request ID. Retry only per REST protocol; client does not create new keys automatically. Until #99, project, goal, epic, task, task-type, dependency and plan-selection commands do not replay a stored result; the exit-6 message says to check their state before retrying. No auto-renew daemon or background process: caller must renew every TTL/3 while working.
 
 ## Complete operation mapping
 
