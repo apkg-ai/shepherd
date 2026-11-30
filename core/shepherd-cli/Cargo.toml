@@ -1,0 +1,28 @@
+[package]
+name = "shepherd-cli"
+description = "shepherd command-line client for agents, scripts and the owner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "shepherd"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive", "env"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_ignored = "0.1.14"
+serde_json = "=1.0.154"
+shepherd-client = { path = "../shepherd-client" }
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "rt", "time"] }
+uuid = { version = "1.29.3", features = ["serde"] }
+
+[dev-dependencies]
+chrono = { version = "0.4.45", default-features = false }
+# test-support exposes the live loopback daemon fixture; never in release builds.
+shepherd-server = { path = "../shepherd-server", features = ["test-support"] }
+tempfile = "3"
+tokio = { version = "1.54.1", features = ["io-util", "macros", "process", "rt-multi-thread", "time"] }
+uuid = { version = "1.29.3", features = ["serde", "v7"] }

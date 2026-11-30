@@ -1,7 +1,6 @@
 // Contract tests for the shared Rust REST client: live tests run the real
 // server on a loopback socket; capture tests assert the exact wire bytes.
 
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -9,47 +8,15 @@ use shepherd_client::{
     CallOptions, Client, Error, EventStreamItem, ListClaimsQuery, ListSubmissionsQuery,
     ListTasksQuery, PageQuery, Secret, load_token_file, types,
 };
-use shepherd_core::commands::IdentityPaths;
-use shepherd_core::storage::{open, testing};
+use shepherd_server::testing::LiveServer;
 use uuid::Uuid;
 
-struct LiveServer {
-    _dir: tempfile::TempDir,
-    base_url: String,
-    token_path: PathBuf,
-}
-
 async fn live_server() -> LiveServer {
-    let dir = tempfile::tempdir().unwrap();
-    let clock = testing::test_clock();
-    let store = Arc::new(
-        open(testing::store_options(dir.path(), "shepherd.db", clock))
-            .await
-            .unwrap(),
-    );
-    store
-        .ensure_owner(&IdentityPaths::new(dir.path()))
-        .await
-        .unwrap();
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let state =
-        shepherd_server::AppState::new(store, shepherd_server::AuthConfig::new(port, false));
-    let app = shepherd_server::router(state, "does-not-exist");
-    tokio::spawn(async move {
-        axum::serve(listener, app).await.unwrap();
-    });
-    LiveServer {
-        token_path: dir.path().join("owner-token"),
-        _dir: dir,
-        base_url: format!("http://127.0.0.1:{port}"),
-    }
+    LiveServer::spawn().await
 }
 
-impl LiveServer {
-    fn client(&self) -> Client {
-        Client::from_token_file(&self.base_url, &self.token_path).unwrap()
-    }
+fn owner_client(server: &LiveServer) -> Client {
+    Client::from_token_file(&server.base_url, &server.owner_token_path).unwrap()
 }
 
 fn keyed() -> CallOptions {
@@ -349,7 +316,7 @@ async fn wire_report_claim_sends_lease_token_header() {
 #[tokio::test]
 async fn live_full_claim_flow_round_trips_typed_models() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     let h = seed_hierarchy(&client).await;
 
     let tasks = client
@@ -423,7 +390,7 @@ async fn live_full_claim_flow_round_trips_typed_models() {
 #[tokio::test]
 async fn live_get_principal_returns_actor_for_startup_check() {
     let server = live_server().await;
-    let owner = server.client();
+    let owner = owner_client(&server);
     let principal = owner.get_principal().await.unwrap();
     assert_eq!(principal.kind, types::ActorKind::Human);
 
@@ -444,8 +411,8 @@ async fn live_get_principal_returns_actor_for_startup_check() {
 #[tokio::test]
 async fn debug_output_never_contains_token() {
     let server = live_server().await;
-    let token = load_token_file(&server.token_path).unwrap();
-    let raw_token = std::fs::read_to_string(&server.token_path)
+    let token = load_token_file(&server.owner_token_path).unwrap();
+    let raw_token = std::fs::read_to_string(&server.owner_token_path)
         .unwrap()
         .trim_end()
         .to_string();
@@ -470,7 +437,7 @@ async fn debug_output_never_contains_token() {
 #[tokio::test]
 async fn stale_if_match_surfaces_revision_conflict_and_leaves_task_unchanged() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     let h = seed_hierarchy(&client).await;
     let initial_revision = h.task.revision as u64;
 
@@ -514,7 +481,7 @@ async fn stale_if_match_surfaces_revision_conflict_and_leaves_task_unchanged() {
 #[tokio::test]
 async fn same_key_report_claim_replay_yields_single_session() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     let h = seed_hierarchy(&client).await;
     let grant = claim_execute(&client, &h).await;
     let opts = keyed().lease_token(grant.lease_token.clone());
@@ -619,7 +586,7 @@ async fn group_readable_token_file_rejected() {
 #[tokio::test]
 async fn missing_idempotency_key_surfaces_428_precondition_required() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
 
     let err = client
         .create_project(&types::ProjectCreate::new("P".into()), &CallOptions::new())
@@ -643,7 +610,7 @@ async fn missing_idempotency_key_surfaces_428_precondition_required() {
 #[tokio::test]
 async fn missing_if_match_surfaces_428() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     let h = seed_hierarchy(&client).await;
 
     let err = client
@@ -734,7 +701,7 @@ async fn storage_busy_retries_with_same_key_then_succeeds() {
 #[tokio::test]
 async fn renew_without_lease_rejected_and_with_wrong_lease_lease_invalid() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     let h = seed_hierarchy(&client).await;
     let grant = claim_execute(&client, &h).await;
     let renew = types::RenewInput::default();
@@ -774,7 +741,7 @@ async fn renew_without_lease_rejected_and_with_wrong_lease_lease_invalid() {
 #[tokio::test]
 async fn events_stream_yields_typed_change_events_and_tracks_cursor() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     let project = client
         .create_project(&types::ProjectCreate::new("P".into()), &keyed())
         .await
@@ -802,7 +769,7 @@ async fn events_stream_yields_typed_change_events_and_tracks_cursor() {
 #[tokio::test]
 async fn events_resume_sends_last_event_id_and_skips_seen_events() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     let project = client
         .create_project(&types::ProjectCreate::new("P".into()), &keyed())
         .await
@@ -843,7 +810,7 @@ async fn events_resume_sends_last_event_id_and_skips_seen_events() {
 #[tokio::test]
 async fn events_out_of_range_cursor_yields_resync_required_then_close() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     let project = client
         .create_project(&types::ProjectCreate::new("P".into()), &keyed())
         .await
@@ -866,7 +833,7 @@ async fn events_out_of_range_cursor_yields_resync_required_then_close() {
 #[tokio::test]
 async fn events_invalid_cursor_rejected_422() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     let project = client
         .create_project(&types::ProjectCreate::new("P".into()), &keyed())
         .await
@@ -898,7 +865,7 @@ fn reason(text: &str) -> types::ReasonInput {
 #[tokio::test]
 async fn live_catalog_hierarchy_commands_round_trip() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     let h = seed_hierarchy(&client).await;
     let project = h.project.id;
 
@@ -1225,7 +1192,7 @@ async fn live_catalog_hierarchy_commands_round_trip() {
 #[tokio::test]
 async fn live_catalog_documents_submissions_and_reviews() {
     let server = live_server().await;
-    let client = server.client();
+    let client = owner_client(&server);
     // Plan-phase claims are only eligible when the project requires planning.
     let project = client
         .create_project(
@@ -1533,7 +1500,7 @@ async fn live_catalog_documents_submissions_and_reviews() {
 #[tokio::test]
 async fn live_catalog_agents_and_browser_sessions() {
     let server = live_server().await;
-    let owner = server.client();
+    let owner = owner_client(&server);
     seed_hierarchy(&owner).await;
 
     let issued = owner
@@ -1565,7 +1532,7 @@ async fn live_catalog_agents_and_browser_sessions() {
 
     // Browser session issuance works over the wire; the session cookie is a
     // browser concern, so the bearer client cannot read it back.
-    let raw_token = std::fs::read_to_string(&server.token_path)
+    let raw_token = std::fs::read_to_string(&server.owner_token_path)
         .unwrap()
         .trim_end()
         .to_string();
@@ -1681,13 +1648,13 @@ async fn events_reject_a_success_that_is_not_an_event_stream() {
 #[tokio::test]
 async fn credential_bearing_responses_redact_their_secrets_in_debug() {
     let server = live_server().await;
-    let owner_token = std::fs::read_to_string(&server.token_path)
+    let owner_token = std::fs::read_to_string(&server.owner_token_path)
         .unwrap()
         .trim_end()
         .to_string();
     let client = Client::new(
         &server.base_url,
-        load_token_file(&server.token_path).unwrap(),
+        load_token_file(&server.owner_token_path).unwrap(),
     )
     .unwrap();
 

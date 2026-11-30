@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# Exposes the live loopback daemon fixture to adapter tests; never in release builds.
+test-support = ["dep:tempfile", "shepherd-core/test-support"]
+
 [dependencies]
 anyhow = "1.0.105"
 async-trait = "0.1"
@@ -21,6 +25,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.154"
 serde_urlencoded = "0.7"
 shepherd-core = { path = "../shepherd-core" }
+tempfile = { version = "3", optional = true }
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 # ReceiverStream adapts the SSE producer channel; version already resolved in Cargo.lock.
 tokio-stream = "0.1.19"

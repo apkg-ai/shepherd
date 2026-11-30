@@ -70,26 +70,7 @@ impl CallOptions {
 
 /// Loads an agent/owner credential file, refusing group/world-accessible modes.
 pub fn load_token_file(path: &Path) -> Result<Secret, Error> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let metadata = std::fs::metadata(path).map_err(|err| Error::Usage {
-            message: format!("token file {}: {err}", path.display()),
-        })?;
-        let mode = metadata.permissions().mode();
-        if mode & 0o077 != 0 {
-            return Err(Error::Usage {
-                message: format!(
-                    "token file {} is group/world accessible (mode {:03o}); expected 0600",
-                    path.display(),
-                    mode & 0o777
-                ),
-            });
-        }
-    }
-    let raw = std::fs::read_to_string(path).map_err(|err| Error::Usage {
-        message: format!("token file {}: {err}", path.display()),
-    })?;
+    let raw = read_private_file(path, "token file")?;
     let token = raw.trim_end();
     if token.is_empty() || token.chars().any(char::is_whitespace) {
         return Err(Error::Usage {
@@ -100,6 +81,28 @@ pub fn load_token_file(path: &Path) -> Result<Secret, Error> {
         });
     }
     Ok(Secret::new(token.to_owned()))
+}
+
+/// Reads a secret-bearing file, refusing group/world-accessible modes; `what` names it in errors.
+pub fn read_private_file(path: &Path, what: &str) -> Result<String, Error> {
+    let usage = |err: std::io::Error| Error::Usage {
+        message: format!("{what} {}: {err}", path.display()),
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(path).map_err(usage)?.permissions().mode();
+        if mode & 0o077 != 0 {
+            return Err(Error::Usage {
+                message: format!(
+                    "{what} {} is group/world accessible (mode {:03o}); expected 0600",
+                    path.display(),
+                    mode & 0o777
+                ),
+            });
+        }
+    }
+    std::fs::read_to_string(path).map_err(usage)
 }
 
 #[derive(Clone)]
