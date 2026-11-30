@@ -224,7 +224,7 @@ async fn unreachable_daemons_exit_6_with_the_retry_caveat() {
     assert_eq!(human.code, 6, "{human:?}");
     assert!(human.stdout.is_empty());
     assert!(human.stderr.contains("same --idempotency-key"), "{human:?}");
-    assert!(human.stderr.contains("do not replay yet"), "{human:?}");
+    assert!(human.stderr.contains("check listAgents"), "{human:?}");
 }
 
 /// A loopback daemon stand-in that answers every request with `reply`.

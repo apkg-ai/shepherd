@@ -5,8 +5,7 @@ use shepherd_client::Error;
 
 use crate::render::printable;
 
-/// Remove the replay caveat once hierarchy-family commands replay (#99).
-const UNKNOWN_OUTCOME: &str = "The command may have run. Reads are safe to repeat, and a keyed command is re-run with the same --idempotency-key; createAgent takes no key, so check listAgents first. Project, goal, epic, task, task type, dependency and plan-selection commands do not replay yet, so check their state first.";
+const UNKNOWN_OUTCOME: &str = "The command may have run. Reads are safe to repeat, and a keyed command is re-run with the same --idempotency-key; createAgent takes no key, so check listAgents first.";
 const UNREADABLE: &str = "The daemon accepted the command but its reply could not be read; read the resource again before retrying.";
 
 /// Why a command did not succeed; each maps to one exit code of the plan/09 table.
