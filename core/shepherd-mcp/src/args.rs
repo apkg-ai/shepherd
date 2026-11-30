@@ -36,6 +36,11 @@ impl<'a> Args<'a> {
 
     /// An optional argument; `null` counts as absent.
     pub fn opt<T: DeserializeOwned>(&self, name: &str) -> Result<Option<T>, Failure> {
+        debug_assert!(
+            self.def.accepts(name),
+            "{} reads `{name}`, which its schema lacks",
+            self.def.tool.name
+        );
         match self.values.get(name) {
             None | Some(Value::Null) => Ok(None),
             Some(value) => strict::from_value(value.clone())

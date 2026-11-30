@@ -203,7 +203,7 @@ pub const TOOLS: [Entry; 40] = [
     unreplayed_destructive(
         Op::Epics(EpicTool::BlockEpic),
         "blockEpic",
-        "Block an epic with a reason. Only the owner can unblock it.",
+        "Block an epic with a reason; every claim beneath it is revoked. Only the owner can unblock it.",
     ),
     read(
         Op::Epics(EpicTool::GetEpicGraph),

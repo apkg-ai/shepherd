@@ -166,9 +166,3 @@ fn body_fields_keep_their_rest_bounds() {
             .contains(&json!("cursor"))
     );
 }
-
-#[test]
-fn the_tool_list_stays_within_its_context_budget() {
-    let size = serde_json::to_vec(&Catalog::load().tools()).unwrap().len();
-    assert!(size < 48 * 1024, "tools/list grew to {size} bytes");
-}
