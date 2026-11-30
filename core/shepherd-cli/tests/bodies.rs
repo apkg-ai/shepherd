@@ -24,3 +24,46 @@ async fn bodies_read_from_stdin_with_a_dash() {
         "{failure}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn bodies_with_fields_outside_the_contract_are_refused_before_sending() {
+    let w = World::start().await;
+    let typo = w.body(&json!({ "name": "P", "descripton": "typo" }));
+    let failure = w
+        .cmd(&format!(
+            "api createProject --body-file {typo} --idempotency-key {}",
+            key()
+        ))
+        .await
+        .local(2);
+    assert!(
+        failure["detail"].as_str().unwrap().contains("`descripton`"),
+        "{failure}"
+    );
+
+    let settings = json!({
+        "proposal_gate": true,
+        "planning_required": false,
+        "plan_review": "human",
+        "work_review": "human",
+        "review_quorum": 2,
+    });
+    let nested = w.body(&json!({ "name": "P", "settings": settings }));
+    let failure = w
+        .cmd(&format!(
+            "api createProject --body-file {nested} --idempotency-key {}",
+            key()
+        ))
+        .await
+        .local(2);
+    assert!(
+        failure["detail"]
+            .as_str()
+            .unwrap()
+            .contains("`settings.review_quorum`"),
+        "{failure}"
+    );
+
+    let projects = w.cmd("api listProjects").await.json();
+    assert!(projects["items"].as_array().unwrap().is_empty());
+}
