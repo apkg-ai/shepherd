@@ -26,7 +26,7 @@ pub mod types {
     pub use crate::secrets::{AgentToken, BrowserSession, ClaimGrant, SessionLogin};
 }
 pub use streaming::{EventStream, EventStreamItem};
-pub use transport::{CallOptions, DEFAULT_BASE_URL, Secret, load_token_file};
+pub use transport::{CallOptions, DEFAULT_BASE_URL, Secret, load_token_file, read_private_file};
 
 use transport::{OpKind, Transport};
 

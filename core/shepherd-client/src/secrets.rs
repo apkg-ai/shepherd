@@ -27,7 +27,7 @@ pub struct BrowserSession {
     pub expires_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionLogin {
     #[serde(serialize_with = "expose")]
     pub owner_token: Secret,
