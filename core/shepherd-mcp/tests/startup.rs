@@ -65,3 +65,12 @@ async fn unreachable_or_remote_daemon_refuses_startup() {
     let exit = refused("http://example.test:7437", &agent.token).await;
     refusal(&exit, 2, "client usage error");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_daemon_in_diagnostic_mode_refuses_startup() {
+    let w = World::start().await;
+    let agent = w.agent("executor").await;
+    let diagnostic = shepherd_server::testing::spawn_diagnostic("migration failed").await;
+    let exit = refused(&diagnostic, &agent.token).await;
+    refusal(&exit, 7, "503");
+}

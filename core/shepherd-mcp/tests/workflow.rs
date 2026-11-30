@@ -202,7 +202,7 @@ async fn planning_handoff_with_planner_reviewer_and_executor_processes() {
         (&json!("done"), &json!("complete"))
     );
     for mcp in [planner, reviewer, executor] {
-        assert_eq!(mcp.close().await.code, 0);
+        mcp.finish().await;
     }
 }
 
@@ -231,4 +231,5 @@ async fn claim_expires_without_renewal() {
         .await
         .problem("lease_invalid");
     assert!(w.sessions(p, task).await.is_empty());
+    mcp.finish().await;
 }

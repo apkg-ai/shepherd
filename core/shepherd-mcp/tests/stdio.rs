@@ -72,7 +72,7 @@ async fn discover_then_stateless_list_and_call() {
     assert_eq!(called.0["resultType"], "complete");
     let rest = w.rest(&agent).get_task(seed.project, task).await.unwrap();
     assert_eq!(called.ok(), to_json(rest));
-    assert_eq!(mcp.close().await.code, 0);
+    mcp.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -84,7 +84,7 @@ async fn a_request_without_protocol_metadata_is_refused_until_one_has_it() {
     assert_eq!(refused["error"]["code"], -32602, "{refused}");
     mcp.send_metadata();
     assert_eq!(mcp.tools().await.len(), 40);
-    assert_eq!(mcp.close().await.code, 0);
+    mcp.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -143,7 +143,7 @@ async fn an_unknown_tool_is_a_protocol_error() {
         assert_eq!(frame["error"]["code"], -32602, "{frame}");
         assert!(frame.get("result").is_none());
     }
-    assert_eq!(mcp.close().await.code, 0);
+    mcp.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -202,5 +202,5 @@ async fn eight_calls_fill_the_slots_and_cancelling_them_sends_nothing() {
         .await
         .expect("cancelled calls release their slots");
     assert_eq!(frame["result"]["isError"], false, "{frame}");
-    assert_eq!(mcp.close().await.code, 0);
+    mcp.finish().await;
 }

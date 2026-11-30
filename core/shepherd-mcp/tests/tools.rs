@@ -54,6 +54,7 @@ async fn secret_and_identity_fields_are_refused_before_sending() {
         w.get_task(seed.project, task).await,
     );
     assert_eq!(before, after, "a refused call changes nothing");
+    mcp.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -74,6 +75,7 @@ async fn stale_revision_is_is_error_with_the_problem() {
         .problem("revision_conflict");
     assert_eq!(problem["status"], 412);
     assert_eq!(w.get_task(seed.project, task).await, before);
+    mcp.finish().await;
 }
 
 /// The same claim attempted through MCP and straight through the REST client.
@@ -136,6 +138,7 @@ async fn self_review_problem_matches_rest() {
     let (through_mcp, rest) = both_ways(&w, &mut mcp, &planner, arguments).await;
     assert_eq!(through_mcp["code"], "producer_cannot_review");
     same_problem(&through_mcp, &rest);
+    mcp.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -161,6 +164,8 @@ async fn human_policy_review_by_agent_matches_rest() {
         .await;
     let (through_mcp, rest) = both_ways(&w, &mut mcp, &reviewer, arguments).await;
     same_problem(&through_mcp, &rest);
+    doer.finish().await;
+    mcp.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -258,6 +263,7 @@ async fn a_released_claim_forgets_its_lease() {
         .await
         .refused();
     assert!(detail.contains("holds no lease"), "{detail}");
+    mcp.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -295,6 +301,7 @@ async fn unknown_claim_handle_is_in_band_with_recovery_hint() {
         .refused();
     assert!(detail.contains("is not in project"), "{detail}");
     assert_eq!(w.history(other.project).await, before);
+    mcp.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -310,7 +317,7 @@ async fn replayed_claim_reattaches_after_restart() {
         .await
         .ok();
     let claim = uuid(&grant["claim"]);
-    assert_eq!(first.close().await.code, 0);
+    first.finish().await;
 
     let mut second = w.mcp(&agent).await;
     let renew = json!({ "project_id": p, "claim_id": claim, "idempotency_key": key() });
@@ -322,6 +329,7 @@ async fn replayed_claim_reattaches_after_restart() {
     let replayed = second.get("shepherd_claim_task", arguments).await;
     assert_eq!(replayed, grant, "the daemon replays the stored grant");
     second.get("shepherd_renew_claim", renew).await;
+    second.finish().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -372,6 +380,7 @@ async fn lost_reply_is_unknown_outcome_and_keyed_retry_does_not_duplicate() {
         "four lost attempts and a retry made one session"
     );
     assert_eq!(sessions[0]["id"], session["id"]);
+    mcp.finish().await;
 }
 
 /// Every tool, given schema-valid arguments, reaches the daemon: a response or a Problem,
@@ -414,6 +423,7 @@ async fn every_tool_reaches_the_daemon() {
             }
         }
     }
+    mcp.finish().await;
 }
 
 /// A minimal value of a property schema.

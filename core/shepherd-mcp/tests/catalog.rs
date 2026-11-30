@@ -8,7 +8,7 @@ use common::{World, adapter_map, contract, samples};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-/// Measured at 26,841 bytes when the 40 tools landed; growth past this needs a reason.
+/// Measured at 26,876 bytes when the 40 tools landed; growth past this needs a reason.
 const TOOLS_LIST_BUDGET: usize = 28 * 1024;
 
 async fn listed() -> (Vec<Value>, usize) {
@@ -17,7 +17,7 @@ async fn listed() -> (Vec<Value>, usize) {
     let mut mcp = w.mcp(&agent).await;
     let tools = mcp.tools().await;
     let bytes = mcp.transcript.last().unwrap().len();
-    assert_eq!(mcp.close().await.code, 0);
+    mcp.finish().await;
     (tools, bytes)
 }
 

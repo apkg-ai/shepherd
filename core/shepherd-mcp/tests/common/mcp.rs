@@ -158,6 +158,17 @@ impl Mcp {
         )
     }
 
+    /// Ends the session cleanly: exit 0, nothing more on stdout, nothing on stderr. A process
+    /// killed on drop instead never writes its coverage profile.
+    pub async fn finish(self) {
+        let exit = self.close().await;
+        assert_eq!(
+            (exit.code, exit.stdout.as_str(), exit.stderr.as_str()),
+            (0, "", ""),
+            "{exit:?}"
+        );
+    }
+
     /// Closes stdin and waits for the process to exit by itself.
     pub async fn close(mut self) -> Exit {
         drop(self.stdin.take());
