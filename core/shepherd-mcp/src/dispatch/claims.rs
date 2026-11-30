@@ -74,9 +74,7 @@ pub async fn call(
             let opts = args
                 .keyed()?
                 .lease_token(leases.lease(project_id, claim_id)?);
-            let claim = client.release_claim(project_id, claim_id, &opts).await?;
-            leases.forget(claim_id);
-            json(claim)
+            json(client.release_claim(project_id, claim_id, &opts).await?)
         }
         ClaimTool::ReportClaim => {
             let body: ReportInput = args.body()?;
@@ -84,11 +82,11 @@ pub async fn call(
             let opts = args
                 .keyed()?
                 .lease_token(leases.lease(project_id, claim_id)?);
-            let session = client
-                .report_claim(project_id, claim_id, &body, &opts)
-                .await?;
-            leases.forget(claim_id);
-            json(session)
+            json(
+                client
+                    .report_claim(project_id, claim_id, &body, &opts)
+                    .await?,
+            )
         }
         ClaimTool::ListTaskSessions => json(
             client

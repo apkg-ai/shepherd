@@ -218,17 +218,6 @@ async fn claim_results_never_carry_the_lease_the_server_holds() {
     assert!(renewed["expires_at"].as_str() > grant["claim"]["expires_at"].as_str());
     let session = mcp.handoff(p, task, claim).await;
     assert_eq!(session["claim_id"], json!(claim), "{session}");
-    let detail = mcp
-        .call(
-            "shepherd_renew_claim",
-            json!({ "project_id": p, "claim_id": claim, "idempotency_key": key() }),
-        )
-        .await
-        .refused();
-    assert!(
-        detail.contains("holds no lease"),
-        "a report ends the lease: {detail}"
-    );
 
     let transcript = mcp.transcript.join("\n");
     assert!(
@@ -240,29 +229,33 @@ async fn claim_results_never_carry_the_lease_the_server_holds() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_released_claim_forgets_its_lease() {
+async fn an_ended_claim_still_replays_a_same_key_retry() {
     let w = World::start().await;
     let agent = w.agent("executor").await;
     let (seed, task) = w.seed().await;
     let p = seed.project;
     let mut mcp = w.mcp(&agent).await;
-    let claim = uuid(&mcp.claim(p, task, "execute", json!({})).await.ok()["claim"]);
 
-    let released = mcp
-        .get(
-            "shepherd_release_claim",
-            json!({ "project_id": p, "claim_id": claim, "idempotency_key": key() }),
-        )
-        .await;
+    // Each retry stands for a reply the client lost after this server returned it.
+    let claim = uuid(&mcp.claim(p, task, "execute", json!({})).await.ok()["claim"]);
+    let release = json!({ "project_id": p, "claim_id": claim, "idempotency_key": key() });
+    let released = mcp.get("shepherd_release_claim", release.clone()).await;
     assert_eq!(released["status"], "released");
-    let detail = mcp
-        .call(
-            "shepherd_release_claim",
-            json!({ "project_id": p, "claim_id": claim, "idempotency_key": key() }),
-        )
-        .await
-        .refused();
-    assert!(detail.contains("holds no lease"), "{detail}");
+    assert_eq!(mcp.get("shepherd_release_claim", release).await, released);
+
+    let claim = uuid(&mcp.claim(p, task, "execute", json!({})).await.ok()["claim"]);
+    let report = mcp.handoff_args(p, task, claim).await;
+    let session = mcp.get("shepherd_report_claim", report.clone()).await;
+    assert_eq!(mcp.get("shepherd_report_claim", report).await, session);
+    assert_eq!(w.sessions(p, task).await.len(), 1);
+
+    // A new command on an ended claim is the daemon's to refuse.
+    mcp.call(
+        "shepherd_renew_claim",
+        json!({ "project_id": p, "claim_id": claim, "idempotency_key": key() }),
+    )
+    .await
+    .problem("lease_invalid");
     mcp.finish().await;
 }
 

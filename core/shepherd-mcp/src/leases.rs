@@ -7,7 +7,8 @@ use uuid::Uuid;
 use crate::result::Failure;
 
 /// The leases of claims this process made. Tools name a claim by id; the token itself
-/// never reaches the model (plan/12: no tokens in MCP tool arguments).
+/// never reaches the model (plan/12: no tokens in MCP tool arguments). A lease outlives its
+/// claim, so a same-key retry of release or report still reaches the daemon's stored result.
 #[derive(Default)]
 pub struct Leases(Mutex<HashMap<Uuid, Held>>);
 
@@ -28,13 +29,9 @@ impl Leases {
                 "claim {claim_id} is not in project {project_id}"
             ))),
             None => Err(Failure::Refused(format!(
-                "this server holds no lease for claim {claim_id}; it lapses at its expiry. If you made the claim before this server restarted, repeat shepherd_claim_task with the same idempotency_key and arguments to recover its lease."
+                "this server holds no lease for claim {claim_id}. If you made the claim before this server restarted and it has not expired, repeat shepherd_claim_task with the same idempotency_key and arguments to recover its lease; once it has expired, claim the task again with a new idempotency_key."
             ))),
         }
-    }
-
-    pub fn forget(&self, claim_id: Uuid) {
-        self.map().remove(&claim_id);
     }
 
     /// A panic elsewhere never leaves the map half-written, so a poisoned lock is still usable.
