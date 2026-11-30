@@ -11,6 +11,8 @@ pub mod logging;
 mod middleware;
 pub mod shutdown;
 pub mod sweeper;
+#[cfg(feature = "test-support")]
+pub mod testing;
 
 use std::path::Path;
 use std::sync::Arc;

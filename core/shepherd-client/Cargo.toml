@@ -19,10 +19,8 @@ tracing = "=0.1.44"
 uuid = { version = "1.29.3", features = ["serde"] }
 
 [dev-dependencies]
-axum = "0.8.9"
-# test-support exposes the TestClock/StoreOptions fixtures; never in release builds.
-shepherd-core = { path = "../shepherd-core", features = ["test-support"] }
-shepherd-server = { path = "../shepherd-server" }
+# test-support exposes the live loopback daemon fixture; never in release builds.
+shepherd-server = { path = "../shepherd-server", features = ["test-support"] }
 tempfile = "3"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net", "io-util", "time"] }
 uuid = { version = "1.29.3", features = ["serde", "v7"] }
