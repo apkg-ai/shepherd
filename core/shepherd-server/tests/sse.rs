@@ -372,13 +372,13 @@ async fn sse_revoked_actor_closes_on_heartbeat_recheck() {
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
 
-    // The next heartbeat recheck notices the revocation and closes.
-    tokio::time::pause();
-    let mut frames = 0;
-    while stream.next_frame().await.is_some() {
-        frames += 1;
-        assert!(frames < 50, "stream must close after the recheck");
-    }
+    // Real time, as in the heartbeat test above: a paused clock races the recheck's SQLite IO.
+    // The first recheck runs 15s in; the second heartbeat would only come at 30s.
+    tokio::time::timeout(Duration::from_secs(25), async {
+        while stream.next_frame().await.is_some() {}
+    })
+    .await
+    .expect("the first heartbeat recheck closes the stream");
 }
 
 #[tokio::test]
