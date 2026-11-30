@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod aliases;
 mod cli;
 mod context;
 mod events;
@@ -31,7 +32,13 @@ pub async fn run(cli: Cli) -> u8 {
 
 async fn execute(cli: Cli) -> Result<(), Failure> {
     let mut cx = Context::new(&cli.global)?;
-    let Command::Api { op } = cli.command;
-    let reply = op.run(&mut cx).await?;
+    let reply = match cli.command {
+        Command::Api { op } => op.run(&mut cx).await,
+        Command::Work { command } => command.run(&mut cx).await,
+        Command::Task { command } => command.run(&mut cx).await,
+        Command::Claim { command } => command.run(&mut cx).await,
+        Command::Document { command } => command.run(&mut cx).await,
+        Command::Submission { command } => command.run(&mut cx).await,
+    }?;
     output::emit(reply, &mut cx, cli.global.json).await
 }

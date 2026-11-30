@@ -114,3 +114,49 @@ fn no_database_crate_is_reachable_from_the_cli() {
         assert!(!reachable.contains(database), "{database} is reachable");
     }
 }
+
+/// `| shepherd work list | listWork | … |` rows of the plan/09 alias table.
+fn planned_aliases() -> BTreeMap<String, String> {
+    let plan =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../plan/09-cli.md"))
+            .unwrap();
+    let table = plan
+        .split("## Ergonomic aliases")
+        .nth(1)
+        .and_then(|rest| rest.split("\n## ").next())
+        .unwrap();
+    table
+        .lines()
+        .filter_map(|line| {
+            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+            let alias = cells.get(1)?.strip_prefix("shepherd ")?;
+            Some((alias.to_string(), cells[2].to_string()))
+        })
+        .collect()
+}
+
+#[test]
+fn aliases_are_the_plan_09_table_and_name_their_operation() {
+    let mut cli = Cli::command();
+    cli.build();
+    let mut built = BTreeMap::new();
+    for group in cli.get_subcommands() {
+        if matches!(group.get_name(), "api" | "help") {
+            continue;
+        }
+        for alias in group.get_subcommands().filter(|c| c.get_name() != "help") {
+            let about = alias.get_about().unwrap().to_string();
+            let op = about
+                .rsplit_once('(')
+                .and_then(|(_, op)| op.strip_suffix(')'))
+                .unwrap_or_else(|| panic!("{about}: does not end in (operationId)"));
+            let name = format!("{} {}", group.get_name(), alias.get_name());
+            built.insert(name, op.to_string());
+        }
+    }
+    let planned = planned_aliases();
+    assert_eq!(planned.len(), 9, "{planned:?}");
+    assert_eq!(built, planned);
+    let served = contract::served();
+    assert!(built.values().all(|op| served.contains(op)), "{built:?}");
+}

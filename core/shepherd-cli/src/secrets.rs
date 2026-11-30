@@ -54,9 +54,11 @@ impl Drop for Reserved {
     }
 }
 
-/// What claimant commands need from a lease record: the token for X-Lease-Token.
+/// What claimant commands need from a lease record: the claim's path ids and X-Lease-Token.
 #[derive(Deserialize)]
 pub struct Lease {
+    pub project_id: Uuid,
+    pub claim_id: Uuid,
     pub lease_token: Secret,
 }
 

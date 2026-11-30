@@ -1,9 +1,9 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
 use serde_json::json;
-use shepherd_client::types::ClaimInputPhase;
-use shepherd_client::{ListClaimsQuery, ListWorkQuery, PageQuery};
+use shepherd_client::types::{ClaimInput, ClaimInputPhase};
+use shepherd_client::{CallOptions, ListClaimsQuery, ListWorkQuery, PageQuery};
 use uuid::Uuid;
 
 use super::args::{Body, Guarded, Keyed, Leased, Page, wire};
@@ -149,12 +149,16 @@ impl ClaimOps {
                 guarded,
                 save_lease,
             } => {
-                let lease_file = Reserved::create(&save_lease)?;
-                let grant = client
-                    .claim_task(project_id, task_id, &body.read()?, &guarded.opts())
-                    .await?;
-                lease_file.fill(&lease_record(project_id, &grant))?;
-                Reply::of(json!({ "claim": grant.claim, "context": grant.context }))
+                let input = body.read()?;
+                claim_task(
+                    cx,
+                    project_id,
+                    task_id,
+                    &input,
+                    &guarded.opts(),
+                    &save_lease,
+                )
+                .await
             }
             Self::ListClaims {
                 project_id,
@@ -234,4 +238,22 @@ impl ClaimOps {
             ),
         }
     }
+}
+
+/// Reserves the lease file first, so an existing path fails before the task is claimed.
+pub async fn claim_task(
+    cx: &Context,
+    project_id: Uuid,
+    task_id: Uuid,
+    input: &ClaimInput,
+    opts: &CallOptions,
+    save_lease: &Path,
+) -> Result<Reply, Failure> {
+    let lease_file = Reserved::create(save_lease)?;
+    let grant = cx
+        .client
+        .claim_task(project_id, task_id, input, opts)
+        .await?;
+    lease_file.fill(&lease_record(project_id, &grant))?;
+    Reply::of(json!({ "claim": grant.claim, "context": grant.context }))
 }

@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand};
 use shepherd_client::DEFAULT_BASE_URL;
 
+use crate::aliases;
 use crate::ops::Op;
 
 /// Command-line client for the local shepherd daemon.
@@ -41,5 +42,30 @@ pub enum Command {
     Api {
         #[command(subcommand)]
         op: Op,
+    },
+    /// Find claimable work.
+    Work {
+        #[command(subcommand)]
+        command: aliases::Work,
+    },
+    /// Read, inspect and claim a task.
+    Task {
+        #[command(subcommand)]
+        command: aliases::Task,
+    },
+    /// Renew, release or report a held claim through its lease file.
+    Claim {
+        #[command(subcommand)]
+        command: aliases::Claim,
+    },
+    /// Append to a document.
+    Document {
+        #[command(subcommand)]
+        command: aliases::Document,
+    },
+    /// Review a submission.
+    Submission {
+        #[command(subcommand)]
+        command: aliases::Submission,
     },
 }

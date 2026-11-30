@@ -20,6 +20,7 @@ tokio = { version = "1.54.1", default-features = false, features = ["macros", "r
 uuid = { version = "1.29.3", features = ["serde"] }
 
 [dev-dependencies]
+chrono = { version = "0.4.45", default-features = false }
 # test-support exposes the live loopback daemon fixture; never in release builds.
 shepherd-server = { path = "../shepherd-server", features = ["test-support"] }
 tempfile = "3"

@@ -1,16 +1,16 @@
 //! `shepherd api <operationId>`: one subcommand per served operation, grouped like the contract tags.
 
-mod args;
-mod claims;
+pub mod args;
+pub mod claims;
 mod dependencies;
-mod documents;
+pub mod documents;
 mod epics;
 mod history;
 mod identity;
 mod projects;
-mod reviews;
+pub mod reviews;
 mod task_types;
-mod tasks;
+pub mod tasks;
 
 use clap::Subcommand;
 
