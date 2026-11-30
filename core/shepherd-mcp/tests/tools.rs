@@ -326,6 +326,45 @@ async fn replayed_claim_reattaches_after_restart() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_hierarchy_command_replays_a_same_key_retry_after_a_lost_reply() {
+    let w = World::relayed().await;
+    let agent = w.agent("planner").await;
+    let (seed, _) = w.seed().await;
+    let p = seed.project;
+    let mut mcp = w.mcp(&agent).await;
+    let create = json!({ "project_id": p, "epic_id": seed.epic, "idempotency_key": key(),
+                         "title": "Split the parser", "type_key": "code" });
+
+    w.relay().set(Reply::Cut);
+    let lost = mcp.call("shepherd_create_task", create.clone()).await.err();
+    assert_eq!(lost["unknown_outcome"], true, "{lost}");
+    assert!(
+        lost["detail"]
+            .as_str()
+            .unwrap()
+            .contains("same idempotency_key"),
+        "{lost}"
+    );
+
+    w.relay().set(Reply::Pass);
+    let created = mcp.get("shepherd_create_task", create).await;
+    let tasks = to_json(w.owner.list_tasks(p, &Default::default()).await.unwrap());
+    let named: Vec<&Value> = tasks["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|task| task["title"] == "Split the parser")
+        .collect();
+    assert_eq!(
+        named.len(),
+        1,
+        "four lost attempts and a retry made one task"
+    );
+    assert_eq!(named[0]["id"], created["id"]);
+    mcp.finish().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn lost_reply_is_unknown_outcome_and_keyed_retry_does_not_duplicate() {
     let w = World::relayed().await;
     let agent = w.agent("executor").await;

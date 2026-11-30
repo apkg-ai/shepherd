@@ -97,8 +97,6 @@ pub struct Entry {
     pub op: Op,
     pub operation_id: &'static str,
     pub effect: Effect,
-    /// A retry with the same idempotency key returns the stored result instead of running again.
-    pub replays: bool,
     pub description: &'static str,
 }
 
@@ -107,7 +105,6 @@ const fn read(op: Op, operation_id: &'static str, description: &'static str) -> 
         op,
         operation_id,
         effect: Effect::Read,
-        replays: true,
         description,
     }
 }
@@ -117,18 +114,6 @@ const fn write(op: Op, operation_id: &'static str, description: &'static str) ->
         op,
         operation_id,
         effect: Effect::Write,
-        replays: true,
-        description,
-    }
-}
-
-/// Hierarchy-family commands re-run on a same-key retry until #99 lands; then make them `write`.
-const fn unreplayed(op: Op, operation_id: &'static str, description: &'static str) -> Entry {
-    Entry {
-        op,
-        operation_id,
-        effect: Effect::Write,
-        replays: false,
         description,
     }
 }
@@ -138,19 +123,7 @@ const fn destructive(op: Op, operation_id: &'static str, description: &'static s
         op,
         operation_id,
         effect: Effect::Destructive,
-        replays: true,
         description,
-    }
-}
-
-const fn unreplayed_destructive(
-    op: Op,
-    operation_id: &'static str,
-    description: &'static str,
-) -> Entry {
-    Entry {
-        effect: Effect::Destructive,
-        ..unreplayed(op, operation_id, description)
     }
 }
 
@@ -185,7 +158,7 @@ pub const TOOLS: [Entry; 40] = [
         "listEpics",
         "List a project's epics, optionally for one goal or status.",
     ),
-    unreplayed(
+    write(
         Op::Epics(EpicTool::CreateEpic),
         "createEpic",
         "Create an epic in a goal, within the project's proposal policy.",
@@ -195,12 +168,12 @@ pub const TOOLS: [Entry; 40] = [
         "getEpic",
         "Show an epic with its revision.",
     ),
-    unreplayed(
+    write(
         Op::Epics(EpicTool::UpdateEpic),
         "updateEpic",
         "Edit an epic's title or description; expected_revision is the revision you read.",
     ),
-    unreplayed_destructive(
+    destructive(
         Op::Epics(EpicTool::BlockEpic),
         "blockEpic",
         "Block an epic with a reason; every claim beneath it is revoked. Only the owner can unblock it.",
@@ -215,7 +188,7 @@ pub const TOOLS: [Entry; 40] = [
         "listTasks",
         "List a project's tasks, optionally by epic, status, phase or type.",
     ),
-    unreplayed(
+    write(
         Op::Tasks(TaskTool::CreateTask),
         "createTask",
         "Create a task in an epic, within the project's proposal policy.",
@@ -225,12 +198,12 @@ pub const TOOLS: [Entry; 40] = [
         "getTask",
         "Show a task with its revision, phase and eligibility reasons.",
     ),
-    unreplayed(
+    write(
         Op::Tasks(TaskTool::UpdateTask),
         "updateTask",
         "Edit a task's text, type or policies; expected_revision is the revision you read.",
     ),
-    unreplayed_destructive(
+    destructive(
         Op::Tasks(TaskTool::BlockTask),
         "blockTask",
         "Block a task with a reason; active claims are revoked. Only the owner can unblock it.",
@@ -245,7 +218,7 @@ pub const TOOLS: [Entry; 40] = [
         "listDependencies",
         "List dependency edges, optionally within one goal or epic.",
     ),
-    unreplayed(
+    write(
         Op::Dependencies(DependencyTool::CreateDependency),
         "createDependency",
         "Add a dependency edge: the dependent waits for the prerequisite. Cycles are rejected.",
@@ -320,7 +293,7 @@ pub const TOOLS: [Entry; 40] = [
         "getDocumentRevision",
         "Show one document revision.",
     ),
-    unreplayed(
+    write(
         Op::Documents(DocumentTool::SelectTaskPlan),
         "selectTaskPlan",
         "Select a plan document revision for a task; expected_revision is the task revision you read.",

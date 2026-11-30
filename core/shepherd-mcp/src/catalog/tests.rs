@@ -64,7 +64,7 @@ fn annotations_state_every_hint_a_client_would_otherwise_default() {
                     Some(effect == Effect::Destructive),
                     "{name}"
                 );
-                assert_eq!(hints.idempotent_hint, Some(def.entry.replays), "{name}");
+                assert_eq!(hints.idempotent_hint, Some(true), "{name}");
             }
         }
     }

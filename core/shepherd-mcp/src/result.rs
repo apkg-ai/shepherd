@@ -56,13 +56,10 @@ pub fn failure(failure: Failure, entry: &Entry) -> CallToolResult {
 }
 
 fn retry(entry: &Entry) -> &'static str {
-    match (entry.effect, entry.replays) {
-        (Effect::Read, _) => "Reading is safe to repeat.",
-        (_, true) => {
+    match entry.effect {
+        Effect::Read => "Reading is safe to repeat.",
+        Effect::Write | Effect::Destructive => {
             "The command may have run: repeat this call with the same idempotency_key and arguments, and the daemon returns the stored result instead of running it twice."
-        }
-        (_, false) => {
-            "The command may have run, and it does not replay a stored result yet (#99): read the resource to see whether it took effect before repeating it."
         }
     }
 }

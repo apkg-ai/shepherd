@@ -103,7 +103,8 @@ fn build(contract: &Value, entry: &'static Entry, operation: &Value) -> ToolDef 
         effect => ToolAnnotations::new()
             .read_only(false)
             .destructive(effect == Effect::Destructive)
-            .idempotent(entry.replays),
+            // Every mutation takes an idempotency key, and the daemon replays a same-key retry.
+            .idempotent(true),
     }
     .open_world(false);
     let mut tool = Tool::new(
