@@ -229,12 +229,10 @@ pub async fn refused(url: &str, token: &Path) -> Exit {
         .spawn()
         .unwrap();
     let mut stdout = String::new();
-    child
-        .stdout
-        .take()
-        .unwrap()
-        .read_to_string(&mut stdout)
+    let mut pipe = child.stdout.take().unwrap();
+    tokio::time::timeout(PATIENCE, pipe.read_to_string(&mut stdout))
         .await
+        .expect("a refused start exits; this one is serving")
         .unwrap();
     exit(&mut child, stdout).await
 }
