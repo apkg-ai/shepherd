@@ -173,10 +173,14 @@ impl Mcp {
     pub async fn close(mut self) -> Exit {
         drop(self.stdin.take());
         let mut stdout = String::new();
-        while let Some(line) = self.stdout.next_line().await.unwrap() {
-            stdout.push_str(&line);
-            stdout.push('\n');
-        }
+        tokio::time::timeout(PATIENCE, async {
+            while let Some(line) = self.stdout.next_line().await.unwrap() {
+                stdout.push_str(&line);
+                stdout.push('\n');
+            }
+        })
+        .await
+        .expect("stdout closes within 30s of stdin");
         exit(&mut self.child, stdout).await
     }
 }

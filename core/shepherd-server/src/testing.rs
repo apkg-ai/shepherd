@@ -11,6 +11,7 @@ use shepherd_core::storage::{Store, open, testing};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::watch;
 
 use crate::{AppState, AuthConfig, router};
 
@@ -86,6 +87,8 @@ pub async fn spawn_diagnostic(reason: &str) -> String {
 #[derive(Clone, Default)]
 pub struct Relay {
     mode: Arc<AtomicU8>,
+    /// How many connections [`Reply::Stall`] holds.
+    stalled: Arc<watch::Sender<usize>>,
 }
 
 /// What the relay does with the daemon's replies; requests always reach the daemon and run.
@@ -95,13 +98,23 @@ pub enum Reply {
     Pass,
     /// Drops the reply with the connection: an outcome the client never sees.
     Cut,
-    /// Discards the reply but keeps the connection open, so the call stays in flight.
+    /// Discards the reply and everything after it on its connection, which stays open, so
+    /// the call stays in flight whatever mode is set later.
     Stall,
 }
 
 impl Relay {
     pub fn set(&self, reply: Reply) {
         self.mode.store(reply as u8, Ordering::SeqCst);
+    }
+
+    /// Waits until [`Reply::Stall`] holds the replies of `calls` calls.
+    pub async fn stalled(&self, calls: usize) {
+        self.stalled
+            .subscribe()
+            .wait_for(|held| *held >= calls)
+            .await
+            .expect("the relay keeps its sender");
     }
 
     fn reply(&self) -> Reply {
@@ -127,6 +140,7 @@ impl Relay {
     async fn pipe(&self, mut client: TcpStream, mut upstream: TcpStream) {
         let mut request = [0u8; 16 * 1024];
         let mut reply = [0u8; 16 * 1024];
+        let mut held = false;
         loop {
             tokio::select! {
                 read = client.read(&mut request) => match read {
@@ -135,11 +149,18 @@ impl Relay {
                         return;
                     },
                 },
-                read = upstream.read(&mut reply) => match (read, self.reply()) {
-                    (Ok(0) | Err(_), _) | (Ok(_), Reply::Cut) => return,
-                    (Ok(_), Reply::Stall) => {}
-                    (Ok(n), Reply::Pass) => if client.write_all(&reply[..n]).await.is_err() {
-                        return;
+                read = upstream.read(&mut reply) => match read {
+                    Ok(0) | Err(_) => return,
+                    Ok(_) if held => {}
+                    Ok(n) => match self.reply() {
+                        Reply::Pass => if client.write_all(&reply[..n]).await.is_err() {
+                            return;
+                        },
+                        Reply::Cut => return,
+                        Reply::Stall => {
+                            held = true;
+                            self.stalled.send_modify(|count| *count += 1);
+                        }
                     },
                 },
             }

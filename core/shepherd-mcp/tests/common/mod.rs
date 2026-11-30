@@ -4,10 +4,12 @@
 mod flow;
 pub mod mcp;
 
+use std::fs::Permissions;
 use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -65,13 +67,20 @@ impl World {
         self.relay.as_ref().expect("a relayed world")
     }
 
+    /// Waits until the relay holds the replies of `calls` calls.
+    pub async fn stalled(&self, calls: usize) {
+        tokio::time::timeout(Duration::from_secs(30), self.relay().stalled(calls))
+            .await
+            .expect("the stalled calls reach the daemon within 30s");
+    }
+
     /// A fresh, not yet existing scratch path ending in `name`.
     pub fn path(&self, name: &str) -> PathBuf {
         let n = self.files.fetch_add(1, Ordering::Relaxed);
         self.scratch.path().join(format!("{n}-{name}"))
     }
 
-    /// Writes `contents` to a fresh scratch file with the given mode.
+    /// Writes `contents` to a fresh scratch file with exactly the given mode.
     pub fn file(&self, name: &str, contents: &str, mode: u32) -> PathBuf {
         let path = self.path(name);
         let mut file = std::fs::OpenOptions::new()
@@ -80,6 +89,8 @@ impl World {
             .mode(mode)
             .open(&path)
             .unwrap();
+        // The umask narrows the creation mode; a deliberately shared fixture must stay shared.
+        file.set_permissions(Permissions::from_mode(mode)).unwrap();
         file.write_all(contents.as_bytes()).unwrap();
         path
     }

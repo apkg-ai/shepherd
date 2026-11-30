@@ -159,7 +159,7 @@ async fn stdin_eof_drains_then_cancels_in_flight_calls() {
                 "arguments": { "project_id": seed.project, "task_id": task } }),
     )
     .await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    w.stalled(1).await;
 
     // rmcp gives in-flight handlers 5s to reply after EOF, then cancels them.
     let started = Instant::now();
@@ -187,7 +187,7 @@ async fn eight_calls_fill_the_slots_and_cancelling_them_sends_nothing() {
     for _ in 0..8 {
         stalled.push(mcp.start("tools/call", get.clone()).await);
     }
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    w.stalled(8).await;
     w.relay().set(Reply::Pass);
     let ninth = mcp.start("tools/call", get).await;
     let early = tokio::time::timeout(Duration::from_secs(1), mcp.recv()).await;
