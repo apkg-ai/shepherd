@@ -136,11 +136,37 @@ impl World {
     /// Starts `shepherd --json` without waiting, stdout and stderr piped.
     pub fn spawn_as<S: AsRef<OsStr>>(&self, token: &Path, args: &[S]) -> Child {
         self.record_name(args);
-        command(&self.server.base_url, token, args)
-            .stdout(Stdio::piped())
+        spawn(&self.server.base_url, token, args)
+    }
+
+    /// `shepherd --json` as the owner, unable to write a byte to any file: saving fails after the request.
+    pub async fn capped<S: AsRef<OsStr>>(&self, args: &[S], stdout: Option<&Path>) -> Run {
+        // An ignored SIGXFSZ survives exec, so the size limit surfaces as EFBIG instead of a kill.
+        let mut command = Command::new("sh");
+        command
+            .arg("-c")
+            .arg("trap '' XFSZ; ulimit -f 0; exec \"$@\"")
+            .arg("sh")
+            .arg(BIN)
+            .arg("--url")
+            .arg(&self.server.base_url)
+            .arg("--token-file")
+            .arg(self.owner_token())
+            .arg("--json")
+            .args(args)
+            .env_remove("SHEPHERD_URL")
+            .env_remove("SHEPHERD_TOKEN_FILE")
+            // The limit would also fail an instrumented binary's coverage profile, which then writes to stderr.
+            .env("LLVM_PROFILE_FILE", "/dev/null")
+            .stdin(Stdio::null())
             .stderr(Stdio::piped())
-            .spawn()
-            .unwrap()
+            .kill_on_drop(true);
+        match stdout {
+            Some(path) => command.stdout(std::fs::File::create(path).unwrap()),
+            None => command.stdout(Stdio::piped()),
+        };
+        // `output()` would pipe stdout over the file; `wait_with_output` keeps it.
+        finish(command.spawn().unwrap().wait_with_output()).await
     }
 
     /// Writes a JSON body to a fresh scratch file and returns its path.
@@ -263,6 +289,15 @@ pub fn assert_secret_free(run: &Run, secret: &str) {
 /// `shepherd --url URL --token-file TOKEN --json ARGS…`, isolated from the caller's environment.
 pub async fn run<S: AsRef<OsStr>>(url: &str, token: &Path, args: &[S]) -> Run {
     finish(command(url, token, args).output()).await
+}
+
+/// Starts `shepherd --url URL --token-file TOKEN --json ARGS…`, stdout and stderr piped.
+pub fn spawn<S: AsRef<OsStr>>(url: &str, token: &Path, args: &[S]) -> Child {
+    command(url, token, args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap()
 }
 
 /// `shepherd ARGS…` with no implicit flags.

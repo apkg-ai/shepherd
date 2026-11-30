@@ -31,17 +31,27 @@ impl Reserved {
         })
     }
 
-    pub fn fill(mut self, bytes: &[u8]) -> Result<(), Failure> {
+    /// Runs after the request, so the error says what became of the file for the caller's report.
+    /// A complete file is kept even when its sync fails: it may hold the only copy of a secret.
+    pub fn fill(mut self, bytes: &[u8]) -> Result<(), String> {
         let file = self.file.as_mut().expect("a reservation is filled once");
-        file.write_all(bytes)
-            .and_then(|()| file.sync_all())
-            .map_err(|err| Failure::Usage(format!("{}: {err}", self.path.display())))?;
-        self.file = None;
-        Ok(())
+        if let Err(err) = file.write_all(bytes) {
+            return Err(format!(
+                "{}: {err}; the file was removed",
+                self.path.display()
+            ));
+        }
+        let file = self.file.take().expect("a reservation is filled once");
+        file.sync_all().map_err(|err| {
+            format!(
+                "{}: not synced to disk: {err}; the complete file was kept",
+                self.path.display()
+            )
+        })
     }
 
     /// One secret on one line: the token-file format `--token-file` reads.
-    pub fn fill_secret(self, secret: &Secret) -> Result<(), Failure> {
+    pub fn fill_secret(self, secret: &Secret) -> Result<(), String> {
         self.fill(format!("{}\n", secret.expose()).as_bytes())
     }
 }
@@ -81,3 +91,6 @@ pub fn read_lease(path: &Path) -> Result<Lease, Failure> {
     serde_json::from_str(&raw)
         .map_err(|err| Failure::Usage(format!("lease file {}: {err}", path.display())))
 }
+
+#[cfg(test)]
+mod tests;

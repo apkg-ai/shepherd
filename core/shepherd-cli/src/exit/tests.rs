@@ -66,6 +66,45 @@ fn local_failures_map_to_usage_conflict_and_unknown_outcome() {
     assert_eq!(resync.exit_code(), 5);
     assert_eq!(transport.exit_code(), 6);
     assert_eq!(decode.exit_code(), 6);
+    assert_eq!(Failure::Unsaved("m".into()).exit_code(), 6);
+}
+
+fn unreadable(status: u16) -> Failure {
+    Failure::Client(Error::Decode {
+        status,
+        message: "expected problem+json error body".into(),
+    })
+}
+
+#[test]
+fn unreadable_error_replies_keep_their_status_class() {
+    for (status, code) in [(401, 3), (404, 4), (409, 5), (422, 2), (500, 7), (503, 7)] {
+        let failure = unreadable(status);
+        assert_eq!(failure.exit_code(), code, "status {status}");
+        let message = reported(&failure, false);
+        assert!(!message.contains("accepted"), "{message}");
+    }
+    assert!(reported(&unreadable(200), false).contains("accepted the command"));
+}
+
+#[test]
+fn unsaved_replies_report_that_the_command_ran() {
+    let unsaved = Failure::Unsaved("claim c was granted".into());
+    let report: Value = serde_json::from_str(&reported(&unsaved, true)).unwrap();
+    assert_eq!(
+        report,
+        json!({ "code": "client_output", "detail": "claim c was granted", "unknown_outcome": false })
+    );
+    assert_eq!(reported(&unsaved, false), "error: claim c was granted\n");
+}
+
+#[test]
+fn human_reports_escape_control_characters_but_keep_line_breaks() {
+    let usage = Failure::Usage("body \u{1b}[31m: bad\nnext".into());
+    assert_eq!(
+        reported(&usage, false),
+        "error: body \\u{1b}[31m: bad\nnext\n"
+    );
 }
 
 #[test]

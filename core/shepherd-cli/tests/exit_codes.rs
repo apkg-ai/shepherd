@@ -227,9 +227,8 @@ async fn unreachable_daemons_exit_6_with_the_retry_caveat() {
     assert!(human.stderr.contains("do not replay yet"), "{human:?}");
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn unreadable_success_bodies_exit_6() {
-    let w = World::start().await;
+/// A loopback daemon stand-in that answers every request with `reply`.
+fn scripted(reply: &'static [u8]) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
     std::thread::spawn(move || {
@@ -237,11 +236,18 @@ async fn unreadable_success_bodies_exit_6() {
             let mut stream = stream.unwrap();
             let mut request = [0; 4096];
             let _ = stream.read(&mut request);
-            let _ = stream.write_all(
-                b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 1\r\nconnection: close\r\n\r\n{",
-            );
+            let _ = stream.write_all(reply);
         }
     });
+    url
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn unreadable_success_bodies_exit_6() {
+    let w = World::start().await;
+    let url = scripted(
+        b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 1\r\nconnection: close\r\n\r\n{",
+    );
 
     let failure = run(&url, w.owner_token(), &["api", "getHealth"])
         .await
@@ -256,6 +262,25 @@ async fn unreadable_success_bodies_exit_6() {
         human.stderr.contains("read the resource again"),
         "{human:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn unreadable_error_bodies_keep_their_status_class() {
+    let w = World::start().await;
+    let url = scripted(
+        b"HTTP/1.1 503 Service Unavailable\r\ncontent-type: text/plain\r\ncontent-length: 4\r\nconnection: close\r\n\r\nbusy",
+    );
+
+    let failure = run(&url, w.owner_token(), &["api", "getHealth"])
+        .await
+        .local(7);
+    assert_eq!(failure["unknown_outcome"], false, "{failure}");
+
+    let token = w.owner_token().to_str().unwrap();
+    let human = bare(&["--url", &url, "--token-file", token, "api", "getHealth"]).await;
+    assert_eq!(human.code, 7, "{human:?}");
+    assert!(human.stderr.contains("status 503"), "{human:?}");
+    assert!(!human.stderr.contains("accepted"), "{human:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

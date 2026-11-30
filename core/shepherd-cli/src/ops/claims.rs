@@ -254,6 +254,15 @@ pub async fn claim_task(
         .client
         .claim_task(project_id, task_id, input, opts)
         .await?;
-    lease_file.fill(&lease_record(project_id, &grant))?;
+    lease_file
+        .fill(&lease_record(project_id, &grant))
+        .map_err(|detail| {
+            let expires_at = json!(grant.claim.expires_at);
+            Failure::Unsaved(format!(
+                "claim {} was granted, but saving its lease failed: {detail}. Without the lease the claim cannot be renewed, released or reported; it lapses at {}.",
+                grant.claim.id,
+                expires_at.as_str().unwrap_or_default()
+            ))
+        })?;
     Reply::of(json!({ "claim": grant.claim, "context": grant.context }))
 }

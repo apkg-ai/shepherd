@@ -7,6 +7,17 @@ const COLUMNS: [&str; 7] = [
 ];
 const MAX_CELL: usize = 60;
 
+/// Stored text reaches the terminal here, so control characters other than line breaks are escaped.
+pub fn printable(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '\n' => c.to_string(),
+            c if c.is_control() => c.escape_unicode().to_string(),
+            c => c.to_string(),
+        })
+        .collect()
+}
+
 pub fn human(value: &Value) -> String {
     match value {
         Value::Object(map) => match map.get("items") {
@@ -25,12 +36,15 @@ fn page(items: &[Value], next_cursor: Option<&Value>) -> String {
     let mut lines = if items.is_empty() {
         vec!["(no items)".to_string()]
     } else if columns.is_empty() {
-        items.iter().map(Value::to_string).collect()
+        items
+            .iter()
+            .map(|item| printable(&item.to_string()))
+            .collect()
     } else {
         table(items, &columns)
     };
     if let Some(Value::String(cursor)) = next_cursor {
-        lines.push(format!("next cursor: {cursor}"));
+        lines.push(format!("next cursor: {}", printable(cursor)));
     }
     lines.join("\n")
 }
@@ -81,7 +95,7 @@ fn cell(value: &Value) -> String {
 fn fields(map: &Map<String, Value>, prefix: &str) -> Vec<String> {
     let mut lines = Vec::new();
     for (key, value) in map {
-        let key = format!("{prefix}{key}");
+        let key = format!("{prefix}{}", printable(key));
         match value {
             Value::Object(inner) => lines.extend(fields(inner, &format!("{key}."))),
             Value::Array(items)
@@ -104,7 +118,7 @@ fn fields(map: &Map<String, Value>, prefix: &str) -> Vec<String> {
 
 fn text(value: &Value) -> String {
     match value {
-        Value::String(s) => s.replace('\n', " "),
+        Value::String(s) => printable(&s.replace('\n', " ")),
         Value::Null => "-".to_string(),
         Value::Array(items) if items.is_empty() => "-".to_string(),
         Value::Array(items) => items.iter().map(text).collect::<Vec<_>>().join(", "),

@@ -7,13 +7,19 @@ use crate::events;
 use crate::exit::Failure;
 use crate::render;
 
+const REREAD: &str = "Read the resource again before retrying.";
+
 pub async fn emit(reply: Reply, cx: &mut Context, json: bool) -> Result<(), Failure> {
     match reply {
         Reply::Result(value) => match cx.take_output() {
             Some(file) => {
                 let mut bytes = serde_json::to_vec_pretty(&value).expect("JSON values serialize");
                 bytes.push(b'\n');
-                file.fill(&bytes)
+                file.fill(&bytes).map_err(|detail| {
+                    Failure::Unsaved(format!(
+                        "the command ran, but --output failed: {detail}. {REREAD}"
+                    ))
+                })
             }
             None => print(&value, json),
         },
@@ -37,6 +43,8 @@ pub fn stdout_line(text: &str) -> Result<bool, Failure> {
     match writeln!(out, "{text}").and_then(|()| out.flush()) {
         Ok(()) => Ok(true),
         Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(false),
-        Err(err) => Err(Failure::Usage(format!("stdout: {err}"))),
+        Err(err) => Err(Failure::Unsaved(format!(
+            "the command ran, but stdout failed: {err}. {REREAD}"
+        ))),
     }
 }

@@ -65,3 +65,26 @@ fn scalars_render_as_text() {
     assert_eq!(human(&json!("plain")), "plain");
     assert_eq!(human(&json!(true)), "true");
 }
+
+#[test]
+fn control_characters_in_stored_text_are_escaped() {
+    let task = json!({
+        "title": "a\u{1b}[2Jb\rc\u{9b}d",
+        "notes": "two\nlines",
+        "label": "café ✓",
+        "k\u{7}": 1,
+    });
+    assert_eq!(
+        human(&task),
+        "k\\u{7}: 1\n\
+         label: café ✓\n\
+         notes: two lines\n\
+         title: a\\u{1b}[2Jb\\u{d}c\\u{9b}d"
+    );
+    let page = json!({ "items": [{ "id": "\u{1b}]0;x\u{7}" }], "next_cursor": "\u{1b}c" });
+    assert_eq!(human(&page), "id\n\\u{1b}]0;x\\u{7}\nnext cursor: \\u{1b}c");
+    assert_eq!(
+        human(&json!({ "items": [{ "x": "\u{7f}" }] })),
+        "{\"x\":\"\\u{7f}\"}"
+    );
+}

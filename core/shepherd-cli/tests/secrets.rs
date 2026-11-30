@@ -65,7 +65,7 @@ async fn agent_tokens_go_only_to_a_new_0600_file_usable_as_token_file() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn credential_commands_refuse_to_run_without_a_new_output_file() {
+async fn agent_tokens_need_a_new_output_file() {
     let w = World::start().await;
     let label = w.body(&json!({ "label": "worker" }));
 
@@ -88,31 +88,26 @@ async fn credential_commands_refuse_to_run_without_a_new_output_file() {
     .local(2);
     assert_eq!(std::fs::read_to_string(&existing).unwrap(), "keep me\n");
 
-    let login = w.body(&json!({ "owner_token": "unused" }));
-    w.cmd(&format!("api createBrowserSession --body-file {login}"))
-        .await
-        .local(2);
-
     assert_eq!(agents(&w).await, 0);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn browser_session_csrf_tokens_go_only_to_the_output_file() {
+async fn browser_sessions_print_only_the_actor_and_expiry() {
     let w = World::start().await;
     let owner_token = std::fs::read_to_string(w.owner_token()).unwrap();
     let login = w.body(&json!({ "owner_token": owner_token.trim_end() }));
-    let csrf = w.path("csrf");
     let run = w
-        .cmd(&format!(
-            "api createBrowserSession --body-file {login} --output {}",
-            csrf.display()
-        ))
+        .cmd(&format!("api createBrowserSession --body-file {login}"))
         .await;
     let printed = run.json();
-    assert!(printed.get("csrf_token").is_none(), "{printed}");
-    assert!(printed["expires_at"].is_string(), "{printed}");
-    assert_eq!(mode(&csrf), 0o600);
-    assert_secret_free(&run, std::fs::read_to_string(&csrf).unwrap().trim_end());
+    let keys: Vec<&str> = printed
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    // The CSRF token only works beside the session cookie, which the CLI never keeps.
+    assert_eq!(keys, ["actor", "expires_at"], "{printed}");
     assert_secret_free(&run, owner_token.trim_end());
 }
 

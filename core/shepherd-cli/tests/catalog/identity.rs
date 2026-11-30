@@ -32,25 +32,13 @@ pub async fn open(w: &World) -> Agent {
 
     let owner_token = std::fs::read_to_string(w.owner_token()).unwrap();
     let login = w.body(&json!({ "owner_token": owner_token.trim_end() }));
-    let csrf = w.path("csrf");
     let session = w
-        .cmd(&format!(
-            "api createBrowserSession --body-file {login} --output {}",
-            csrf.display()
-        ))
+        .cmd(&format!("api createBrowserSession --body-file {login}"))
         .await
         .json();
     assert_eq!(session["actor"]["id"], owner["id"]);
-    assert!(!std::fs::read_to_string(&csrf).unwrap().trim().is_empty());
     // A bearer caller holds no session cookie, so its session is never found.
-    let csrf = w.path("csrf");
-    w.cmd(&format!(
-        "api getBrowserSession --output {}",
-        csrf.display()
-    ))
-    .await
-    .problem(4);
-    assert!(!csrf.exists());
+    w.cmd("api getBrowserSession").await.problem(4);
     w.cmd("api deleteBrowserSession").await.problem(4);
 
     Agent {

@@ -1,5 +1,5 @@
 use clap::Subcommand;
-use serde_json::json;
+use serde_json::{Value, json};
 use shepherd_client::PageQuery;
 use shepherd_client::types::BrowserSession;
 use uuid::Uuid;
@@ -7,7 +7,6 @@ use uuid::Uuid;
 use super::args::{Body, Keyed, Page};
 use crate::context::{Context, Reply};
 use crate::exit::Failure;
-use crate::secrets::Reserved;
 
 #[derive(Subcommand, Debug)]
 pub enum IdentityOps {
@@ -17,13 +16,13 @@ pub enum IdentityOps {
     /// Show the actor the token authenticates as.
     #[command(name = "getPrincipal")]
     GetPrincipal,
-    /// Exchange the owner token for a browser session; the CSRF token goes to --output.
+    /// Exchange the owner token for a browser session; the CLI keeps no cookie, so it prints only the actor and expiry.
     #[command(name = "createBrowserSession")]
     CreateBrowserSession {
         #[command(flatten)]
         body: Body,
     },
-    /// Show the browser session; the CSRF token goes to --output.
+    /// Show the browser session; a bearer caller has none, so this is not found.
     #[command(name = "getBrowserSession")]
     GetBrowserSession,
     /// End the browser session.
@@ -59,14 +58,10 @@ impl IdentityOps {
             Self::GetHealth => Reply::of(cx.client.get_health().await?),
             Self::GetPrincipal => Reply::of(cx.client.get_principal().await?),
             Self::CreateBrowserSession { body } => {
-                let file = cx.secret_output("createBrowserSession")?;
                 let login = body.read()?;
-                session(file, cx.client.create_browser_session(&login).await?)
+                Reply::of(session(cx.client.create_browser_session(&login).await?))
             }
-            Self::GetBrowserSession => {
-                let file = cx.secret_output("getBrowserSession")?;
-                session(file, cx.client.get_browser_session().await?)
-            }
+            Self::GetBrowserSession => Reply::of(session(cx.client.get_browser_session().await?)),
             Self::DeleteBrowserSession => Reply::of(cx.client.delete_browser_session().await?),
             Self::ListAgents { page } => Reply::of(
                 cx.client
@@ -79,7 +74,12 @@ impl IdentityOps {
             Self::CreateAgent { body } => {
                 let file = cx.secret_output("createAgent")?;
                 let issued = cx.client.create_agent(&body.read()?).await?;
-                file.fill_secret(&issued.token)?;
+                file.fill_secret(&issued.token).map_err(|detail| {
+                    Failure::Unsaved(format!(
+                        "agent {id} was created, but saving its token failed: {detail}. If the file is gone, revoke the agent (revokeAgent --agent-id {id}) and create another.",
+                        id = issued.actor.id
+                    ))
+                })?;
                 Reply::remainder(json!({ "actor": issued.actor }))
             }
             Self::RevokeAgent {
@@ -95,7 +95,7 @@ impl IdentityOps {
     }
 }
 
-fn session(file: Reserved, session: BrowserSession) -> Result<Reply, Failure> {
-    file.fill_secret(&session.csrf_token)?;
-    Reply::remainder(json!({ "actor": session.actor, "expires_at": session.expires_at }))
+/// The CSRF token only works beside the session cookie, which the CLI never keeps.
+fn session(session: BrowserSession) -> Value {
+    json!({ "actor": session.actor, "expires_at": session.expires_at })
 }

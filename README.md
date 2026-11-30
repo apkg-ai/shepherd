@@ -78,10 +78,10 @@ shepherd claim report --lease-file t.lease --body-file report.json --idempotency
 | 3 | Authentication or permission: 401, 403 |
 | 4 | Not found |
 | 5 | Conflict (409, 412) or an event stream that must resynchronize |
-| 6 | Unknown outcome: transport failure or unreadable reply |
+| 6 | Outcome not seen here: a transport failure, or a reply or secret file that could not be read or written |
 | 7 | Daemon error: 500, 503 |
 
-Errors leave stdout empty; with `--json`, stderr carries the daemon's Problem or a local `{code, detail, unknown_outcome}`. After exit 6, re-run the command with the same `--idempotency-key`. Until [#99](https://github.com/apkg-ai/shepherd/issues/99) lands, project, goal, epic, task, task-type, dependency and plan-selection commands do not replay a stored result, so check their state before retrying them.
+Errors leave stdout empty, apart from events `getEvents` printed before it failed; with `--json`, stderr carries the daemon's Problem or a local `{code, detail, unknown_outcome}`. Exit 6 with `unknown_outcome: true` means the command may have run: reads are safe to repeat, and a keyed command is re-run with the same `--idempotency-key`. `createAgent` takes no key, so check `listAgents` before issuing again. Exit 6 with `unknown_outcome: false` means the command ran but its reply or secret could not be read or saved: read the state again instead of retrying, and follow the message when it names a claim whose lease or an agent whose token was lost. Until [#99](https://github.com/apkg-ai/shepherd/issues/99) lands, project, goal, epic, task, task-type, dependency and plan-selection commands do not replay a stored result, so check their state before retrying them.
 
 ## Quality gates
 

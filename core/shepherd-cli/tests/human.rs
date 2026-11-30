@@ -84,3 +84,35 @@ async fn resources_render_as_dotted_lines_with_gate_reasons() {
         "{run:?}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stored_control_characters_reach_the_terminal_escaped() {
+    let w = World::start().await;
+    let seed = w.seed().await;
+    let p = &seed.project;
+    let task = w
+        .cmd(&format!(
+            "api createTask --project-id {p} --body-file {} --idempotency-key {}",
+            w.body(&json!({ "epic_id": seed.epic, "title": "a\u{1b}[2Jb", "type_key": "code" })),
+            key()
+        ))
+        .await
+        .json();
+    assert_eq!(
+        task["title"], "a\u{1b}[2Jb",
+        "the daemon stores the title as given"
+    );
+
+    let shown = w
+        .human(&format!(
+            "api getTask --project-id {p} --task-id {}",
+            id(&task)
+        ))
+        .await;
+    let listed = w.human(&format!("api listTasks --project-id {p}")).await;
+    for run in [&shown, &listed] {
+        assert_eq!(run.code, 0, "{run:?}");
+        assert!(!run.stdout.contains('\u{1b}'), "{run:?}");
+        assert!(run.stdout.contains("a\\u{1b}[2Jb"), "{run:?}");
+    }
+}

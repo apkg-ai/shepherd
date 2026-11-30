@@ -2,7 +2,10 @@
 
 mod common;
 
-use std::time::Duration;
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use common::{World, id, key};
 use serde_json::{Value, json};
@@ -137,4 +140,47 @@ async fn streams_refuse_output_files() {
         "{failure}"
     );
     assert!(!out.exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn streams_dropped_mid_body_resume_after_a_pause() {
+    let w = World::start().await;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+    let arrivals = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&arrivals);
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            seen.lock().unwrap().push(Instant::now());
+            let mut request = [0; 4096];
+            let _ = stream.read(&mut request);
+            // Closing short of the promised length is a transport error, not a clean end.
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: 1000\r\n\r\n: hi\n\n",
+            );
+        }
+    });
+
+    let p = key();
+    let mut child = common::spawn(
+        &url,
+        w.owner_token(),
+        &["api", "getEvents", "--project-id", &p],
+    );
+    let deadline = Instant::now() + WAIT;
+    while arrivals.lock().unwrap().len() < 3 && Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let arrivals = arrivals.lock().unwrap().clone();
+
+    assert!(arrivals.len() >= 3, "{} connections", arrivals.len());
+    for pair in arrivals[..3].windows(2) {
+        let gap = pair[1] - pair[0];
+        assert!(gap >= Duration::from_millis(900), "resumed after {gap:?}");
+    }
+    assert!(
+        child.try_wait().unwrap().is_none(),
+        "the stream keeps resuming"
+    );
 }
