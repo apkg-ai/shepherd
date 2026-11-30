@@ -2,7 +2,7 @@
 
 A local-first hub for long, multi-session agentic projects. It never spawns or orchestrates agents — it is a passive hub (storage + REST API + UI) that agentic tools query for their next task and report back to.
 
-Current state: v1 steps 000–018, 021 and 022 are complete. The daemon serves all 68 operations of [openapi/shepherd.yaml](openapi/shepherd.yaml) — health, identity, the project/goal/epic/task hierarchy, task types, dependencies and graphs, work lookup, claims and leases, sessions, documents, reviews, history and the event stream — plus the built React UI, and the `shepherd` CLI calls every one of them. The work is built step by step from the [plan/](plan/steps/README.md) handbook; the remaining steps start at [019 — UI documents and reviews](plan/steps/019-ui-documents-and-reviews.md), and contracts live in [plan/contracts/](plan/contracts/).
+Current state: v1 steps 000–018 and 021–023 are complete. The daemon serves all 68 operations of [openapi/shepherd.yaml](openapi/shepherd.yaml) — health, identity, the project/goal/epic/task hierarchy, task types, dependencies and graphs, work lookup, claims and leases, sessions, documents, reviews, history and the event stream — plus the built React UI; the `shepherd` CLI calls every one of them, and `shepherd-mcp` gives agents the 40 agent operations as MCP tools. The work is built step by step from the [plan/](plan/steps/README.md) handbook; the remaining steps start at [019 — UI documents and reviews](plan/steps/019-ui-documents-and-reviews.md), and contracts live in [plan/contracts/](plan/contracts/).
 
 ## Quickstart
 
@@ -82,6 +82,16 @@ shepherd claim report --lease-file t.lease --body-file report.json --idempotency
 | 7 | Daemon error: 500, 503 |
 
 Errors leave stdout empty, apart from events `getEvents` printed before it failed and any part of a reply written before stdout itself failed (exit 6, `client_output`), so check the exit code before using stdout; with `--json`, stderr carries the daemon's Problem or a local `{code, detail, unknown_outcome}`. Exit 6 with `unknown_outcome: true` means the command may have run: reads are safe to repeat, and a keyed command is re-run with the same `--idempotency-key`. `createAgent` takes no key, so check `listAgents` before issuing again. Exit 6 with `unknown_outcome: false` means the command ran but its reply or secret could not be read or saved: read the state again instead of retrying, and follow the message when it names a claim whose lease or an agent whose token was lost. Until [#99](https://github.com/apkg-ai/shepherd/issues/99) lands, project, goal, epic, task, task-type, dependency and plan-selection commands do not replay a stored result, so check their state before retrying them.
+
+## Agent MCP server
+
+`shepherd-mcp` serves the agent operations as MCP tools over stdio, for agents whose client speaks MCP. Build it with `cargo build --release -p shepherd-mcp --manifest-path core/Cargo.toml` and register it with the agent's own token (issued as above); the path must be absolute and the file 0600:
+
+```json
+{ "mcpServers": { "shepherd": { "command": "/abs/path/shepherd-mcp", "args": ["--token-file", "/abs/path/planner.token"] } } }
+```
+
+It refuses to start with the owner's token, a revoked one, or an unreachable daemon, and logs one line to stderr. Tools are named `shepherd_` + the snake_case operationId (`shepherd_list_work`, `shepherd_claim_task`, …); owner decisions such as accepting, cancelling, unblocking and archiving are not tools. The work loop: `shepherd_list_work` → `shepherd_get_task` (revision R) → `shepherd_claim_task` with `expected_revision` R → `shepherd_renew_claim` every TTL/3 → `shepherd_create_document` → `shepherd_report_claim`. The server keeps each lease and the model names the claim by `claim_id`, so no token enters the conversation. Every command takes an `idempotency_key`: a fresh UUID per intent, the same one to retry. Daemon rejections come back as tool errors carrying the Problem, and `unknown_outcome: true` means the call may have run. See [plan/10-mcp.md](plan/10-mcp.md).
 
 ## Quality gates
 
