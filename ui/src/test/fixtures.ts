@@ -17,6 +17,7 @@ import type { TaskPhase } from "../api/generated/model/taskPhase";
 import type { TaskType } from "../api/generated/model/taskType";
 import type { ReviewPolicy } from "../api/generated/model/reviewPolicy";
 import type { Review } from "../api/generated/model/review";
+import type { Session } from "../api/generated/model/session";
 import type { Submission } from "../api/generated/model/submission";
 
 const now = () => new Date().toISOString();
@@ -255,6 +256,25 @@ export function makeSubmission(overrides?: Partial<Submission>): Submission {
     policy: "human",
     status: "pending",
     created_context_revision: 1,
+    ...overrides,
+  };
+}
+
+export function makeSession(overrides?: Partial<Session>): Session {
+  const ts = now();
+  return {
+    id: crypto.randomUUID(),
+    task_id: crypto.randomUUID(),
+    claim_id: crypto.randomUUID(),
+    actor_id: crypto.randomUUID(),
+    phase: "plan",
+    started_at: ts,
+    ended_at: ts,
+    outcome: "succeeded",
+    summary: "",
+    failure_reason: "",
+    document_revision_ids: [],
+    links: [],
     ...overrides,
   };
 }

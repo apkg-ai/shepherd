@@ -150,7 +150,11 @@ export function TaskDetailScreen() {
         </section>
       ) : null}
 
-      <EligibilityPanel eligibility={taskData.eligibility} projectId={projectId!} />
+      <EligibilityPanel
+        eligibility={taskData.eligibility}
+        projectId={projectId!}
+        subjectId={taskData.id}
+      />
 
       <TaskActions
         projectId={projectId!}

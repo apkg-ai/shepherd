@@ -132,12 +132,16 @@ describe("ProjectOverviewScreen", () => {
     expect(await screen.findByText("Not found")).toBeInTheDocument();
   });
 
-  it("links to the project's knowledge", async () => {
+  it("links to the project's review queue and knowledge", async () => {
     renderRoute("/projects/p1", {
       handlers: [...baseHandlers, goalListHandler([])],
     });
 
-    expect(await screen.findByRole("link", { name: "Knowledge" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Review" })).toHaveAttribute(
+      "href",
+      "/projects/p1/review",
+    );
+    expect(screen.getByRole("link", { name: "Knowledge" })).toHaveAttribute(
       "href",
       "/projects/p1/knowledge",
     );

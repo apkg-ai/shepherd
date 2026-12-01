@@ -15,6 +15,7 @@ import type { Actor } from "../api/generated/model/actor";
 import type { Document } from "../api/generated/model/document";
 import type { DocumentRevision } from "../api/generated/model/documentRevision";
 import type { Review } from "../api/generated/model/review";
+import type { Session } from "../api/generated/model/session";
 import type { Submission } from "../api/generated/model/submission";
 import { makeDependency, makeGraph } from "./fixtures";
 
@@ -196,5 +197,12 @@ export function reviewListHandler(reviews: Review[]) {
     HttpResponse.json(
       makePage(reviews.filter((review) => review.submission_id === params.submissionId)),
     ),
+  );
+}
+
+/** A task's work sessions, one page. */
+export function taskSessionListHandler(sessions: Session[]) {
+  return http.get("*/api/v1/projects/:projectId/tasks/:taskId/sessions", ({ params }) =>
+    HttpResponse.json(makePage(sessions.filter((session) => session.task_id === params.taskId))),
   );
 }

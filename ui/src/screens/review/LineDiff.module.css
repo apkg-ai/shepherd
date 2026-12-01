@@ -1,0 +1,34 @@
+.diff {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.added,
+.removed {
+  display: block;
+  text-decoration: none;
+}
+
+.added {
+  background: var(--color-success-subtle);
+  border-left: 3px solid var(--color-success);
+}
+
+.removed {
+  background: var(--color-danger-soft);
+  border-left: 3px solid var(--color-danger);
+  text-decoration: line-through;
+}
+
+.same {
+  display: block;
+  color: var(--color-text-muted);
+}

@@ -351,7 +351,8 @@
       "goalCount_one": "{{count}} goal",
       "goalCount_other": "{{count}} goals",
       "newGoal": "New goal",
-      "knowledge": "Knowledge"
+      "knowledge": "Knowledge",
+      "review": "Review"
     }
   },
   "theme": {
@@ -472,6 +473,94 @@
       "meta": "Submitted by {{producer}} · {{date}}",
       "approved": "Approved by {{actor}} · {{date}}",
       "rejected": "Changes requested by {{actor}} · {{date}}"
+    },
+    "diff": {
+      "added": "Added: ",
+      "removed": "Removed: "
+    },
+    "compare": {
+      "title": "What changed since the last request for changes",
+      "against": "Compared with the earlier submission from {{date}}, which was sent back for changes.",
+      "openPrior": "Open that submission",
+      "reason": "Reason given",
+      "untitled": "Document",
+      "added": "New in this submission.",
+      "removed": "No longer included in this submission.",
+      "unchanged": "Unchanged: the same revision was submitted again.",
+      "revisions": "Revision {{from}} → revision {{to}}"
+    },
+    "detail": {
+      "openRevision": "Open revision {{number}}",
+      "noSummary": "No report summary was recorded for this submission.",
+      "report": "Report",
+      "documents": "Submitted documents",
+      "noDocuments": "No documents were cited.",
+      "forTask": "For task {{task}}",
+      "task": "Task",
+      "producer": "Submitted by",
+      "submitted": "Submitted",
+      "policy": "Review policy",
+      "context": "Prepared against",
+      "contextValue": "Task revision {{revision}}",
+      "reviews": "Reviews",
+      "noReviews": "No reviews yet.",
+      "changed": "This submission changed since you opened it. The page now shows its current state.",
+      "superseded": "A newer submission replaced this one, so it can no longer be decided.",
+      "forbidden": "Your account can't decide submissions under this review policy."
+    },
+    "closed": {
+      "accepted": "This submission was accepted. It is read-only.",
+      "rejected": "Changes were requested on this submission. It is read-only: the producer revises and submits again.",
+      "withdrawn": "This submission was withdrawn. It is read-only."
+    },
+    "policy": {
+      "human": "Human review",
+      "agent": "Independent agent review",
+      "none": "No review"
+    },
+    "blocked": {
+      "reviewerPolicy": "This submission needs an independent agent reviewer: an agent other than the producer must claim and review it.",
+      "producer": "The producer of this submission can't review it.",
+      "claimed": "An agent is reviewing this submission now.",
+      "wrongPhase": "The task is not waiting for this review.",
+      "other": "You can't decide this submission right now."
+    },
+    "action": {
+      "approve": "Approve",
+      "reject": "Request changes",
+      "withdraw": "Withdraw",
+      "approveTitle": "Approve this submission",
+      "approveLabel": "Note (optional)",
+      "rejectTitle": "Request changes",
+      "rejectLabel": "What needs to change",
+      "rejectHint": "The producer sees this reason and submits again.",
+      "withdrawTitle": "Withdraw this submission",
+      "withdrawHint": "Withdrawing closes the submission without a decision and returns the task to its working phase."
+    },
+    "queue": {
+      "title": "Review",
+      "description": "Proposals and submissions waiting for a decision, oldest first.",
+      "tabs": "Review queues",
+      "policyFilter": "Review policy",
+      "empty": "No work awaiting review",
+      "capped": "Showing the oldest {{count}} pending submissions.",
+      "taskLoading": "Loading task…",
+      "agentOnly": "Needs an independent agent reviewer",
+      "agentBadge": "Agent review",
+      "noProposals": "No proposals awaiting review",
+      "proposedEpics": "Proposed epics",
+      "proposedTasks": "Proposed tasks",
+      "proposedOn": "Proposed {{date}}"
+    },
+    "tab": {
+      "proposals": "Proposals",
+      "plans": "Plans",
+      "work": "Work"
+    },
+    "filter": {
+      "human": "Human review",
+      "agent": "Agent review",
+      "all": "All policies"
     }
   }
 }

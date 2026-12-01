@@ -126,11 +126,13 @@ describe("EligibilityPanel", () => {
       reasons: [
         { code: "task_prerequisite", resource_id: "t1", message: "Blocked by task A" },
         { code: "epic_block", resource_id: "e1", message: "Epic is blocked" },
-        { code: "wrong_phase", resource_id: "t2", message: "Wrong phase" },
+        { code: "wrong_phase", resource_id: "s2", message: "Wrong phase" },
         { code: "claimed", resource_id: "c1", message: "Task is claimed" },
+        { code: "reviewer_policy", resource_id: "s2", message: "Needs an agent" },
+        { code: "plan_review_required", resource_id: "t9", message: "Plan awaits review" },
       ],
     };
-    wrap(<EligibilityPanel eligibility={eligibility} projectId="p1" />);
+    wrap(<EligibilityPanel eligibility={eligibility} projectId="p1" subjectId="t9" />);
 
     expect(screen.getByText("Blocked by task A")).toBeInTheDocument();
     expect(screen.getByText("Epic is blocked")).toBeInTheDocument();
@@ -146,8 +148,17 @@ describe("EligibilityPanel", () => {
       "/projects/p1/epics/e1",
     );
 
-    // wrong_phase has no resource link; claimed carries a claim id, not a task id.
-    expect(screen.queryByRole("link", { name: "Wrong phase" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wrong phase" })).toHaveAttribute(
+      "href",
+      "/projects/p1/submissions/s2",
+    );
+    expect(screen.getByRole("link", { name: "Needs an agent" })).toHaveAttribute(
+      "href",
+      "/projects/p1/submissions/s2",
+    );
+    // With nothing pending the review reason names the task itself: no link to itself.
+    expect(screen.queryByRole("link", { name: "Plan awaits review" })).not.toBeInTheDocument();
+    // claimed carries a claim id, which has no page.
     expect(screen.getByText("Task is claimed")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Task is claimed" })).not.toBeInTheDocument();
   });
