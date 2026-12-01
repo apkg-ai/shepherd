@@ -19,9 +19,9 @@ const QUEUE_CAP = 1000;
 const PAGE = 200;
 
 /**
- * Every pending submission of a kind, oldest first: the API lists newest
- * first, and a task has at most one pending submission, so the whole queue
- * is loaded (up to a stated cap) and sorted here.
+ * Pending submissions of a kind, oldest first. The API lists newest first
+ * with no other order, so every page is read (a task has at most one pending
+ * submission) and the oldest QUEUE_CAP are shown.
  */
 function usePendingQueue(projectId: string, kind: SubmissionKind, policy: PolicyFilter) {
   const params: ListSubmissionsParams = {
@@ -42,11 +42,9 @@ function usePendingQueue(projectId: string, kind: SubmissionKind, policy: Policy
         );
         items.push(...page.items);
         cursor = page.next_cursor;
-      } while (cursor && items.length < QUEUE_CAP);
-      const oldestFirst = items
-        .slice(0, QUEUE_CAP)
-        .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
-      return { items: oldestFirst, capped: Boolean(cursor) || items.length > QUEUE_CAP };
+      } while (cursor);
+      items.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+      return { items: items.slice(0, QUEUE_CAP), capped: items.length > QUEUE_CAP };
     },
   });
 }
@@ -67,7 +65,12 @@ export function PendingSubmissions({
   const titles = useQueries({
     queries: taskIds.map((id) => getGetTaskQueryOptions(projectId, id)),
     combine: (results) =>
-      new Map(results.flatMap((r) => (r.data ? [[r.data.id, r.data.title]] : []))),
+      new Map(
+        results.map((r, index) => [
+          taskIds[index],
+          r.data?.title ?? (r.isError ? t("review.queue.taskUnavailable") : undefined),
+        ]),
+      ),
   });
 
   if (queue.isPending) return <LoadingState />;

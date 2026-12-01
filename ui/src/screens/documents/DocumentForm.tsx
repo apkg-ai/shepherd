@@ -81,34 +81,51 @@ export function DocumentForm({
     save.submit(current);
   };
 
+  const leaveDialog = (
+    <ConfirmDialog
+      open={guard.blocker.state === "blocked"}
+      title={t("document.editor.discardTitle")}
+      confirmLabel={t("document.editor.discardConfirm")}
+      onConfirm={() => guard.blocker.proceed?.()}
+      onCancel={() => guard.blocker.reset?.()}
+    >
+      <p>{t("document.editor.discardDescription")}</p>
+    </ConfirmDialog>
+  );
+  // A save sends one snapshot; edits made while it is in flight would be lost.
+  const locked = save.isPending;
+
   if (save.conflict) {
     return (
-      <section aria-labelledby={conflictTitleId} className={styles.conflict}>
-        <h3 id={conflictTitleId} className={styles.conflictTitle}>
-          {t("document.editor.conflictTitle")}
-        </h3>
-        <p>{t("document.editor.conflictDescription", { number: save.conflict.remote.number })}</p>
-        <ConflictView
-          fields={[
-            {
-              label: t("document.editor.bodyLabel"),
-              local: body,
-              remote: save.conflict.remote.body,
-            },
-            {
-              label: t("document.editor.linksLabel"),
-              local: formatLinks(parseLinks(linksText)),
-              remote: formatLinks(save.conflict.remote.links),
-            },
-          ]}
-          onRetry={() => save.saveOverConflict(draft())}
-          onDiscard={() => {
-            save.dismissConflict();
-            guard.release();
-            void navigate(backPath, { replace: true });
-          }}
-        />
-      </section>
+      <>
+        <section aria-labelledby={conflictTitleId} className={styles.conflict}>
+          <h3 id={conflictTitleId} className={styles.conflictTitle}>
+            {t("document.editor.conflictTitle")}
+          </h3>
+          <p>{t("document.editor.conflictDescription", { number: save.conflict.remote.number })}</p>
+          <ConflictView
+            fields={[
+              {
+                label: t("document.editor.bodyLabel"),
+                local: body,
+                remote: save.conflict.remote.body,
+              },
+              {
+                label: t("document.editor.linksLabel"),
+                local: formatLinks(parseLinks(linksText)),
+                remote: formatLinks(save.conflict.remote.links),
+              },
+            ]}
+            onRetry={() => save.saveOverConflict(draft())}
+            onDiscard={() => {
+              save.dismissConflict();
+              guard.release();
+              void navigate(backPath, { replace: true });
+            }}
+          />
+        </section>
+        {leaveDialog}
+      </>
     );
   }
 
@@ -126,6 +143,7 @@ export function DocumentForm({
                   type="text"
                   className={inputStyles.input}
                   value={title}
+                  readOnly={locked}
                   onChange={(event) => edit(setTitle)(event.target.value)}
                   required
                 />
@@ -137,7 +155,7 @@ export function DocumentForm({
                   {...props}
                   className={inputStyles.select}
                   value={kind}
-                  disabled={kindFixed}
+                  disabled={kindFixed || locked}
                   onChange={(event) => edit(setKind)(event.target.value as DocumentKind)}
                 >
                   {DOCUMENT_KINDS.map((value) => (
@@ -171,6 +189,7 @@ export function DocumentForm({
                   {...props}
                   className={`${inputStyles.textarea} ${inputStyles.mono}`}
                   value={body}
+                  readOnly={locked}
                   onChange={(event) => edit(setBody)(event.target.value)}
                   rows={16}
                 />
@@ -195,6 +214,7 @@ export function DocumentForm({
               {...props}
               className={`${inputStyles.textarea} ${inputStyles.mono}`}
               value={linksText}
+              readOnly={locked}
               onChange={(event) => edit(setLinksText)(event.target.value)}
               rows={4}
             />
@@ -215,16 +235,7 @@ export function DocumentForm({
           </Button>
         </div>
       </form>
-
-      <ConfirmDialog
-        open={guard.blocker.state === "blocked"}
-        title={t("document.editor.discardTitle")}
-        confirmLabel={t("document.editor.discardConfirm")}
-        onConfirm={() => guard.blocker.proceed?.()}
-        onCancel={() => guard.blocker.reset?.()}
-      >
-        <p>{t("document.editor.discardDescription")}</p>
-      </ConfirmDialog>
+      {leaveDialog}
     </>
   );
 }

@@ -20,6 +20,7 @@ import {
   makeDocument,
   makeDocumentRevision,
   makeEpic,
+  makePage,
   makeProject,
   makeTask,
 } from "../../../test/fixtures";
@@ -257,5 +258,58 @@ describe("TaskPlanSection", () => {
 
     const section = await planSection();
     expect(await within(section).findByRole("alert")).toHaveTextContent("Revision not found");
+  });
+
+  it("reports a selected plan's document that fails to load, with a retry", async () => {
+    const user = userEvent.setup();
+    const task = makeTask({
+      id: "t1",
+      project_id: "p1",
+      epic_id: "e1",
+      selected_plan_revision_ids: ["pr2"],
+    });
+    let reads = 0;
+    renderRoute("/projects/p1/tasks/t1", {
+      handlers: [
+        http.get("*/api/v1/projects/:projectId/documents/d1", () =>
+          ++reads === 1
+            ? problemResponse(500, "internal", { title: "Document unavailable" })
+            : HttpResponse.json(planDoc),
+        ),
+        ...handlers(task),
+      ],
+    });
+
+    const section = await planSection();
+    expect(await within(section).findByRole("alert")).toHaveTextContent("Document unavailable");
+    await user.click(within(section).getByRole("button", { name: "Retry" }));
+    expect(
+      await within(section).findByRole("link", { name: "Parser plan · revision 2" }),
+    ).toBeInTheDocument();
+  });
+
+  it("pages through a task's plans", async () => {
+    const user = userEvent.setup();
+    const task = makeTask({ id: "t1", project_id: "p1", epic_id: "e1", eligibility: selectable });
+    renderRoute("/projects/p1/tasks/t1", {
+      handlers: [
+        http.get("*/api/v1/projects/:projectId/documents", ({ request }) =>
+          HttpResponse.json(
+            new URL(request.url).searchParams.get("cursor")
+              ? makePage([altDoc])
+              : makePage([planDoc], "next"),
+          ),
+        ),
+        ...handlers(task),
+      ],
+    });
+
+    const section = await planSection();
+    await within(section).findByRole("link", { name: "Parser plan (latest: revision 2)" });
+    expect(within(section).queryByRole("link", { name: /Rewrite plan/ })).not.toBeInTheDocument();
+    await user.click(within(section).getByRole("button", { name: "Load more" }));
+    expect(
+      await within(section).findByRole("link", { name: "Rewrite plan (latest: revision 1)" }),
+    ).toBeInTheDocument();
   });
 });

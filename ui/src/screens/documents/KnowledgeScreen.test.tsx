@@ -1,4 +1,4 @@
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import {
   projectHandler,
   sessionHandler,
 } from "../../test/msw";
-import { makeDocument, makeProject } from "../../test/fixtures";
+import { makeDocument, makePage, makeProject } from "../../test/fixtures";
 import { renderRoute } from "../../test/test-utils";
 
 const project = makeProject({ id: "p1", name: "Space Game" });
@@ -104,6 +104,35 @@ describe("KnowledgeScreen", () => {
     expect(screen.queryByRole("link", { name: /Doc 2/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Load more" }));
     expect(await screen.findByRole("link", { name: /Doc 2/ })).toBeInTheDocument();
+  });
+
+  it("a later page that fails keeps the loaded documents and retries that page", async () => {
+    const user = userEvent.setup();
+    const doc = (i: number) =>
+      makeDocument({ id: `k${i}`, owner_kind: "project", owner_id: "p1", title: `Doc ${i}` });
+    let laterReads = 0;
+    renderRoute("/projects/p1/knowledge", {
+      handlers: [
+        http.get("*/api/v1/projects/:projectId/documents", ({ request }) => {
+          if (!new URL(request.url).searchParams.get("cursor")) {
+            return HttpResponse.json(makePage([doc(0), doc(1)], "2"));
+          }
+          return ++laterReads === 1
+            ? problemResponse(500, "internal", { title: "Page unavailable" })
+            : HttpResponse.json(makePage([doc(2)]));
+        }),
+        ...handlers,
+      ],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Page unavailable");
+    expect(screen.getByRole("link", { name: /Doc 0/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Doc 1/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("link", { name: /Doc 2/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("reports a list that fails to load", async () => {

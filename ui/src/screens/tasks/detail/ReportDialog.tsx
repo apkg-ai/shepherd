@@ -10,7 +10,9 @@ import inputStyles from "../../../components/Input.module.css";
 import styles from "../../../components/ConfirmDialog.module.css";
 import type { Lease } from "../../../lib/leases";
 import { isSafeLink, LINKS_MAX, parseLinks } from "../../documents/draft";
-import { OutputChecklist, PlanAttachment, type OutputSelection } from "./ReportAttachments";
+import { ErrorState, LoadingState } from "../../../components/states";
+import { OutputChecklist, PlanAttachment } from "./ReportAttachments";
+import { citedOutputs, useTaskOutputs } from "./taskOutputs";
 
 interface ReportDialogProps {
   projectId: string;
@@ -22,8 +24,6 @@ interface ReportDialogProps {
   onSubmit: (input: ReportInput) => void;
   onCancel: () => void;
 }
-
-const NO_OUTPUTS: OutputSelection = { revisionIds: new Set(), hasOutput: false };
 
 export function ReportDialog({
   projectId,
@@ -39,12 +39,21 @@ export function ReportDialog({
   const task = useGetTask(projectId, taskId);
   const [summary, setSummary] = useState("");
   const [failureReason, setFailureReason] = useState("");
-  const [outputs, setOutputs] = useState(NO_OUTPUTS);
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [linksText, setLinksText] = useState("");
   const [linkError, setLinkError] = useState<string>();
   const failed = outcome === "failed";
+  const outputs = useTaskOutputs(projectId, taskId, !failed && phase === "execute");
+  const cited = citedOutputs(outputs.data, checked);
   const selectedPlan = task.data?.selected_plan_revision_ids[0];
-  const attachmentsReady = failed || (phase === "plan" ? Boolean(selectedPlan) : outputs.hasOutput);
+  const attachmentsReady = failed || (phase === "plan" ? Boolean(selectedPlan) : cited.hasOutput);
+
+  const toggle = (documentId: string, on: boolean) => {
+    const next = new Set(checked);
+    if (on) next.add(documentId);
+    else next.delete(documentId);
+    setChecked(next);
+  };
   const ready =
     summary.trim() !== "" && (!failed || failureReason.trim() !== "") && attachmentsReady;
 
@@ -66,11 +75,7 @@ export function ReportDialog({
       outcome,
       summary: summary.trim(),
       ...(failed && { failure_reason: failureReason.trim() }),
-      document_revision_ids: failed
-        ? []
-        : phase === "plan"
-          ? [selectedPlan!]
-          : [...outputs.revisionIds],
+      document_revision_ids: failed ? [] : phase === "plan" ? [selectedPlan!] : cited.revisionIds,
       links,
     });
   };
@@ -109,14 +114,21 @@ export function ReportDialog({
                 />
               )}
             </FormField>
-          ) : task.data && phase === "plan" ? (
-            <PlanAttachment projectId={projectId} task={task.data} />
+          ) : phase === "plan" ? (
+            task.data ? (
+              <PlanAttachment projectId={projectId} task={task.data} />
+            ) : task.isError ? (
+              <ErrorState error={task.error} onRetry={() => void task.refetch()} />
+            ) : (
+              <LoadingState />
+            )
           ) : phase === "execute" ? (
             <OutputChecklist
               projectId={projectId}
               taskId={taskId}
-              selected={outputs}
-              onChange={setOutputs}
+              outputs={outputs}
+              checked={checked}
+              onToggle={toggle}
             />
           ) : null}
           {errors.document_revision_ids ? <p role="alert">{errors.document_revision_ids}</p> : null}

@@ -183,9 +183,10 @@ describe("ReviewQueueScreen", () => {
     expect(await screen.findByText("No proposals awaiting review")).toBeInTheDocument();
   });
 
-  it("states the cap on a very long queue", async () => {
+  it("caps a very long queue at its oldest submissions", async () => {
+    // Newest first, as the API lists them: q0 is the newest, q1000 the oldest.
     const many = Array.from({ length: 1001 }, (_, i) =>
-      makeSubmission({ task_id: "t1", kind: "work", created_at: minutesAgo(i) }),
+      makeSubmission({ id: `q${i}`, task_id: "t1", kind: "work", created_at: minutesAgo(i) }),
     );
     renderRoute("/projects/p1/review?tab=work", {
       handlers: [submissionListHandler(many, 200), ...handlers],
@@ -194,6 +195,24 @@ describe("ReviewQueueScreen", () => {
     expect(
       await screen.findByText("Showing the oldest 1000 pending submissions."),
     ).toBeInTheDocument();
+    const links = within(await panel()).getAllByRole("link");
+    expect(links).toHaveLength(1000);
+    expect(links[0]).toHaveAttribute("href", "/projects/p1/submissions/q1000");
+    expect(links.at(-1)).toHaveAttribute("href", "/projects/p1/submissions/q1");
+  });
+
+  it("says when a task title cannot load instead of loading forever", async () => {
+    renderRoute("/projects/p1/review?tab=work", {
+      handlers: [
+        http.get("*/api/v1/projects/:projectId/tasks/t1", () =>
+          problemResponse(500, "internal", { title: "Down" }),
+        ),
+        ...handlers,
+      ],
+    });
+
+    expect(await screen.findByText("Task details could not be loaded")).toBeInTheDocument();
+    expect(screen.queryByText("Loading task…")).not.toBeInTheDocument();
   });
 
   it("reports a queue that fails to load", async () => {

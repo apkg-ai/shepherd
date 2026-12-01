@@ -78,7 +78,7 @@ export function SubmissionHistory({ projectId, taskId }: { projectId: string; ta
       </h3>
       {submissions.isPending ? (
         <LoadingState />
-      ) : submissions.isError ? (
+      ) : !submissions.data ? (
         <ErrorState error={submissions.error} onRetry={() => void submissions.refetch()} />
       ) : loadedItems(submissions.data).length === 0 ? (
         <p className={styles.empty}>{t("review.history.empty")}</p>
@@ -93,6 +93,7 @@ export function SubmissionHistory({ projectId, taskId }: { projectId: string; ta
             hasNextPage={submissions.hasNextPage}
             isFetchingNextPage={submissions.isFetchingNextPage}
             onLoadMore={() => void submissions.fetchNextPage()}
+            error={submissions.isFetchNextPageError ? submissions.error : undefined}
           />
         </>
       )}

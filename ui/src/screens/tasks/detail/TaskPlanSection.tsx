@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useListDocumentsInfinite } from "../../../api/generated/documents/documents";
 import type { Task } from "../../../api/generated/model/task";
 import { LinkButton } from "../../../components/LinkButton";
+import { LoadMore } from "../../../components/LoadMore";
 import { ErrorState, LoadingState } from "../../../components/states";
 import { cursorPaging, loadedItems } from "../../../lib/paging";
 import { documentPath, newDocumentPath } from "../../documents/owner";
@@ -39,6 +40,8 @@ export function TaskPlanSection({ projectId, task }: { projectId: string; task: 
         <p className={styles.muted}>{t("task.plan.noneSelected")}</p>
       ) : revision.isError ? (
         <ErrorState error={revision.error} onRetry={() => void revision.refetch()} />
+      ) : document.isError ? (
+        <ErrorState error={document.error} onRetry={() => void document.refetch()} />
       ) : !revision.data || !document.data ? (
         <LoadingState />
       ) : (
@@ -59,28 +62,36 @@ export function TaskPlanSection({ projectId, task }: { projectId: string; task: 
         </p>
       )}
 
-      {plans.isPending ? null : plans.isError ? (
+      {plans.isPending ? null : !plans.data ? (
         <ErrorState error={plans.error} onRetry={() => void plans.refetch()} />
       ) : (
-        <ul className={styles.list}>
-          {loadedItems(plans.data).map((plan) => (
-            <li key={plan.id} className={styles.item}>
-              <Link to={documentPath(projectId, plan.id)}>
-                {t("task.plan.latestLabel", { title: plan.title, number: plan.revision })}
-              </Link>
-              {plan.latest_revision_id === selectedId ? (
-                <span className={styles.muted}>{t("task.plan.isSelected")}</span>
-              ) : canSelect ? (
-                <SelectPlanButton
-                  projectId={projectId}
-                  task={task}
-                  revisionId={plan.latest_revision_id}
-                  label={t("task.plan.use", { number: plan.revision })}
-                />
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className={styles.list}>
+            {loadedItems(plans.data).map((plan) => (
+              <li key={plan.id} className={styles.item}>
+                <Link to={documentPath(projectId, plan.id)}>
+                  {t("task.plan.latestLabel", { title: plan.title, number: plan.revision })}
+                </Link>
+                {plan.latest_revision_id === selectedId ? (
+                  <span className={styles.muted}>{t("task.plan.isSelected")}</span>
+                ) : canSelect ? (
+                  <SelectPlanButton
+                    projectId={projectId}
+                    task={task}
+                    revisionId={plan.latest_revision_id}
+                    label={t("task.plan.use", { number: plan.revision })}
+                  />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <LoadMore
+            hasNextPage={plans.hasNextPage}
+            isFetchingNextPage={plans.isFetchingNextPage}
+            onLoadMore={() => void plans.fetchNextPage()}
+            error={plans.isFetchNextPageError ? plans.error : undefined}
+          />
+        </>
       )}
     </section>
   );

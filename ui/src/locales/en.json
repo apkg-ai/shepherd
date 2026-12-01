@@ -314,7 +314,8 @@
       "outputsLegend": "Documents to cite",
       "outputsHint": "Check at least one finding or handoff. Each document is cited at its latest revision.",
       "outputLabel": "{{title}} · revision {{number}}",
-      "linksLabel": "Links"
+      "linksLabel": "Links",
+      "alreadyRecorded": "An earlier attempt of this report was already recorded and ended the claim. Your later changes were not sent. Close this dialog to see the result."
     },
     "plan": {
       "title": "Plan",
@@ -484,9 +485,10 @@
       "openPrior": "Open that submission",
       "reason": "Reason given",
       "untitled": "Document",
-      "added": "New in this submission.",
-      "removed": "No longer included in this submission.",
-      "unchanged": "Unchanged: the same revision was submitted again.",
+      "titleUnavailable": "Document title could not be loaded",
+      "added": "Revision {{number}} is new in this submission.",
+      "removed": "Revision {{number}} is no longer included in this submission.",
+      "unchanged": "Revision {{number}} is unchanged: the same revision was submitted again.",
       "revisions": "Revision {{from}} → revision {{to}}"
     },
     "detail": {
@@ -545,6 +547,7 @@
       "empty": "No work awaiting review",
       "capped": "Showing the oldest {{count}} pending submissions.",
       "taskLoading": "Loading task…",
+      "taskUnavailable": "Task details could not be loaded",
       "agentOnly": "Needs an independent agent reviewer",
       "agentBadge": "Agent review",
       "noProposals": "No proposals awaiting review",

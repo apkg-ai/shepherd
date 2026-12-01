@@ -46,7 +46,7 @@ export function DocumentsSection({
       </div>
       {documents.isPending ? (
         <LoadingState />
-      ) : documents.isError ? (
+      ) : !documents.data ? (
         <ErrorState error={documents.error} onRetry={() => void documents.refetch()} />
       ) : loadedItems(documents.data).length === 0 ? (
         <p className={styles.empty}>{t("document.section.empty")}</p>
@@ -70,6 +70,7 @@ export function DocumentsSection({
             hasNextPage={documents.hasNextPage}
             isFetchingNextPage={documents.isFetchingNextPage}
             onLoadMore={() => void documents.fetchNextPage()}
+            error={documents.isFetchNextPageError ? documents.error : undefined}
           />
         </>
       )}

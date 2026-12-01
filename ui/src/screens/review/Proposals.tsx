@@ -18,10 +18,10 @@ export function Proposals({ projectId }: { projectId: string }) {
   const tasks = useListTasksInfinite(projectId, { status: "proposed" }, { query: cursorPaging });
 
   if (epics.isPending || tasks.isPending) return <LoadingState />;
-  if (epics.isError) {
+  if (!epics.data) {
     return <ErrorState error={epics.error} onRetry={() => void epics.refetch()} />;
   }
-  if (tasks.isError) {
+  if (!tasks.data) {
     return <ErrorState error={tasks.error} onRetry={() => void tasks.refetch()} />;
   }
   const proposedEpics = loadedItems(epics.data);
@@ -51,6 +51,7 @@ export function Proposals({ projectId }: { projectId: string }) {
             hasNextPage={epics.hasNextPage}
             isFetchingNextPage={epics.isFetchingNextPage}
             onLoadMore={() => void epics.fetchNextPage()}
+            error={epics.isFetchNextPageError ? epics.error : undefined}
           />
         </section>
       ) : null}
@@ -73,6 +74,7 @@ export function Proposals({ projectId }: { projectId: string }) {
             hasNextPage={tasks.hasNextPage}
             isFetchingNextPage={tasks.isFetchingNextPage}
             onLoadMore={() => void tasks.fetchNextPage()}
+            error={tasks.isFetchNextPageError ? tasks.error : undefined}
           />
         </section>
       ) : null}

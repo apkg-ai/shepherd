@@ -14,7 +14,12 @@ import { DOCUMENT_KINDS, OWNER_KINDS, documentPath, useDocumentOwner } from "./o
 
 export function DocumentEditorScreen() {
   const { documentId } = useParams<{ documentId: string }>();
-  return documentId ? <ReviseDocument documentId={documentId} /> : <CreateDocument />;
+  // Keyed so moving between documents starts a fresh draft from the new one.
+  return documentId ? (
+    <ReviseDocument key={documentId} documentId={documentId} />
+  ) : (
+    <CreateDocument />
+  );
 }
 
 function CreateDocument() {
@@ -32,7 +37,7 @@ function CreateDocument() {
   const owner = useDocumentOwner(projectId!, ownerKind, ownerId);
 
   if (project.isPending || owner.status === "pending") return <LoadingState />;
-  if (project.isError) {
+  if (!project.data) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
   if (owner.status === "invalid") {
@@ -85,16 +90,18 @@ function ReviseDocument({ documentId }: { documentId: string }) {
   });
   const owner = useDocumentOwner(projectId!, document.data?.owner_kind, document.data?.owner_id);
 
-  if (document.isError) {
+  // Only a query with nothing cached replaces the page: a failed background
+  // refetch must not unmount the form and lose the draft.
+  if (document.isError && !document.data) {
     return <ErrorState error={document.error} onRetry={() => void document.refetch()} />;
   }
-  if (project.isError) {
+  if (project.isError && !project.data) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
-  if (project.isPending || document.isPending || latest.isPending) return <LoadingState />;
-  if (latest.isError) {
+  if (latest.isError && !latest.data) {
     return <ErrorState error={latest.error} onRetry={() => void latest.refetch()} />;
   }
+  if (!project.data || !document.data || !latest.data) return <LoadingState />;
 
   const doc = document.data;
   const detailPath = documentPath(projectId!, documentId);
@@ -115,7 +122,6 @@ function ReviseDocument({ documentId }: { documentId: string }) {
         description={t("document.editor.reviseDescription", { number: latest.data.number })}
       />
       <DocumentForm
-        key={documentId}
         projectId={projectId!}
         target={{ mode: "revise", documentId, revision: latest.data.number }}
         initial={{

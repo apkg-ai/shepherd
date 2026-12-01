@@ -71,7 +71,8 @@ export function useDocumentOwner(
   }
   const query = ownerKind === "epic" ? epic : task;
   if (query.isPending) return { status: "pending" as const };
-  if (query.isError) return { status: "error" as const, error: query.error, retry: query.refetch };
+  // A failed background refetch keeps the cached owner, so editors stay mounted.
+  if (!query.data) return { status: "error" as const, error: query.error, retry: query.refetch };
   const owner: DocumentOwner = {
     label: query.data.title,
     path: ownerPath(projectId, ownerKind, ownerId),

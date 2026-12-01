@@ -100,7 +100,8 @@ export function DocumentDetailScreen() {
         <LoadMore
           hasNextPage={revisions.hasNextPage}
           isFetchingNextPage={revisions.isFetchingNextPage}
-          onLoadMore={() => void revisions.fetchNextPage()}
+          onLoadMore={() => void (revisions.data ? revisions.fetchNextPage() : revisions.refetch())}
+          error={revisions.isFetchNextPageError || !revisions.data ? revisions.error : undefined}
         />
       </div>
 

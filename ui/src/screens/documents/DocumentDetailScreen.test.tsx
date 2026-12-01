@@ -16,6 +16,7 @@ import {
   makeActor,
   makeDocument,
   makeDocumentRevision,
+  makePage,
   makeProject,
   makeTask,
 } from "../../test/fixtures";
@@ -217,5 +218,29 @@ describe("DocumentDetailScreen", () => {
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Revision not found");
+  });
+
+  it("a revision history that fails keeps the shown revision and retries", async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    renderRoute("/projects/p1/documents/d1", {
+      handlers: [
+        http.get("*/api/v1/projects/:projectId/documents/d1/revisions", () =>
+          ++reads === 1
+            ? problemResponse(500, "internal", { title: "History unavailable" })
+            : HttpResponse.json(makePage([second, first])),
+        ),
+        ...handlers(),
+      ],
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("History unavailable");
+    expect(await screen.findByRole("heading", { name: "Steps" })).toBeInTheDocument();
+    const select = screen.getByLabelText("Revision");
+    expect(within(select).getAllByRole("option")).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(within(select).getAllByRole("option")).toHaveLength(2));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

@@ -113,6 +113,28 @@ describe("SubmissionHistory", () => {
     expect(await within(section).findAllByRole("listitem")).toHaveLength(3);
   });
 
+  it("a later page that fails keeps the loaded history", async () => {
+    const user = userEvent.setup();
+    const paged = submissionListHandler([third, second, first], 2);
+    renderRoute("/projects/p1/tasks/t1", {
+      handlers: [
+        http.get("*/api/v1/projects/:projectId/submissions", ({ request }) =>
+          new URL(request.url).searchParams.get("cursor")
+            ? problemResponse(500, "internal", { title: "Page unavailable" })
+            : undefined,
+        ),
+        paged,
+        ...handlers,
+      ],
+    });
+
+    const section = await history();
+    expect(await within(section).findAllByRole("listitem")).toHaveLength(2);
+    await user.click(within(section).getByRole("button", { name: "Load more" }));
+    expect(await within(section).findByText("Page unavailable")).toBeInTheDocument();
+    expect(within(section).getAllByRole("listitem")).toHaveLength(2);
+  });
+
   it("reports a history that fails to load", async () => {
     renderRoute("/projects/p1/tasks/t1", {
       handlers: [

@@ -7,10 +7,10 @@ import {
   getGetDocumentRevisionQueryOptions,
 } from "../../api/generated/documents/documents";
 import { useListSubmissionReviews, useListSubmissions } from "../../api/generated/reviews/reviews";
-import type { DocumentRevision } from "../../api/generated/model/documentRevision";
 import type { Submission } from "../../api/generated/model/submission";
 import { ErrorState, LoadingState } from "../../components/states";
 import { formatDateTime } from "../../lib/format";
+import { compareByDocument, type Change } from "./compare";
 import { LineDiff } from "./LineDiff";
 import { submissionPath } from "./paths";
 import styles from "./SubmissionComparison.module.css";
@@ -25,23 +25,6 @@ function useRevisions(projectId: string, ids: readonly string[]) {
       error: results.find((r) => r.error)?.error,
     }),
   });
-}
-
-interface Pair {
-  documentId: string;
-  before?: DocumentRevision;
-  after?: DocumentRevision;
-}
-
-function pairByDocument(before: DocumentRevision[], after: DocumentRevision[]): Pair[] {
-  const pairs = new Map<string, Pair>();
-  for (const revision of after)
-    pairs.set(revision.document_id, { documentId: revision.document_id, after: revision });
-  for (const revision of before) {
-    const pair = pairs.get(revision.document_id) ?? { documentId: revision.document_id };
-    pairs.set(revision.document_id, { ...pair, before: revision });
-  }
-  return [...pairs.values()];
 }
 
 /**
@@ -72,14 +55,21 @@ export function SubmissionComparison({
   });
   const before = useRevisions(projectId, prior?.document_revision_ids ?? []);
   const after = useRevisions(projectId, submission.document_revision_ids);
-  const pairs = before.data && after.data && prior ? pairByDocument(before.data, after.data) : [];
+  const documents =
+    before.data && after.data && prior ? compareByDocument(before.data, after.data) : [];
   const titles = useQueries({
-    queries: pairs.map((pair) => getGetDocumentQueryOptions(projectId, pair.documentId)),
+    queries: documents.map((d) => getGetDocumentQueryOptions(projectId, d.documentId)),
     combine: (results) =>
-      new Map(results.flatMap((r) => (r.data ? [[r.data.id, r.data.title]] : []))),
+      results.map(
+        (r) =>
+          r.data?.title ??
+          t(r.isError ? "review.compare.titleUnavailable" : "review.compare.untitled"),
+      ),
   });
 
-  if (rejected.isError) return <ErrorState error={rejected.error} />;
+  if (rejected.isError) {
+    return <ErrorState error={rejected.error} onRetry={() => void rejected.refetch()} />;
+  }
   if (rejected.isPending) return null;
   if (!prior) return null;
   const rejection = reviews.data?.items.find((review) => review.decision === "reject");
@@ -93,7 +83,9 @@ export function SubmissionComparison({
         {t("review.compare.against", { date: formatDateTime(prior.created_at) })}{" "}
         <Link to={submissionPath(projectId, prior.id)}>{t("review.compare.openPrior")}</Link>
       </p>
-      {rejection?.reason ? (
+      {reviews.isError ? (
+        <ErrorState error={reviews.error} onRetry={() => void reviews.refetch()} />
+      ) : rejection?.reason ? (
         <blockquote className={styles.reason}>
           <p className={styles.reasonLabel}>{t("review.compare.reason")}</p>
           <p>{rejection.reason}</p>
@@ -105,33 +97,54 @@ export function SubmissionComparison({
         <LoadingState />
       ) : (
         <ul className={styles.list}>
-          {pairs.map((pair) => {
-            const title = titles.get(pair.documentId) ?? t("review.compare.untitled");
-            return (
-              <li key={pair.documentId}>
-                <h4 className={styles.document}>{title}</h4>
-                {!pair.before ? (
-                  <p className={styles.note}>{t("review.compare.added")}</p>
-                ) : !pair.after ? (
-                  <p className={styles.note}>{t("review.compare.removed")}</p>
-                ) : pair.before.id === pair.after.id ? (
-                  <p className={styles.note}>{t("review.compare.unchanged")}</p>
-                ) : (
-                  <>
-                    <p className={styles.note}>
-                      {t("review.compare.revisions", {
-                        from: pair.before.number,
-                        to: pair.after.number,
-                      })}
-                    </p>
-                    <LineDiff before={pair.before.body} after={pair.after.body} />
-                  </>
-                )}
-              </li>
-            );
-          })}
+          {documents.map((document, index) => (
+            <li key={document.documentId}>
+              <h4 className={styles.document}>{titles[index]}</h4>
+              {document.changes.map((change) => (
+                <ChangeView key={changeKey(change)} change={change} />
+              ))}
+            </li>
+          ))}
         </ul>
       )}
     </section>
+  );
+}
+
+const changeKey = (change: Change) =>
+  change.kind === "changed"
+    ? `${change.before.id}:${change.after.id}`
+    : change.kind === "unchanged"
+      ? change.revision.id
+      : change.kind === "added"
+        ? change.after.id
+        : change.before.id;
+
+function ChangeView({ change }: { change: Change }) {
+  const { t } = useTranslation();
+  if (change.kind === "added") {
+    return (
+      <p className={styles.note}>{t("review.compare.added", { number: change.after.number })}</p>
+    );
+  }
+  if (change.kind === "removed") {
+    return (
+      <p className={styles.note}>{t("review.compare.removed", { number: change.before.number })}</p>
+    );
+  }
+  if (change.kind === "unchanged") {
+    return (
+      <p className={styles.note}>
+        {t("review.compare.unchanged", { number: change.revision.number })}
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className={styles.note}>
+        {t("review.compare.revisions", { from: change.before.number, to: change.after.number })}
+      </p>
+      <LineDiff before={change.before.body} after={change.after.body} />
+    </>
   );
 }

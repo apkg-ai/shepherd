@@ -1,22 +1,14 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { useListDocuments } from "../../../api/generated/documents/documents";
 import type { Document } from "../../../api/generated/model/document";
 import type { Task } from "../../../api/generated/model/task";
 import { DocumentKindBadge } from "../../../components/DocumentKindBadge";
 import { ErrorState, LoadingState } from "../../../components/states";
 import { newDocumentPath } from "../../documents/owner";
+import { isExecuteOutput } from "./taskOutputs";
 import { useSelectedPlan } from "./useSelectedPlan";
 import styles from "./ReportAttachments.module.css";
-
-const isExecuteOutput = (document: Document) =>
-  document.kind === "finding" || document.kind === "handoff";
-
-export interface OutputSelection {
-  revisionIds: ReadonlySet<string>;
-  /** At least one checked document is a finding or handoff. */
-  hasOutput: boolean;
-}
 
 /** A successful plan report cites the selected plan revision; there is nothing to choose. */
 export function PlanAttachment({ projectId, task }: { projectId: string; task: Task }) {
@@ -30,7 +22,12 @@ export function PlanAttachment({ projectId, task }: { projectId: string; task: T
       </p>
     );
   }
-  if (revision.isError) return <ErrorState error={revision.error} />;
+  if (revision.isError) {
+    return <ErrorState error={revision.error} onRetry={() => void revision.refetch()} />;
+  }
+  if (document.isError) {
+    return <ErrorState error={document.error} onRetry={() => void document.refetch()} />;
+  }
   if (!revision.data || !document.data) return <LoadingState />;
   return (
     <p className={styles.cited}>
@@ -43,24 +40,23 @@ export function PlanAttachment({ projectId, task }: { projectId: string; task: T
 export function OutputChecklist({
   projectId,
   taskId,
-  selected,
-  onChange,
+  outputs,
+  checked,
+  onToggle,
 }: {
   projectId: string;
   taskId: string;
-  selected: OutputSelection;
-  onChange: (selection: OutputSelection) => void;
+  outputs: UseQueryResult<Document[]>;
+  checked: ReadonlySet<string>;
+  onToggle: (documentId: string, checked: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const documents = useListDocuments(projectId, {
-    owner_kind: "task",
-    owner_id: taskId,
-    limit: 200,
-  });
 
-  if (documents.isPending) return <LoadingState />;
-  if (documents.isError) return <ErrorState error={documents.error} />;
-  const items = documents.data.items;
+  if (outputs.isError && !outputs.data) {
+    return <ErrorState error={outputs.error} onRetry={() => void outputs.refetch()} />;
+  }
+  if (!outputs.data) return <LoadingState />;
+  const items = outputs.data;
   if (!items.some(isExecuteOutput)) {
     return (
       <p className={styles.missing} role="alert">
@@ -72,16 +68,6 @@ export function OutputChecklist({
     );
   }
 
-  const toggle = (revisionId: string, checked: boolean) => {
-    const next = new Set(selected.revisionIds);
-    if (checked) next.add(revisionId);
-    else next.delete(revisionId);
-    const hasOutput = items.some(
-      (document) => isExecuteOutput(document) && next.has(document.latest_revision_id),
-    );
-    onChange({ revisionIds: next, hasOutput });
-  };
-
   return (
     <fieldset className={styles.fieldset}>
       <legend className={styles.legend}>{t("task.report.outputsLegend")}</legend>
@@ -92,8 +78,8 @@ export function OutputChecklist({
             <label className={styles.option}>
               <input
                 type="checkbox"
-                checked={selected.revisionIds.has(document.latest_revision_id)}
-                onChange={(event) => toggle(document.latest_revision_id, event.target.checked)}
+                checked={checked.has(document.id)}
+                onChange={(event) => onToggle(document.id, event.target.checked)}
               />
               <span>
                 {t("task.report.outputLabel", {

@@ -374,7 +374,7 @@ describe("SubmissionDetailScreen", () => {
     const added = section.querySelector("ins");
     expect(added).toHaveTextContent("Added: Test it");
     expect(section.querySelector("del")).toBeNull();
-    expect(within(section).getByText("New in this submission.")).toBeInTheDocument();
+    expect(within(section).getByText("Revision 1 is new in this submission.")).toBeInTheDocument();
     expect(
       await within(section).findByRole("heading", { name: "Parser notes" }),
     ).toBeInTheDocument();
@@ -423,9 +423,11 @@ describe("SubmissionDetailScreen", () => {
     expect(section.querySelector("del")).toHaveTextContent("Removed: Test it");
     expect(section.querySelector("ins")).toBeNull();
     expect(
-      within(section).getByText("Unchanged: the same revision was submitted again."),
+      within(section).getByText("Revision 1 is unchanged: the same revision was submitted again."),
     ).toBeInTheDocument();
-    expect(within(section).getByText("No longer included in this submission.")).toBeInTheDocument();
+    expect(
+      within(section).getByText("Revision 1 is no longer included in this submission."),
+    ).toBeInTheDocument();
     expect(
       await within(section).findByRole("heading", { name: "Old handoff" }),
     ).toBeInTheDocument();

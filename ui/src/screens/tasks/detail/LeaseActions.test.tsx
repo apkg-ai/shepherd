@@ -195,6 +195,50 @@ describe("LeaseActions", () => {
     expect(screen.getByText(/You hold the planning claim/)).toBeInTheDocument();
   });
 
+  it("a changed report after a recorded one explains it and closing ends the lease", async () => {
+    const user = userEvent.setup();
+    renderActions();
+    await claim(user);
+    const keys: (string | null)[] = [];
+    let taskReads = 0;
+    server.use(
+      http.post("/api/v1/projects/p1/claims/c1/report", ({ request }) => {
+        keys.push(request.headers.get("idempotency-key"));
+        // The first report commits but its reply is lost; the edited retry reuses the key.
+        return keys.length === 1
+          ? problemResponse(500, "internal", { title: "Reply lost" })
+          : problemResponse(409, "idempotency_conflict", { detail: "key reused" });
+      }),
+      http.get("/api/v1/projects/p1/tasks/t1", () => {
+        taskReads++;
+        return HttpResponse.json(makeTask({ id: "t1", selected_plan_revision_ids: ["pr1"] }));
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Report success" }));
+    const dialog = screen.getByRole("dialog", { name: "Report success" });
+    const summary = within(dialog).getByLabelText("Summary");
+    await user.type(summary, "Planned");
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Reply lost");
+    const readsBefore = taskReads;
+
+    await user.type(summary, " and more");
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "An earlier attempt of this report was already recorded",
+    );
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+    await waitFor(() => expect(taskReads).toBeGreaterThan(readsBefore));
+    expect(screen.getByText(/You hold the planning claim/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByText(/You hold the planning claim/)).not.toBeInTheDocument();
+  });
+
   it("renews the lease and shows the new expiry", async () => {
     const user = userEvent.setup();
     renderActions();

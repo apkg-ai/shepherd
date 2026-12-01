@@ -173,6 +173,27 @@ describe("LoadMore", () => {
     await user.click(screen.getByRole("button", { name: "Load more" }));
     expect(onLoadMore).toHaveBeenCalledOnce();
   });
+
+  it("shows a failed page with a retry that loads it again", async () => {
+    const user = userEvent.setup();
+    const onLoadMore = vi.fn();
+    const error = new ShepherdError({
+      type: "urn:shepherd:error:internal-error",
+      status: 500,
+      title: "Page unavailable",
+    });
+    const { rerender } = render(
+      <LoadMore hasNextPage isFetchingNextPage={false} onLoadMore={onLoadMore} error={error} />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Page unavailable");
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onLoadMore).toHaveBeenCalledOnce();
+
+    rerender(<LoadMore hasNextPage isFetchingNextPage onLoadMore={onLoadMore} error={error} />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load more" })).toHaveAttribute("aria-busy", "true");
+  });
 });
 
 describe("states", () => {

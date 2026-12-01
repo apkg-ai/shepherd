@@ -29,6 +29,7 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
   const { hold, drop } = useLease(taskId);
   const [reporting, setReporting] = useState<ReportInputOutcome | null>(null);
   const [reportErrors, setReportErrors] = useState<Record<string, string>>({});
+  const [recorded, setRecorded] = useState(false);
 
   const intents = useIntentKeys();
 
@@ -57,6 +58,10 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
     onSuccess: end,
     onError: endIfInvalid,
   });
+  const refreshReports = () => {
+    void invalidateList(queryClient, getListSubmissionsQueryKey(projectId));
+    void invalidateList(queryClient, getListTaskSessionsQueryKey(projectId, taskId));
+  };
   const report = useMutation({
     mutationFn: (input: ReportInput) =>
       reportClaim(projectId, lease.claimId, input, leaseHeaders("report")),
@@ -64,10 +69,18 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
     onSuccess: () => {
       setReporting(null);
       end();
-      void invalidateList(queryClient, getListSubmissionsQueryKey(projectId));
-      void invalidateList(queryClient, getListTaskSessionsQueryKey(projectId, taskId));
+      refreshReports();
     },
     onError: (error) => {
+      // The daemon keeps only committed results: an earlier report under this key
+      // is recorded and ended the claim. Explain it; never resend with a new key.
+      if (isShepherdError(error) && errorSlug(error) === "idempotency_conflict") {
+        setRecorded(true);
+        void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(projectId, taskId) });
+        refreshReports();
+        setReportErrors({ _form: t("task.report.alreadyRecorded") });
+        return;
+      }
       endIfInvalid(error);
       setReportErrors(
         isShepherdError(error) && error.status === 422
@@ -117,7 +130,10 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
           busy={report.isPending}
           errors={reportErrors}
           onSubmit={(input) => report.mutate(input)}
-          onCancel={() => setReporting(null)}
+          onCancel={() => {
+            setReporting(null);
+            if (recorded) end();
+          }}
         />
       ) : null}
     </>

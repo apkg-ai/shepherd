@@ -13,7 +13,7 @@ interface CursorPage<T> {
   next_cursor?: string;
 }
 
-const MAX_PAGE = 200;
+export const MAX_PAGE = 200;
 
 export const cursorPaging = {
   initialPageParam: undefined,
@@ -28,8 +28,10 @@ export function loadedItems<T>(data: InfiniteData<CursorPage<T>, unknown> | unde
 export function useAllPages<T>(
   listKey: QueryKey,
   fetchPage: (cursor: string | undefined, signal: AbortSignal) => Promise<CursorPage<T>>,
+  enabled = true,
 ) {
   return useQuery({
+    enabled,
     queryKey: [...listKey, "all"],
     queryFn: async ({ signal }) => {
       const items: T[] = [];

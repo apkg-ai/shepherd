@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { http, HttpResponse } from "msw";
 import type { ReportInput } from "../../../api/generated/model/reportInput";
 import { documentListHandler, problemResponse, server } from "../../../test/msw";
-import { makeDocument, makeTask } from "../../../test/fixtures";
+import { makeDocument, makePage, makeTask } from "../../../test/fixtures";
 import { createQueryClient } from "../../../lib/queryClient";
 import { ReportDialog } from "./ReportDialog";
 import "../../../i18n";
@@ -30,10 +30,15 @@ const note = makeDocument({
 });
 
 function renderDialog(
-  props: Partial<Parameters<typeof ReportDialog>[0]> & { task?: ReturnType<typeof makeTask> },
+  props: Partial<Parameters<typeof ReportDialog>[0]> & {
+    task?: ReturnType<typeof makeTask>;
+    taskResponse?: () => Response;
+  },
 ) {
-  const { task = makeTask({ id: "t1" }), ...rest } = props;
-  server.use(http.get("/api/v1/projects/p1/tasks/t1", () => HttpResponse.json(task)));
+  const { task = makeTask({ id: "t1" }), taskResponse, ...rest } = props;
+  server.use(
+    http.get("/api/v1/projects/p1/tasks/t1", taskResponse ?? (() => HttpResponse.json(task))),
+  );
   const onSubmit = vi.fn<(input: ReportInput) => void>();
   const client = createQueryClient({ onMutationError: () => {} });
   client.setDefaultOptions({ queries: { retry: false, gcTime: 0 } });
@@ -54,7 +59,7 @@ function renderDialog(
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { onSubmit, dialog: screen.getByRole("dialog") };
+  return { onSubmit, client, dialog: screen.getByRole("dialog") };
 }
 
 describe("ReportDialog", () => {
@@ -164,6 +169,66 @@ describe("ReportDialog", () => {
     const { dialog } = renderDialog({});
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Storage down");
+  });
+
+  it("a plan report whose task fails to load explains and retries", async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    const { dialog } = renderDialog({
+      phase: "plan",
+      taskResponse: () =>
+        ++reads === 1
+          ? problemResponse(500, "internal", { title: "Task unavailable" })
+          : HttpResponse.json(makeTask({ id: "t1" })),
+    });
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Task unavailable");
+    await user.click(within(dialog).getByRole("button", { name: "Retry" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("No plan is selected.");
+  });
+
+  it("lists outputs beyond the first page of task documents", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("*/api/v1/projects/:projectId/documents", ({ request }) =>
+        HttpResponse.json(
+          new URL(request.url).searchParams.get("cursor")
+            ? makePage([finding])
+            : makePage([note], "next"),
+        ),
+      ),
+    );
+    const { dialog, onSubmit } = renderDialog({});
+
+    await user.type(within(dialog).getByLabelText("Summary"), "Implemented");
+    await user.click(await within(dialog).findByRole("checkbox", { name: /Benchmarks/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ document_revision_ids: ["fr2"] }),
+    );
+  });
+
+  it("a refreshed list keeps the check and cites the revision it shows", async () => {
+    const user = userEvent.setup();
+    let current = finding;
+    server.use(
+      http.get("*/api/v1/projects/:projectId/documents", () =>
+        HttpResponse.json(makePage([current])),
+      ),
+    );
+    const { dialog, onSubmit, client } = renderDialog({});
+
+    await user.type(within(dialog).getByLabelText("Summary"), "Implemented");
+    await user.click(await within(dialog).findByRole("checkbox", { name: /revision 2/ }));
+    current = { ...finding, revision: 3, latest_revision_id: "fr3" };
+    await act(() => client.invalidateQueries());
+
+    const box = await within(dialog).findByRole("checkbox", { name: /revision 3/ });
+    expect(box).toBeChecked();
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ document_revision_ids: ["fr3"] }),
+    );
   });
 
   it("names the dialog after the outcome", () => {

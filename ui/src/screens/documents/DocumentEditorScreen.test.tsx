@@ -1,7 +1,8 @@
 import { http, HttpResponse } from "msw";
-import { screen, waitFor } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   agentListHandler,
   documentHandler,
@@ -444,6 +445,117 @@ describe("DocumentEditorScreen — revise", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p1/documents/d1"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("moving to another document's editor starts from that document", async () => {
+    const other = makeDocument({
+      id: "d9",
+      project_id: "p1",
+      owner_kind: "task",
+      owner_id: "t1",
+      kind: "note",
+      title: "Other note",
+      revision: 5,
+      latest_revision_id: "r9",
+    });
+    const r9 = makeDocumentRevision({ id: "r9", document_id: "d9", number: 5, body: "Other." });
+    const { router } = renderRoute("/projects/p1/documents/d1/edit", {
+      handlers: [...revisionHandlers([r9]), documentHandler(other), ...reviseHandlers()],
+    });
+
+    expect(await screen.findByLabelText("Body")).toHaveValue("Tokenize, then parse.");
+    await act(() => router.navigate("/projects/p1/documents/d9/edit"));
+
+    expect(
+      await screen.findByRole("heading", { name: "New revision of Other note" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Starting from revision 5.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Body")).toHaveValue("Other.");
+  });
+
+  it("a failed background refresh keeps the draft", async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    renderRoute("/projects/p1/documents/d1/edit", {
+      handlers: [
+        http.get("*/api/v1/projects/:projectId/documents/d1", () =>
+          ++reads > 1
+            ? problemResponse(500, "internal", { title: "Refresh failed" })
+            : HttpResponse.json(document),
+        ),
+        ...reviseHandlers(),
+      ],
+    });
+    await user.type(await screen.findByLabelText("Body"), " Mine.");
+
+    // Past the stale time, a window focus refetches the document, which fails.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 60_000);
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      await waitFor(() => expect(reads).toBe(2));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    } finally {
+      vi.useRealTimers();
+      focusManager.setFocused(undefined);
+    }
+
+    expect(screen.queryByText("Refresh failed")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Body")).toHaveValue("Tokenize, then parse. Mine.");
+  });
+
+  it("fields are read-only while a save is in flight", async () => {
+    const user = userEvent.setup();
+    let respond!: () => void;
+    const saved = makeDocumentRevision({ id: "r3", document_id: "d1", number: 3 });
+    const post = capture(
+      revisePath,
+      () =>
+        new Promise<Response>((resolve) => {
+          respond = () => resolve(HttpResponse.json(saved, { status: 201 }));
+        }),
+    );
+    const { router } = renderRoute("/projects/p1/documents/d1/edit", {
+      handlers: [...reviseHandlers(), post.handler, ...revisionHandlers([saved])],
+    });
+
+    const body = await screen.findByLabelText("Body");
+    await user.type(body, " Sent.");
+    await user.click(screen.getByRole("button", { name: "Save revision" }));
+    await waitFor(() => expect(post.calls).toHaveLength(1));
+
+    expect(body).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Links")).toHaveAttribute("readonly");
+    await user.type(body, " Lost?");
+    expect(body).toHaveValue("Tokenize, then parse. Sent.");
+
+    respond();
+    await waitFor(() => expect(router.state.location.search).toBe("?revision=r3"));
+  });
+
+  it("leaving from the conflict view still asks first", async () => {
+    const user = userEvent.setup();
+    const current = { document, latest };
+    const post = capture(revisePath, () => {
+      current.document = { ...document, revision: 3, latest_revision_id: "r3" };
+      current.latest = makeDocumentRevision({ id: "r3", document_id: "d1", number: 3 });
+      return problemResponse(412, "precondition_failed");
+    });
+    const { router } = renderRoute("/projects/p1/documents/d1/edit", {
+      handlers: [...reviseHandlers(current), post.handler, revisionListHandler("d1", [latest])],
+    });
+
+    await user.type(await screen.findByLabelText("Body"), " Mine.");
+    await user.click(screen.getByRole("button", { name: "Save revision" }));
+    await screen.findByRole("heading", { name: "A newer revision was saved" });
+    await user.click(screen.getByRole("link", { name: "Parser plan" }));
+
+    expect(await screen.findByRole("dialog", { name: "Discard your draft?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Discard draft" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p1/documents/d1"));
   });
 
   it("reports a document that cannot be loaded", async () => {
