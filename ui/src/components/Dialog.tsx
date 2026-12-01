@@ -6,14 +6,54 @@ interface DialogProps {
   open: boolean;
   title: string;
   onClose: () => void;
+  /** A mutation is committing: Escape, outside clicks and the close button do not dismiss. */
+  busy?: boolean;
   children: ReactNode;
 }
 
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
+/** PageHeader marks the page heading with this attribute. */
+const FOCUS_FALLBACK = "[data-focus-fallback]";
+const OPENER_WATCH_MS = 10_000;
+
+function focusFallback() {
+  document.querySelector<HTMLElement>(FOCUS_FALLBACK)?.focus();
+}
+
+/**
+ * Return focus to the opener. A committed action often removes its own
+ * trigger once the refetch lands (a decision button after the decision), which
+ * would drop focus on <body>; land on the page heading instead.
+ */
+function restoreFocus(opener: HTMLElement | null) {
+  if (!opener?.isConnected) {
+    focusFallback();
+    return;
+  }
+  opener.focus();
+
+  const observer = new MutationObserver(() => {
+    if (opener.isConnected) return;
+    stop();
+    if (!document.activeElement || document.activeElement === document.body) focusFallback();
+  });
+  const onFocusIn = (event: FocusEvent) => {
+    if (event.target !== opener) stop();
+  };
+  const timer = setTimeout(stop, OPENER_WATCH_MS);
+  function stop() {
+    observer.disconnect();
+    clearTimeout(timer);
+    document.removeEventListener("focusin", onFocusIn);
+  }
+  observer.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener("focusin", onFocusIn);
+}
+
 // Overlay + role="dialog" instead of <dialog>: jsdom has no showModal().
-export function Dialog({ open, title, onClose, children }: DialogProps) {
+export function Dialog({ open, title, onClose, busy = false, children }: DialogProps) {
   const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -22,7 +62,7 @@ export function Dialog({ open, title, onClose, children }: DialogProps) {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
     panelRef.current?.focus();
-    return () => opener?.focus();
+    return () => restoreFocus(opener);
   }, [open]);
 
   useEffect(() => {
@@ -30,7 +70,7 @@ export function Dialog({ open, title, onClose, children }: DialogProps) {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onClose();
+        if (!busy) onClose();
         return;
       }
       if (event.key !== "Tab") return;
@@ -59,7 +99,7 @@ export function Dialog({ open, title, onClose, children }: DialogProps) {
     };
 
     const onMouseDown = (event: MouseEvent) => {
-      if (!panelRef.current?.contains(event.target as Node)) onClose();
+      if (!busy && !panelRef.current?.contains(event.target as Node)) onClose();
     };
 
     document.addEventListener("keydown", onKeyDown);
@@ -68,7 +108,7 @@ export function Dialog({ open, title, onClose, children }: DialogProps) {
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("mousedown", onMouseDown);
     };
-  }, [open, onClose]);
+  }, [open, onClose, busy]);
 
   if (!open) return null;
 
@@ -79,6 +119,7 @@ export function Dialog({ open, title, onClose, children }: DialogProps) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        aria-busy={busy || undefined}
         tabIndex={-1}
         className={styles.panel}
       >
@@ -88,6 +129,7 @@ export function Dialog({ open, title, onClose, children }: DialogProps) {
             type="button"
             className={styles.close}
             aria-label={t("common.action.close")}
+            disabled={busy}
             onClick={onClose}
           >
             ×

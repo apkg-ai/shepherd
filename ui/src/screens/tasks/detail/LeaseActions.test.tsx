@@ -196,6 +196,28 @@ describe("LeaseActions", () => {
     expect(calls[0]).toMatchObject({ path: "/api/v1/projects/p1/claims/c1/renew", token: TOKEN });
   });
 
+  it("each successful renewal is its own intent, so the second is not replayed", async () => {
+    const user = userEvent.setup();
+    renderActions();
+    await claim(user);
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post("/api/v1/projects/p1/claims/c1/renew", ({ request }) => {
+        keys.push(request.headers.get("idempotency-key"));
+        return HttpResponse.json(claimFixture("2026-11-29T10:35:00Z"));
+      }),
+    );
+
+    const renew = screen.getByRole("button", { name: "Renew" });
+    await user.click(renew);
+    await waitFor(() => expect(keys).toHaveLength(1));
+    await waitFor(() => expect(renew).toBeEnabled());
+    await user.click(renew);
+    await waitFor(() => expect(keys).toHaveLength(2));
+
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
   it("forgets a lease the server no longer accepts", async () => {
     const user = userEvent.setup();
     renderActions();

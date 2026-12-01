@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { errorSlug, isShepherdError, validationErrors, type ShepherdError } from "../api/problem";
+import { isShepherdError, validationErrors } from "../api/problem";
 import { newIdempotencyKey } from "./idempotency";
 import { invalidateList } from "./paging";
+import { isIdempotencyConflict, useRevisionedSubmit } from "./useRevisionedSubmit";
 
 export interface ConflictState {
   localTitle: string;
@@ -12,10 +13,6 @@ export interface ConflictState {
   remoteTitle: string;
   remoteDescription: string;
   remoteRevision: number;
-}
-
-function isIdempotencyConflict(error: ShepherdError): boolean {
-  return error.status === 409 && errorSlug(error) === "idempotency_conflict";
 }
 
 interface UseEntityFormOptions<TEntity> {
@@ -93,9 +90,7 @@ export function useEntityForm<TEntity>(options: UseEntityFormOptions<TEntity>) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [createConflict, setCreateConflict] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
-  const [revision, setRevision] = useState(initialRevision);
   const [dirty, setDirtyState] = useState(false);
-  const [conflict, setConflict] = useState<ConflictState | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const setDirty = () => setDirtyState(true);
@@ -132,15 +127,17 @@ export function useEntityForm<TEntity>(options: UseEntityFormOptions<TEntity>) {
     },
   });
 
-  const update = useMutation<TEntity, unknown, { payload: Record<string, unknown>; rev: number }>({
-    mutationFn: (vars) =>
-      updateFn!(vars.payload, {
-        headers: {
-          "If-Match": `"${vars.rev}"`,
-          "Idempotency-Key": idempotencyKey,
-        },
-      }),
-    meta: { silent: true },
+  const update = useRevisionedSubmit<Record<string, unknown>, TEntity, TEntity>({
+    initialRevision,
+    mutationFn: (payload, request) => updateFn!(payload, request),
+    loadRemote: async () => {
+      const fresh = await refetchFn!();
+      if (detailQueryKey) {
+        queryClient.setQueryData(detailQueryKey, fresh);
+      }
+      return { remote: fresh, revision: getRevision(fresh) };
+    },
+    setErrors,
     onSuccess: () => {
       if (detailQueryKey) {
         void queryClient.invalidateQueries({ queryKey: detailQueryKey });
@@ -148,33 +145,19 @@ export function useEntityForm<TEntity>(options: UseEntityFormOptions<TEntity>) {
       refreshCollections();
       onUpdateSuccess?.();
     },
-    onError: async (error) => {
-      if (isShepherdError(error) && (error.status === 412 || isIdempotencyConflict(error))) {
-        try {
-          const fresh = await refetchFn!();
-          if (detailQueryKey) {
-            queryClient.setQueryData(detailQueryKey, fresh);
-          }
-          setConflict({
-            localTitle: title,
-            localDescription: description,
-            remoteTitle: getTitle(fresh),
-            remoteDescription: getDescription(fresh),
-            remoteRevision: getRevision(fresh),
-          });
-        } catch {
-          setErrors({ _form: t("common.error.unexpected") });
-        }
-      } else if (isShepherdError(error) && error.status === 422) {
-        setIdempotencyKey(newIdempotencyKey());
-        setErrors(validationErrors(error));
-      } else {
-        setErrors({
-          _form: isShepherdError(error) ? error.title : t("common.error.unexpected"),
-        });
-      }
-    },
   });
+
+  // The form is replaced by the comparison while a conflict is open, so the
+  // draft cannot change under it.
+  const conflict: ConflictState | null = update.conflict
+    ? {
+        localTitle: title,
+        localDescription: description,
+        remoteTitle: getTitle(update.conflict.remote),
+        remoteDescription: getDescription(update.conflict.remote),
+        remoteRevision: update.conflict.revision,
+      }
+    : null;
 
   const isPending = create.isPending || update.isPending;
 
@@ -183,20 +166,12 @@ export function useEntityForm<TEntity>(options: UseEntityFormOptions<TEntity>) {
     create.mutate(vars);
   };
 
-  const submitUpdate = (vars: Record<string, unknown>) => {
-    setErrors({});
-    update.mutate({ payload: vars, rev: revision });
-  };
+  const submitUpdate = (vars: Record<string, unknown>) => update.submit(vars);
 
-  const handleConflictRetry = () => {
-    if (!conflict) return;
-    setIdempotencyKey(newIdempotencyKey());
-    setRevision(conflict.remoteRevision);
-    setConflict(null);
-  };
+  const handleConflictRetry = update.retryConflict;
 
   const handleConflictDiscard = () => {
-    setConflict(null);
+    update.dismissConflict();
     if (editBackPath) {
       void navigate(editBackPath, { replace: true });
     }

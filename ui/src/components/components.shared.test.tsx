@@ -261,6 +261,45 @@ describe("ReasonDialog", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledOnce();
   });
+
+  it("an optional note may be submitted empty under custom labels", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    wrap(
+      <ReasonDialog
+        open
+        optional
+        title="Approve"
+        label="Note"
+        submitLabel="Approve plan"
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      >
+        <p>Approving moves the task to execution.</p>
+      </ReasonDialog>,
+    );
+
+    expect(screen.getByText("Approving moves the task to execution.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Approve plan" }));
+    expect(onSubmit).toHaveBeenCalledWith("");
+  });
+
+  it("keeps the reason and shows the failure while busy blocks dismissal", () => {
+    const onCancel = vi.fn();
+    wrap(
+      <ReasonDialog
+        open
+        busy
+        title="Request changes"
+        error="Submission changed"
+        onSubmit={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Submission changed");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  });
 });
 
 describe("StaticCard", () => {

@@ -40,6 +40,7 @@ export function ReportDialog({ outcome, busy, errors, onSubmit, onCancel }: Repo
     <Dialog
       open
       title={failed ? t("task.action.reportFailure") : t("task.action.reportSuccess")}
+      busy={busy}
       onClose={onCancel}
     >
       <form onSubmit={handleSubmit}>
@@ -73,7 +74,7 @@ export function ReportDialog({ outcome, busy, errors, onSubmit, onCancel }: Repo
           {errors._form ? <p role="alert">{errors._form}</p> : null}
         </div>
         <div className={styles.actions}>
-          <Button type="button" onClick={onCancel}>
+          <Button type="button" disabled={busy} onClick={onCancel}>
             {t("common.action.cancel")}
           </Button>
           <Button type="submit" variant="primary" busy={busy} disabled={!ready}>

@@ -9,7 +9,7 @@ import type { ReportInputOutcome } from "../../../api/generated/model/reportInpu
 import { errorSlug, isShepherdError, validationErrors } from "../../../api/problem";
 import { Button } from "../../../components/Button";
 import { formatDateTime } from "../../../lib/format";
-import { newIdempotencyKey } from "../../../lib/idempotency";
+import { useIntentKeys } from "../../../lib/idempotency";
 import { useLease, type Lease } from "../../../lib/leases";
 import { ReportDialog } from "./ReportDialog";
 import styles from "./TaskActions.module.css";
@@ -27,8 +27,10 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
   const [reporting, setReporting] = useState<ReportInputOutcome | null>(null);
   const [reportErrors, setReportErrors] = useState<Record<string, string>>({});
 
-  const leaseHeaders = () => ({
-    headers: { "X-Lease-Token": lease.token, "Idempotency-Key": newIdempotencyKey() },
+  const intents = useIntentKeys();
+
+  const leaseHeaders = (intent: string) => ({
+    headers: { "X-Lease-Token": lease.token, "Idempotency-Key": intents.keyFor(intent) },
   });
   const end = () => {
     drop();
@@ -40,18 +42,21 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
   };
 
   const renew = useMutation({
-    mutationFn: () => renewClaim(projectId, lease.claimId, {}, leaseHeaders()),
-    onSuccess: (claim) => hold({ ...lease, expiresAt: claim.expires_at }),
+    mutationFn: () => renewClaim(projectId, lease.claimId, {}, leaseHeaders("renew")),
+    onSuccess: (claim) => {
+      intents.complete("renew");
+      hold({ ...lease, expiresAt: claim.expires_at });
+    },
     onError: endIfInvalid,
   });
   const release = useMutation({
-    mutationFn: () => releaseClaim(projectId, lease.claimId, {}, leaseHeaders()),
+    mutationFn: () => releaseClaim(projectId, lease.claimId, {}, leaseHeaders("release")),
     onSuccess: end,
     onError: endIfInvalid,
   });
   const report = useMutation({
     mutationFn: (input: ReportInput) =>
-      reportClaim(projectId, lease.claimId, input, leaseHeaders()),
+      reportClaim(projectId, lease.claimId, input, leaseHeaders("report")),
     meta: { silent: true },
     onSuccess: () => {
       setReporting(null);

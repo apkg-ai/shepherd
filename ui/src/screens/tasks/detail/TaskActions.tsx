@@ -11,7 +11,7 @@ import {
   getGetTaskQueryKey,
 } from "../../../api/generated/tasks/tasks";
 import type { Eligibility } from "../../../api/generated/model/eligibility";
-import { newIdempotencyKey } from "../../../lib/idempotency";
+import { useIntentKeys } from "../../../lib/idempotency";
 import { useLease } from "../../../lib/leases";
 import { Button } from "../../../components/Button";
 import { ReasonDialog } from "../../../components/ReasonDialog";
@@ -56,23 +56,26 @@ export function TaskActions({ projectId, taskId, revision, eligibility }: TaskAc
   const { lease, hold } = useLease(taskId);
   const allowed = new Set(eligibility.allowed_actions);
   const [reasonDialog, setReasonDialog] = useState<ReasonAction | null>(null);
+  const intents = useIntentKeys();
 
-  const writeOptions = () => ({
-    headers: { "If-Match": `"${revision}"`, "Idempotency-Key": newIdempotencyKey() },
+  const writeOptions = (intent: string) => ({
+    headers: { "If-Match": `"${revision}"`, "Idempotency-Key": intents.keyFor(intent) },
   });
   const invalidateTask = () =>
     queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(projectId, taskId) });
 
   const claim = useMutation({
     mutationFn: (phase: "plan" | "execute") =>
-      claimTask(projectId, taskId, { phase }, writeOptions()),
-    onSuccess: (grant, phase) =>
+      claimTask(projectId, taskId, { phase }, writeOptions(`claim_${phase}`)),
+    onSuccess: (grant, phase) => {
+      intents.complete(`claim_${phase}`);
       hold({
         claimId: grant.claim.id,
         token: grant.lease_token,
         phase,
         expiresAt: grant.claim.expires_at,
-      }),
+      });
+    },
     onSettled: () => void invalidateTask(),
   });
 
@@ -80,20 +83,23 @@ export function TaskActions({ projectId, taskId, revision, eligibility }: TaskAc
     mutationFn: (action: Transition) => {
       switch (action.key) {
         case "acceptTask":
-          return acceptTask(projectId, taskId, {}, writeOptions());
+          return acceptTask(projectId, taskId, {}, writeOptions(action.key));
         case "unblockTask":
-          return unblockTask(projectId, taskId, {}, writeOptions());
+          return unblockTask(projectId, taskId, {}, writeOptions(action.key));
         case "blockTask":
-          return blockTask(projectId, taskId, { reason: action.reason }, writeOptions());
+          return blockTask(projectId, taskId, { reason: action.reason }, writeOptions(action.key));
         case "cancelTask":
-          return cancelTask(projectId, taskId, { reason: action.reason }, writeOptions());
+          return cancelTask(projectId, taskId, { reason: action.reason }, writeOptions(action.key));
         case "waiveTask":
-          return waiveTask(projectId, taskId, { reason: action.reason }, writeOptions());
+          return waiveTask(projectId, taskId, { reason: action.reason }, writeOptions(action.key));
       }
     },
     onSettled: () => void invalidateTask(),
     // Keep the dialog (with its reason) open on failure for a retry.
-    onSuccess: () => setReasonDialog(null),
+    onSuccess: (_task, action) => {
+      intents.complete(action.key);
+      setReasonDialog(null);
+    },
   });
 
   const busy = claim.isPending
