@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useGetTask } from "../../../api/generated/tasks/tasks";
 import type { ReportInput } from "../../../api/generated/model/reportInput";
 import type { ReportInputOutcome } from "../../../api/generated/model/reportInputOutcome";
 import { Button } from "../../../components/Button";
@@ -7,8 +8,14 @@ import { Dialog } from "../../../components/Dialog";
 import { FormField } from "../../../components/FormField";
 import inputStyles from "../../../components/Input.module.css";
 import styles from "../../../components/ConfirmDialog.module.css";
+import type { Lease } from "../../../lib/leases";
+import { isSafeLink, LINKS_MAX, parseLinks } from "../../documents/draft";
+import { OutputChecklist, PlanAttachment, type OutputSelection } from "./ReportAttachments";
 
 interface ReportDialogProps {
+  projectId: string;
+  taskId: string;
+  phase: Lease["phase"];
   outcome: ReportInputOutcome;
   busy: boolean;
   errors: Record<string, string>;
@@ -16,23 +23,55 @@ interface ReportDialogProps {
   onCancel: () => void;
 }
 
-export function ReportDialog({ outcome, busy, errors, onSubmit, onCancel }: ReportDialogProps) {
+const NO_OUTPUTS: OutputSelection = { revisionIds: new Set(), hasOutput: false };
+
+export function ReportDialog({
+  projectId,
+  taskId,
+  phase,
+  outcome,
+  busy,
+  errors,
+  onSubmit,
+  onCancel,
+}: ReportDialogProps) {
   const { t } = useTranslation();
+  const task = useGetTask(projectId, taskId);
   const [summary, setSummary] = useState("");
   const [failureReason, setFailureReason] = useState("");
+  const [outputs, setOutputs] = useState(NO_OUTPUTS);
+  const [linksText, setLinksText] = useState("");
+  const [linkError, setLinkError] = useState<string>();
   const failed = outcome === "failed";
-  const ready = summary.trim() !== "" && (!failed || failureReason.trim() !== "");
+  const selectedPlan = task.data?.selected_plan_revision_ids[0];
+  const attachmentsReady = failed || (phase === "plan" ? Boolean(selectedPlan) : outputs.hasOutput);
+  const ready =
+    summary.trim() !== "" && (!failed || failureReason.trim() !== "") && attachmentsReady;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!ready) return;
+    const links = parseLinks(linksText);
+    const unsafe = links.find((link) => !isSafeLink(link));
+    if (links.length > LINKS_MAX || unsafe) {
+      setLinkError(
+        unsafe
+          ? t("document.editor.linkUnsafe", { link: unsafe })
+          : t("document.editor.tooManyLinks", { max: LINKS_MAX }),
+      );
+      return;
+    }
+    setLinkError(undefined);
     onSubmit({
       outcome,
       summary: summary.trim(),
       ...(failed && { failure_reason: failureReason.trim() }),
-      // Output documents and links attach once documents land (step 019).
-      document_revision_ids: [],
-      links: [],
+      document_revision_ids: failed
+        ? []
+        : phase === "plan"
+          ? [selectedPlan!]
+          : [...outputs.revisionIds],
+      links,
     });
   };
 
@@ -70,7 +109,32 @@ export function ReportDialog({ outcome, busy, errors, onSubmit, onCancel }: Repo
                 />
               )}
             </FormField>
+          ) : task.data && phase === "plan" ? (
+            <PlanAttachment projectId={projectId} task={task.data} />
+          ) : phase === "execute" ? (
+            <OutputChecklist
+              projectId={projectId}
+              taskId={taskId}
+              selected={outputs}
+              onChange={setOutputs}
+            />
           ) : null}
+          {errors.document_revision_ids ? <p role="alert">{errors.document_revision_ids}</p> : null}
+          <FormField
+            label={t("task.report.linksLabel")}
+            error={linkError ?? errors.links}
+            hint={t("document.editor.linksHint", { max: LINKS_MAX })}
+          >
+            {(props) => (
+              <textarea
+                {...props}
+                className={`${inputStyles.textarea} ${inputStyles.mono}`}
+                value={linksText}
+                onChange={(e) => setLinksText(e.target.value)}
+                rows={2}
+              />
+            )}
+          </FormField>
           {errors._form ? <p role="alert">{errors._form}</p> : null}
         </div>
         <div className={styles.actions}>

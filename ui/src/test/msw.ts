@@ -14,6 +14,8 @@ import type { Dependency } from "../api/generated/model/dependency";
 import type { Actor } from "../api/generated/model/actor";
 import type { Document } from "../api/generated/model/document";
 import type { DocumentRevision } from "../api/generated/model/documentRevision";
+import type { Review } from "../api/generated/model/review";
+import type { Submission } from "../api/generated/model/submission";
 import { makeDependency, makeGraph } from "./fixtures";
 
 export const server = setupServer(...getSystemMock());
@@ -163,4 +165,36 @@ export function revisionHandlers(revisions: DocumentRevision[]) {
 
 export function agentListHandler(agents: Actor[] = []) {
   return http.get("*/api/v1/agents", () => HttpResponse.json(makePage(agents)));
+}
+
+/** Submissions filtered by the list's query, in the order given (the API's is newest first). */
+export function submissionListHandler(submissions: Submission[], pageSize = 50) {
+  return http.get("*/api/v1/projects/:projectId/submissions", ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const matches = submissions.filter((submission) =>
+      (["task_id", "status", "kind", "policy"] as const).every(
+        (key) => !params.get(key) || submission[key] === params.get(key),
+      ),
+    );
+    const start = Number(params.get("cursor") ?? 0);
+    const end = start + Math.min(Number(params.get("limit") ?? 50), pageSize);
+    return HttpResponse.json(
+      makePage(matches.slice(start, end), end < matches.length ? String(end) : undefined),
+    );
+  });
+}
+
+export function submissionHandler(submission: Submission) {
+  return http.get(`*/api/v1/projects/:projectId/submissions/${submission.id}`, () =>
+    HttpResponse.json(submission),
+  );
+}
+
+/** Reviews for every submission; any submission not listed has none. */
+export function reviewListHandler(reviews: Review[]) {
+  return http.get("*/api/v1/projects/:projectId/submissions/:submissionId/reviews", ({ params }) =>
+    HttpResponse.json(
+      makePage(reviews.filter((review) => review.submission_id === params.submissionId)),
+    ),
+  );
 }

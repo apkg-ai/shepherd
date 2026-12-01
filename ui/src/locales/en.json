@@ -306,7 +306,27 @@
     "report": {
       "failureReasonLabel": "Failure reason",
       "submit": "Submit report",
-      "summaryLabel": "Summary"
+      "summaryLabel": "Summary",
+      "noPlan": "No plan is selected. Select a plan revision in the Plan section before reporting success.",
+      "citesPlan": "This report cites the selected plan: {{title}} · revision {{number}}.",
+      "noOutputs": "A successful report needs a finding or handoff written for this task.",
+      "writeFinding": "Write a finding",
+      "outputsLegend": "Documents to cite",
+      "outputsHint": "Check at least one finding or handoff. Each document is cited at its latest revision.",
+      "outputLabel": "{{title}} · revision {{number}}",
+      "linksLabel": "Links"
+    },
+    "plan": {
+      "title": "Plan",
+      "write": "Write a plan",
+      "noneSelected": "No plan selected yet.",
+      "selected": "Selected plan:",
+      "revisionLabel": "{{title}} · revision {{number}}",
+      "accepted": "Accepted",
+      "notAccepted": "Not accepted yet",
+      "isSelected": "Selected",
+      "use": "Use revision {{number}}",
+      "latestLabel": "{{title}} (latest: revision {{number}})"
     }
   },
   "project": {
@@ -414,6 +434,16 @@
       "discardTitle": "Discard your draft?",
       "discardConfirm": "Discard draft",
       "discardDescription": "Your changes have not been saved."
+    },
+    "plan": {
+      "selected": "Selected plan",
+      "accepted": "Accepted",
+      "use": "Use revision {{number}} as the task plan",
+      "stale": "The task changed since it was loaded. Check it and try again.",
+      "locked": "The plan cannot change while the task is being executed or reviewed.",
+      "confirmTitle": "Change the task plan?",
+      "confirmAction": "Use this plan",
+      "confirmDescription": "The task goes back to planning and its accepted plan is cleared. The new plan must be reported and reviewed again."
     }
   },
   "knowledge": {
@@ -423,6 +453,25 @@
       "kindFilter": "Kind",
       "allKinds": "All kinds",
       "documents": "Project documents"
+    }
+  },
+  "review": {
+    "status": {
+      "pending": "Pending review",
+      "accepted": "Accepted",
+      "rejected": "Changes requested",
+      "withdrawn": "Withdrawn"
+    },
+    "kind": {
+      "plan": "Plan submission",
+      "work": "Work submission"
+    },
+    "history": {
+      "title": "Submissions and reviews",
+      "empty": "Nothing has been submitted for review yet.",
+      "meta": "Submitted by {{producer}} · {{date}}",
+      "approved": "Approved by {{actor}} · {{date}}",
+      "rejected": "Changes requested by {{actor}} · {{date}}"
     }
   }
 }

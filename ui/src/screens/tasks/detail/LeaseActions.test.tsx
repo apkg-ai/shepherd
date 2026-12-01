@@ -7,7 +7,7 @@ import { http, HttpResponse } from "msw";
 import { TaskActions } from "./TaskActions";
 import { LeaseProvider } from "../../../components/LeaseProvider";
 import { problemResponse, server } from "../../../test/msw";
-import { makeTask } from "../../../test/fixtures";
+import { makeDocument, makeDocumentRevision, makeTask } from "../../../test/fixtures";
 import { createQueryClient } from "../../../lib/queryClient";
 import "../../../i18n";
 
@@ -62,7 +62,15 @@ async function claim(user: ReturnType<typeof userEvent.setup>) {
     });
   };
   server.use(
-    http.get("/api/v1/projects/p1/tasks/t1", () => HttpResponse.json(makeTask({ id: "t1" }))),
+    http.get("/api/v1/projects/p1/tasks/t1", () =>
+      HttpResponse.json(makeTask({ id: "t1", selected_plan_revision_ids: ["pr1"] })),
+    ),
+    http.get("/api/v1/projects/p1/document-revisions/pr1", () =>
+      HttpResponse.json(makeDocumentRevision({ id: "pr1", document_id: "pd1", number: 2 })),
+    ),
+    http.get("/api/v1/projects/p1/documents/pd1", () =>
+      HttpResponse.json(makeDocument({ id: "pd1", kind: "plan", title: "Targeting plan" })),
+    ),
     http.post("/api/v1/projects/p1/tasks/t1/claims", () =>
       HttpResponse.json(
         { claim: claimFixture("2026-11-29T10:05:00Z"), lease_token: TOKEN, context: {} },
@@ -109,6 +117,11 @@ describe("LeaseActions", () => {
     await user.click(screen.getByRole("button", { name: "Report success" }));
     const dialog = screen.getByRole("dialog", { name: "Report success" });
     expect(within(dialog).queryByLabelText("Failure reason")).not.toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(
+        "This report cites the selected plan: Targeting plan · revision 2.",
+      ),
+    ).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Summary"), "Plan drafted");
     await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
 
@@ -117,7 +130,7 @@ describe("LeaseActions", () => {
     expect(calls[0]!.body).toEqual({
       outcome: "succeeded",
       summary: "Plan drafted",
-      document_revision_ids: [],
+      document_revision_ids: ["pr1"],
       links: [],
     });
   });

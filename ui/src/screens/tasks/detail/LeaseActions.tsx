@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { releaseClaim, renewClaim } from "../../../api/generated/claims/claims";
 import { reportClaim } from "../../../api/generated/sessions/sessions";
 import { getGetTaskQueryKey } from "../../../api/generated/tasks/tasks";
+import { getListSubmissionsQueryKey } from "../../../api/generated/reviews/reviews";
+import { getListTaskSessionsQueryKey } from "../../../api/generated/sessions/sessions";
 import type { ReportInput } from "../../../api/generated/model/reportInput";
 import type { ReportInputOutcome } from "../../../api/generated/model/reportInputOutcome";
 import { errorSlug, isShepherdError, validationErrors } from "../../../api/problem";
@@ -11,6 +13,7 @@ import { Button } from "../../../components/Button";
 import { formatDateTime } from "../../../lib/format";
 import { useIntentKeys } from "../../../lib/idempotency";
 import { useLease, type Lease } from "../../../lib/leases";
+import { invalidateList } from "../../../lib/paging";
 import { ReportDialog } from "./ReportDialog";
 import styles from "./TaskActions.module.css";
 
@@ -61,6 +64,8 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
     onSuccess: () => {
       setReporting(null);
       end();
+      void invalidateList(queryClient, getListSubmissionsQueryKey(projectId));
+      void invalidateList(queryClient, getListTaskSessionsQueryKey(projectId, taskId));
     },
     onError: (error) => {
       endIfInvalid(error);
@@ -105,6 +110,9 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
       </div>
       {reporting ? (
         <ReportDialog
+          projectId={projectId}
+          taskId={taskId}
+          phase={lease.phase}
           outcome={reporting}
           busy={report.isPending}
           errors={reportErrors}

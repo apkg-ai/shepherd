@@ -18,6 +18,7 @@ import { ErrorState, LoadingState } from "../../components/states";
 import { formatDateTime } from "../../lib/format";
 import { cursorPaging, loadedItems } from "../../lib/paging";
 import { documentPath, useDocumentOwner } from "./owner";
+import { PlanStatus } from "./PlanStatus";
 import { RevisionView } from "./RevisionView";
 import styles from "./DocumentDetailScreen.module.css";
 
@@ -122,6 +123,9 @@ export function DocumentDetailScreen() {
               })}{" "}
               <Link to={documentPath(projectId!, doc.id)}>{t("document.detail.viewLatest")}</Link>
             </p>
+          ) : null}
+          {doc.kind === "plan" && owner.status === "ready" && owner.owner.task ? (
+            <PlanStatus projectId={projectId!} task={owner.owner.task} revision={revision.data} />
           ) : null}
           <RevisionView revision={revision.data} />
         </>

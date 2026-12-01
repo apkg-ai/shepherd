@@ -1,0 +1,173 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+import { http, HttpResponse } from "msw";
+import type { ReportInput } from "../../../api/generated/model/reportInput";
+import { documentListHandler, problemResponse, server } from "../../../test/msw";
+import { makeDocument, makeTask } from "../../../test/fixtures";
+import { createQueryClient } from "../../../lib/queryClient";
+import { ReportDialog } from "./ReportDialog";
+import "../../../i18n";
+
+const finding = makeDocument({
+  id: "f1",
+  owner_kind: "task",
+  owner_id: "t1",
+  kind: "finding",
+  title: "Benchmarks",
+  revision: 2,
+  latest_revision_id: "fr2",
+});
+const note = makeDocument({
+  id: "n1",
+  owner_kind: "task",
+  owner_id: "t1",
+  kind: "note",
+  title: "Scratch notes",
+  latest_revision_id: "nr1",
+});
+
+function renderDialog(
+  props: Partial<Parameters<typeof ReportDialog>[0]> & { task?: ReturnType<typeof makeTask> },
+) {
+  const { task = makeTask({ id: "t1" }), ...rest } = props;
+  server.use(http.get("/api/v1/projects/p1/tasks/t1", () => HttpResponse.json(task)));
+  const onSubmit = vi.fn<(input: ReportInput) => void>();
+  const client = createQueryClient({ onMutationError: () => {} });
+  client.setDefaultOptions({ queries: { retry: false, gcTime: 0 } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <ReportDialog
+          projectId="p1"
+          taskId="t1"
+          phase="execute"
+          outcome="succeeded"
+          busy={false}
+          errors={{}}
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+          {...rest}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return { onSubmit, dialog: screen.getByRole("dialog") };
+}
+
+describe("ReportDialog", () => {
+  it("a plan report without a selected plan explains and cannot be sent", async () => {
+    const user = userEvent.setup();
+    const { dialog } = renderDialog({ phase: "plan" });
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "No plan is selected. Select a plan revision in the Plan section before reporting success.",
+    );
+    await user.type(within(dialog).getByLabelText("Summary"), "Planned");
+    expect(within(dialog).getByRole("button", { name: "Submit report" })).toBeDisabled();
+  });
+
+  it("an execute report cites checked documents at their latest revision", async () => {
+    const user = userEvent.setup();
+    server.use(documentListHandler([note, finding]));
+    const { dialog, onSubmit } = renderDialog({});
+
+    await user.type(within(dialog).getByLabelText("Summary"), "Implemented");
+    const submit = within(dialog).getByRole("button", { name: "Submit report" });
+    await user.click(await within(dialog).findByRole("checkbox", { name: /Scratch notes/ }));
+    expect(submit).toBeDisabled();
+    await user.click(within(dialog).getByRole("checkbox", { name: /Benchmarks · revision 2/ }));
+    expect(submit).toBeEnabled();
+    await user.type(within(dialog).getByLabelText("Links"), "https://ci.example/run/1");
+    await user.click(submit);
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      outcome: "succeeded",
+      summary: "Implemented",
+      document_revision_ids: ["nr1", "fr2"],
+      links: ["https://ci.example/run/1"],
+    });
+  });
+
+  it("unchecking the only output disables sending again", async () => {
+    const user = userEvent.setup();
+    server.use(documentListHandler([finding]));
+    const { dialog } = renderDialog({});
+
+    await user.type(within(dialog).getByLabelText("Summary"), "Implemented");
+    const box = await within(dialog).findByRole("checkbox", { name: /Benchmarks/ });
+    await user.click(box);
+    await user.click(box);
+    expect(within(dialog).getByRole("button", { name: "Submit report" })).toBeDisabled();
+  });
+
+  it("an execute report with no finding or handoff points to writing one", async () => {
+    server.use(documentListHandler([note]));
+    const { dialog } = renderDialog({});
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "A successful report needs a finding or handoff written for this task.",
+    );
+    expect(within(dialog).getByRole("link", { name: "Write a finding" })).toHaveAttribute(
+      "href",
+      "/projects/p1/documents/new?owner_kind=task&owner_id=t1&kind=finding",
+    );
+  });
+
+  it("refuses unsafe links before sending, and a failure cites no documents", async () => {
+    const user = userEvent.setup();
+    const { dialog, onSubmit } = renderDialog({ outcome: "failed" });
+
+    await user.type(within(dialog).getByLabelText("Summary"), "Stuck");
+    await user.type(within(dialog).getByLabelText("Failure reason"), "API missing");
+    const links = within(dialog).getByLabelText("Links");
+    await user.type(links, "ftp://files.example/log");
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+
+    expect(
+      within(dialog).getByText(
+        "“ftp://files.example/log” is not an http(s) link without credentials.",
+      ),
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.clear(links);
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+    expect(onSubmit).toHaveBeenCalledWith({
+      outcome: "failed",
+      summary: "Stuck",
+      failure_reason: "API missing",
+      document_revision_ids: [],
+      links: [],
+    });
+  });
+
+  it("shows server errors about cited documents", () => {
+    const { dialog } = renderDialog({
+      outcome: "failed",
+      errors: { document_revision_ids: "must reference task-owned revisions" },
+    });
+
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "must reference task-owned revisions",
+    );
+  });
+
+  it("explains a document list that fails to load", async () => {
+    server.use(
+      http.get("*/api/v1/projects/:projectId/documents", () =>
+        problemResponse(500, "internal", { title: "Storage down" }),
+      ),
+    );
+    const { dialog } = renderDialog({});
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Storage down");
+  });
+
+  it("names the dialog after the outcome", () => {
+    renderDialog({ outcome: "failed" });
+    expect(screen.getByRole("dialog", { name: "Report failure" })).toBeInTheDocument();
+  });
+});

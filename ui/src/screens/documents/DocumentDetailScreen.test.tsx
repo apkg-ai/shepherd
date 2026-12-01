@@ -1,4 +1,4 @@
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -136,6 +136,49 @@ describe("DocumentDetailScreen", () => {
       await screen.findByText("That revision belongs to another document.", { exact: false }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Elsewhere")).not.toBeInTheDocument();
+  });
+
+  it("marks the selected and accepted plan revision", async () => {
+    const planned = makeTask({
+      ...task,
+      selected_plan_revision_ids: ["r2"],
+      accepted_plan_submission_ids: ["s1"],
+    });
+    renderRoute("/projects/p1/documents/d1", { handlers: [taskHandler(planned), ...handlers()] });
+
+    expect(await screen.findByText("Selected plan")).toBeInTheDocument();
+    expect(screen.getByText("Accepted")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /as the task plan/ })).not.toBeInTheDocument();
+  });
+
+  it("offers an older revision as the task plan", async () => {
+    const user = userEvent.setup();
+    const planned = makeTask({
+      ...task,
+      revision: 7,
+      selected_plan_revision_ids: ["r2"],
+      eligibility: { ...task.eligibility, allowed_actions: ["selectTaskPlan"] },
+    });
+    const bodies: unknown[] = [];
+    let current = planned;
+    renderRoute("/projects/p1/documents/d1?revision=r1", {
+      handlers: [
+        http.get("*/api/v1/projects/:projectId/tasks/t1", () => HttpResponse.json(current)),
+        http.post("*/api/v1/projects/:projectId/tasks/t1/plan", async ({ request }) => {
+          bodies.push(await request.json());
+          current = { ...planned, revision: 8, selected_plan_revision_ids: ["r1"] };
+          return HttpResponse.json(current);
+        }),
+        ...handlers(),
+      ],
+    });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Use revision 1 as the task plan" }),
+    );
+
+    await waitFor(() => expect(bodies).toEqual([{ document_revision_id: "r1" }]));
+    expect(await screen.findByText("Selected plan")).toBeInTheDocument();
   });
 
   it("shows an empty-body note", async () => {

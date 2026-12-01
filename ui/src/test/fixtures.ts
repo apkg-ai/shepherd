@@ -16,6 +16,8 @@ import type { Task } from "../api/generated/model/task";
 import type { TaskPhase } from "../api/generated/model/taskPhase";
 import type { TaskType } from "../api/generated/model/taskType";
 import type { ReviewPolicy } from "../api/generated/model/reviewPolicy";
+import type { Review } from "../api/generated/model/review";
+import type { Submission } from "../api/generated/model/submission";
 
 const now = () => new Date().toISOString();
 
@@ -233,6 +235,37 @@ export function makeDocumentRevision(overrides?: Partial<DocumentRevision>): Doc
     body: "",
     links: [],
     actor_id: crypto.randomUUID(),
+    created_at: now(),
+    ...overrides,
+  };
+}
+
+export function makeSubmission(overrides?: Partial<Submission>): Submission {
+  const ts = now();
+  return {
+    id: crypto.randomUUID(),
+    revision: 1,
+    created_at: ts,
+    updated_at: ts,
+    task_id: crypto.randomUUID(),
+    kind: "plan",
+    producer_id: crypto.randomUUID(),
+    document_revision_ids: [],
+    session_id: crypto.randomUUID(),
+    policy: "human",
+    status: "pending",
+    created_context_revision: 1,
+    ...overrides,
+  };
+}
+
+export function makeReview(overrides?: Partial<Review>): Review {
+  return {
+    id: crypto.randomUUID(),
+    submission_id: crypto.randomUUID(),
+    actor_id: crypto.randomUUID(),
+    decision: "approve",
+    reason: "",
     created_at: now(),
     ...overrides,
   };
