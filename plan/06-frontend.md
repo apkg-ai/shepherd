@@ -22,10 +22,10 @@ All routes below are hash paths. p, g, e, t denote UUID parameters. All forms sh
 | /projects/:p/epics/:e | getEpic/getEpicGraph/listTasks/listDocuments | Epic header, status/eligibility, tasks graph/list, documents, history; New task | 0 tasks does not imply done; explicit Complete if permitted |
 | /projects/:p/epics/:e/edit | updateEpic | Title/description | Locked during affected active claims/review; explain blocker |
 | /projects/:p/epics/:e/tasks/new | createTask/listTaskTypes | Fixed epic; title, description, type; Planning required; Plan review; Work review | Defaults loaded before form enabled |
-| /projects/:p/tasks/:t | getTask/getTaskContext/listTaskSessions/listSubmissions/listDocuments | Task overview, plan, output, review, timeline; action panel from allowed_actions | Missing plan explains next action; no fabricated summary |
+| /projects/:p/tasks/:t | getTask/getTaskContext/listTaskSessions/listSubmissions/listDocuments | Task overview, then stacked Plan, Documents and Submissions and reviews sections (newest submission first, each decision and reason); action panel from allowed_actions; the Sessions view and timeline belong to step 020 | Missing plan explains next action; no fabricated summary |
 | /projects/:p/tasks/:t/edit | updateTask/listTaskTypes | Same editable fields; ownership read-only | Preserve dirty inputs on 412; offer Compare / Discard local / Resubmit with fresh revision |
-| /projects/:p/review | listEpics/listTasks/listSubmissions | Tabs Proposals / Plans / Work; policy filter; oldest-first queue UI | “No work awaiting review”; no misleading done count |
-| /projects/:p/submissions/:s | getSubmission/listSubmissionReviews/getDocumentRevision | Exact submitted revisions, producer, policy, diff vs prior rejected submission; Approve/Request changes | Stale or withdrawn submission: read-only explanation |
+| /projects/:p/review | listEpics/listTasks/listSubmissions | Tabs Proposals / Plans / Work and the policy filter (default human), both in the URL; pending submissions are loaded in full (capped at 1,000 with a notice) and sorted oldest first, since the API lists newest first; agent-policy rows are read-only | “No work awaiting review”; no misleading done count |
+| /projects/:p/submissions/:s | getSubmission/listSubmissionReviews/getDocumentRevision/listTaskSessions | Exact submitted revisions, the producer's report summary and links, producer, policy; against the newest earlier rejected submission of the same kind, its rejection reason and a line diff of each document cited by both; Approve/Request changes when allowed_actions has reviewSubmission, otherwise the gate reason; Withdraw | Stale or withdrawn submission: read-only explanation |
 | /projects/:p/documents/:d | getDocument/listDocumentRevisions/getDocumentRevision | Title/kind/owner; revision selector; Markdown preview/history; New revision | Missing doc 404 with owner navigation |
 | /projects/:p/documents/new | createDocument | Owner/kind fixed by link; title/body/links | Links validate as HTTP(S); draft remains local on failure |
 | /projects/:p/documents/:d/edit | createDocumentRevision | Plain textarea + preview; edit starts from selected latest revision | No rich text dependency; Save creates new revision |
@@ -43,8 +43,8 @@ Space Game / Combat prototype / Combat rules / Implement targeting
 [Started] [Execution]  Waiting on: Damage model [link]
 Type: code       Planning: required       Plan review: agent       Work review: human
 --------------------------------------------------------------------------
-Overview | Plan | Output & reviews | Sessions | History
-Selected plan: Targeting plan · revision 3 · approved by Reviewer B
+Plan:  Selected plan: Targeting plan · revision 3 · Accepted
+Documents · Submissions and reviews (stacked sections, not tabs)
 [View exact revision]             [Allowed actions and disabled reasons]
 Description / acceptance context / links
 ```
@@ -69,4 +69,4 @@ Orval owns API models/hooks and Zod input validation; do not hand-edit generated
 
 Disconnect displays “Reconnecting” but retains cached data; disable mutations only when an actual request cannot reach server, not solely because SSE is down. On reconnect replay from last stored event ID; resync_required invalidates all active project queries and replaces cursor. 401 clears owner UI session and navigates login while preserving nonsecret text draft in memory; 403 explains missing capability, no login loop. 404 shows Not found with parent links. 500/503 shows retry with request_id.
 
-Markdown preview uses a new shared Markdown component with react-markdown 10.1.0, no raw HTML plugin, allowed HTTP(S) links only, images disabled, external links rel=noopener noreferrer. Existing textarea remains editor. Do not execute scripts, fetch link metadata, or render file:// links. The pinned renderer source is recorded in [dependency choices](dependencies.md); add XSS regression tests in the document UI step.
+Markdown preview uses the shared components/Markdown.tsx with react-markdown 10.1.0 and remark-gfm 4.0.1 (tables, task lists, strikethrough), no raw HTML plugin: raw HTML shows as inert escaped text, so reviewers see everything an agent wrote. Only absolute HTTP(S) link targets without credentials survive; any other target renders as plain text. Images render as their alt text, so nothing loads remotely. External links open in a new tab with rel=noopener noreferrer and screen-reader text. Headings shift two levels below the page heading; wide tables scroll in a focusable labeled region. The textarea remains the editor, with Write and Preview tabs. Do not execute scripts, fetch link metadata, or render file:// links. The pinned renderer sources and the diff 9.0.0 line differ are recorded in [dependency choices](dependencies.md); the XSS regression tests live in Markdown.test.tsx and e2e/documents.spec.ts.

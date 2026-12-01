@@ -11,6 +11,12 @@ import type { Task } from "../api/generated/model/task";
 import type { TaskType } from "../api/generated/model/taskType";
 import type { Graph } from "../api/generated/model/graph";
 import type { Dependency } from "../api/generated/model/dependency";
+import type { Actor } from "../api/generated/model/actor";
+import type { Document } from "../api/generated/model/document";
+import type { DocumentRevision } from "../api/generated/model/documentRevision";
+import type { Review } from "../api/generated/model/review";
+import type { Session } from "../api/generated/model/session";
+import type { Submission } from "../api/generated/model/submission";
 import { makeDependency, makeGraph } from "./fixtures";
 
 export const server = setupServer(...getSystemMock());
@@ -113,5 +119,90 @@ export function deleteDependencyHandler() {
   return http.delete(
     "*/api/v1/projects/:projectId/dependencies/:dependencyId",
     () => new HttpResponse(null, { status: 204 }),
+  );
+}
+
+/** Documents filtered by the list's owner and kind query, as the API does. */
+export function documentListHandler(documents: Document[]) {
+  return http.get("*/api/v1/projects/:projectId/documents", ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const matches = documents.filter(
+      (document) =>
+        (!params.get("owner_kind") || document.owner_kind === params.get("owner_kind")) &&
+        (!params.get("owner_id") || document.owner_id === params.get("owner_id")) &&
+        (!params.get("kind") || document.kind === params.get("kind")),
+    );
+    return HttpResponse.json(makePage(matches));
+  });
+}
+
+export function documentHandler(document: Document) {
+  return http.get(`*/api/v1/projects/:projectId/documents/${document.id}`, () =>
+    HttpResponse.json(document),
+  );
+}
+
+/** Revisions newest first, in pages of `pageSize`. */
+export function revisionListHandler(
+  documentId: string,
+  revisions: DocumentRevision[],
+  pageSize = 50,
+) {
+  const sorted = [...revisions].sort((a, b) => b.number - a.number);
+  return pagedListHandler(
+    `*/api/v1/projects/:projectId/documents/${documentId}/revisions`,
+    sorted,
+    pageSize,
+  );
+}
+
+export function revisionHandlers(revisions: DocumentRevision[]) {
+  return revisions.map((revision) =>
+    http.get(`*/api/v1/projects/:projectId/document-revisions/${revision.id}`, () =>
+      HttpResponse.json(revision),
+    ),
+  );
+}
+
+export function agentListHandler(agents: Actor[] = []) {
+  return http.get("*/api/v1/agents", () => HttpResponse.json(makePage(agents)));
+}
+
+/** Submissions filtered by the list's query, in the order given (the API's is newest first). */
+export function submissionListHandler(submissions: Submission[], pageSize = 50) {
+  return http.get("*/api/v1/projects/:projectId/submissions", ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const matches = submissions.filter((submission) =>
+      (["task_id", "status", "kind", "policy"] as const).every(
+        (key) => !params.get(key) || submission[key] === params.get(key),
+      ),
+    );
+    const start = Number(params.get("cursor") ?? 0);
+    const end = start + Math.min(Number(params.get("limit") ?? 50), pageSize);
+    return HttpResponse.json(
+      makePage(matches.slice(start, end), end < matches.length ? String(end) : undefined),
+    );
+  });
+}
+
+export function submissionHandler(submission: Submission) {
+  return http.get(`*/api/v1/projects/:projectId/submissions/${submission.id}`, () =>
+    HttpResponse.json(submission),
+  );
+}
+
+/** Reviews for every submission; any submission not listed has none. */
+export function reviewListHandler(reviews: Review[]) {
+  return http.get("*/api/v1/projects/:projectId/submissions/:submissionId/reviews", ({ params }) =>
+    HttpResponse.json(
+      makePage(reviews.filter((review) => review.submission_id === params.submissionId)),
+    ),
+  );
+}
+
+/** A task's work sessions, one page. */
+export function taskSessionListHandler(sessions: Session[]) {
+  return http.get("*/api/v1/projects/:projectId/tasks/:taskId/sessions", ({ params }) =>
+    HttpResponse.json(makePage(sessions.filter((session) => session.task_id === params.taskId))),
   );
 }

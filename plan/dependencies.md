@@ -7,6 +7,8 @@ Retain current package manifests and lockfiles for existing functionality. New a
 | reqwest | =0.13.5, default-features=false, features=[json] | Shared Rust local REST client | [Crate documentation](https://docs.rs/reqwest/0.13.5/reqwest/) |
 | rmcp | =3.12.0, default-features=false, features=[server,transport-io] | Official Rust stdio MCP server; its HTTP/auth features stay off so the workspace reqwest keeps plain HTTP | [Crate documentation](https://docs.rs/rmcp/3.12.0/rmcp/) |
 | react-markdown | 10.1.0 | Safe Markdown preview without raw HTML | [Release](https://github.com/remarkjs/react-markdown/releases/tag/10.1.0) |
+| remark-gfm | 4.0.1 | GFM tables, task lists, strikethrough and autolinks in Markdown preview; adds no HTML | [Release](https://github.com/remarkjs/remark-gfm/releases/tag/4.0.1) |
+| diff | 9.0.0 | Line diff of a resubmitted document against the last rejected submission; no dependencies, shown as text | [Tag](https://github.com/kpdecker/jsdiff/tree/v9.0.0) |
 | getrandom | =0.3.4 | Random token bytes; per-process cursor-MAC key; version already in lockfile | core/Cargo.lock inspected |
 | sha2 | =0.11.2 | Credential/request hashes; cursor payload HMAC-SHA256 (RFC 4231 construction); existing lockfile version | core/Cargo.lock inspected |
 | aes-gcm | =0.10.3 | Encrypted idempotency response cache | [Crate documentation](https://docs.rs/aes-gcm/0.10.3/aes_gcm/) |

@@ -10,6 +10,7 @@ import { Dialog } from "./Dialog";
 import { FormField } from "./FormField";
 import { LoadMore } from "./LoadMore";
 import { PageHeader } from "./PageHeader";
+import { Tabs } from "./Tabs";
 import { ThemeToggle } from "./ThemeToggle";
 import { EmptyState, ErrorState, LoadingState } from "./states";
 import { ToastProvider, useToast } from "./Toast";
@@ -171,6 +172,27 @@ describe("LoadMore", () => {
     render(<LoadMore hasNextPage isFetchingNextPage={false} onLoadMore={onLoadMore} />);
     await user.click(screen.getByRole("button", { name: "Load more" }));
     expect(onLoadMore).toHaveBeenCalledOnce();
+  });
+
+  it("shows a failed page with a retry that loads it again", async () => {
+    const user = userEvent.setup();
+    const onLoadMore = vi.fn();
+    const error = new ShepherdError({
+      type: "urn:shepherd:error:internal-error",
+      status: 500,
+      title: "Page unavailable",
+    });
+    const { rerender } = render(
+      <LoadMore hasNextPage isFetchingNextPage={false} onLoadMore={onLoadMore} error={error} />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Page unavailable");
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onLoadMore).toHaveBeenCalledOnce();
+
+    rerender(<LoadMore hasNextPage isFetchingNextPage onLoadMore={onLoadMore} error={error} />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load more" })).toHaveAttribute("aria-busy", "true");
   });
 });
 
@@ -340,6 +362,121 @@ describe("Dialog focus management", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await user.click(document.body);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("dialog ignores Escape, outside clicks and close while busy", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <Dialog open busy title="Committing" onClose={onClose}>
+        <p>content</p>
+      </Dialog>,
+    );
+    await user.keyboard("{Escape}");
+    await user.click(document.body);
+    expect(screen.getByRole("button", { name: "Close" })).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Committing" })).toHaveAttribute("aria-busy", "true");
+  });
+
+  /** A trigger that the committed action removes, as a decision button is after a decision. */
+  function DisappearingTrigger({ removeAfterClose }: { removeAfterClose: boolean }) {
+    const [open, setOpen] = useState(false);
+    const [done, setDone] = useState(false);
+    const [triggerGone, setTriggerGone] = useState(false);
+    const finish = () => {
+      setOpen(false);
+      setDone(true);
+      if (removeAfterClose) setTimeout(() => setTriggerGone(true), 0);
+      else setTriggerGone(true);
+    };
+    return (
+      <>
+        <PageHeader title={done ? "Decided" : "Pending"} />
+        {triggerGone ? null : (
+          <button type="button" onClick={() => setOpen(true)}>
+            Decide
+          </button>
+        )}
+        <Dialog open={open} title="Decision" onClose={() => setOpen(false)}>
+          <button type="button" onClick={finish}>
+            Confirm
+          </button>
+        </Dialog>
+      </>
+    );
+  }
+
+  it("focus falls back to the page heading when the trigger is gone", async () => {
+    const user = userEvent.setup();
+    render(<DisappearingTrigger removeAfterClose={false} />);
+    await user.click(screen.getByRole("button", { name: "Decide" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(screen.getByRole("heading", { name: "Decided" })).toHaveFocus();
+  });
+
+  it("focus moves to the page heading when the trigger disappears after closing", async () => {
+    const user = userEvent.setup();
+    render(<DisappearingTrigger removeAfterClose />);
+    await user.click(screen.getByRole("button", { name: "Decide" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Decided" })).toHaveFocus());
+  });
+});
+
+describe("Tabs", () => {
+  function Host() {
+    const [tab, setTab] = useState<"a" | "b" | "c">("a");
+    return (
+      <Tabs
+        label="Queues"
+        items={[
+          { key: "a", label: "Alpha" },
+          { key: "b", label: "Beta" },
+          { key: "c", label: "Gamma" },
+        ]}
+        selected={tab}
+        onSelect={setTab}
+      >
+        <p>Panel {tab}</p>
+      </Tabs>
+    );
+  }
+
+  it("exposes tablist, selected tab and its labelled panel", () => {
+    render(<Host />);
+    expect(screen.getByRole("tablist", { name: "Queues" })).toBeInTheDocument();
+    const alpha = screen.getByRole("tab", { name: "Alpha" });
+    expect(alpha).toHaveAttribute("aria-selected", "true");
+    expect(alpha).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("tab", { name: "Beta" })).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("tabpanel", { name: "Alpha" })).toHaveTextContent("Panel a");
+  });
+
+  it("arrow keys, Home and End move focus and select with wraparound", async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(screen.getByRole("tab", { name: "Alpha" }));
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Beta" })).toHaveFocus();
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("Panel b");
+    await user.keyboard("{End}");
+    expect(screen.getByRole("tab", { name: "Gamma" })).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Alpha" })).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("tab", { name: "Gamma" })).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("tab", { name: "Alpha" })).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("tab", { name: "Alpha" })).toHaveFocus();
+  });
+
+  it("selects on click", async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+    await user.click(screen.getByRole("tab", { name: "Gamma" }));
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("Panel c");
   });
 });
 

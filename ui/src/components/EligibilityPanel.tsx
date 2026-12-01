@@ -10,7 +10,24 @@ const epicReasonCodes = new Set(["epic_proposal_required", "epic_block", "epic_p
 /** Gate reason codes that reference a task; `claimed` names a claim, which has no page. */
 const taskReasonCodes = new Set(["task_prerequisite"]);
 
-function resourceLink(projectId: string, reason: GateReason): string | undefined {
+/** Gate reason codes that reference the pending submission (or the task itself when none is pending). */
+const submissionReasonCodes = new Set([
+  "plan_review_required",
+  "work_review_required",
+  "wrong_phase",
+  "reviewer_policy",
+  "producer_cannot_review",
+]);
+
+function resourceLink(
+  projectId: string,
+  reason: GateReason,
+  subjectId: string | undefined,
+): string | undefined {
+  if (reason.resource_id === subjectId) return undefined;
+  if (submissionReasonCodes.has(reason.code)) {
+    return `/projects/${projectId}/submissions/${reason.resource_id}`;
+  }
   if (epicReasonCodes.has(reason.code)) {
     return `/projects/${projectId}/epics/${reason.resource_id}`;
   }
@@ -23,9 +40,11 @@ function resourceLink(projectId: string, reason: GateReason): string | undefined
 interface EligibilityPanelProps {
   eligibility: Eligibility;
   projectId: string;
+  /** The entity this panel describes; reasons pointing back at it are not linked. */
+  subjectId?: string;
 }
 
-export function EligibilityPanel({ eligibility, projectId }: EligibilityPanelProps) {
+export function EligibilityPanel({ eligibility, projectId, subjectId }: EligibilityPanelProps) {
   const { t } = useTranslation();
 
   return (
@@ -39,7 +58,7 @@ export function EligibilityPanel({ eligibility, projectId }: EligibilityPanelPro
       {eligibility.reasons.length > 0 ? (
         <ul className={styles.reasons} aria-label={t("eligibility.panel.blocked")}>
           {eligibility.reasons.map((reason, i) => {
-            const link = resourceLink(projectId, reason);
+            const link = resourceLink(projectId, reason, subjectId);
             return (
               <li key={`${reason.code}-${reason.resource_id}-${i}`} className={styles.reason}>
                 {link ? (

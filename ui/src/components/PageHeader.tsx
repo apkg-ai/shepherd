@@ -15,7 +15,9 @@ export function PageHeader({ title, description, actions, children }: PageHeader
     <header className={styles.header}>
       <div className={styles.titleRow}>
         <div>
-          <h2 className={styles.title}>{title}</h2>
+          <h2 className={styles.title} tabIndex={-1} data-focus-fallback>
+            {title}
+          </h2>
           {description ? <p className={styles.description}>{description}</p> : null}
         </div>
         {actions ? <div className={styles.actions}>{actions}</div> : null}

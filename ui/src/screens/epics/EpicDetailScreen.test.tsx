@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,6 +11,7 @@ import {
   taskListHandler,
   epicGraphHandler,
   pagedListHandler,
+  documentListHandler,
 } from "../../test/msw";
 import {
   makeProject,
@@ -19,6 +20,7 @@ import {
   makeTask,
   makeGraph,
   makeGraphNode,
+  makeDocument,
 } from "../../test/fixtures";
 import { renderRoute } from "../../test/test-utils";
 
@@ -393,5 +395,29 @@ describe("EpicDetailScreen", () => {
     });
 
     expect(await screen.findByText("Tasks Error")).toBeInTheDocument();
+  });
+
+  it("lists the epic's documents and links to a new one", async () => {
+    const own = makeDocument({
+      id: "d1",
+      owner_kind: "epic",
+      owner_id: "e1",
+      title: "Rules brief",
+    });
+    const other = makeDocument({ owner_kind: "epic", owner_id: "e2", title: "Other brief" });
+    renderRoute("/projects/p1/epics/e1", {
+      handlers: [documentListHandler([own, other]), ...baseHandlers],
+    });
+
+    const section = await screen.findByRole("region", { name: "Documents" });
+    expect(await within(section).findByRole("link", { name: /Rules brief/ })).toHaveAttribute(
+      "href",
+      "/projects/p1/documents/d1",
+    );
+    expect(within(section).queryByText("Other brief")).not.toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "New document" })).toHaveAttribute(
+      "href",
+      "/projects/p1/documents/new?owner_kind=epic&owner_id=e1",
+    );
   });
 });

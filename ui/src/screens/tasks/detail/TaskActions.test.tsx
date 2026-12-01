@@ -270,6 +270,36 @@ describe("TaskActions", () => {
     expect(calls).toBe(2);
   });
 
+  it("a retried action reuses its idempotency key and success starts a new intent", async () => {
+    const user = userEvent.setup();
+    const keys: (string | null)[] = [];
+
+    server.use(
+      http.post("/api/v1/projects/p1/tasks/t1/accept", ({ request }) => {
+        keys.push(request.headers.get("idempotency-key"));
+        // Unknown outcome first: the daemon may or may not have committed.
+        if (keys.length === 1) return problemResponse(500, "internal_error");
+        return HttpResponse.json(taskResponse);
+      }),
+      taskGetHandler(),
+    );
+
+    renderActions({ ...noEligibility, allowed_actions: ["acceptTask"] });
+
+    const accept = screen.getByRole("button", { name: "Accept" });
+    await user.click(accept);
+    await waitFor(() => expect(keys).toHaveLength(1));
+    await waitFor(() => expect(accept).toBeEnabled());
+    await user.click(accept);
+    await waitFor(() => expect(keys).toHaveLength(2));
+    await waitFor(() => expect(accept).toBeEnabled());
+    await user.click(accept);
+    await waitFor(() => expect(keys).toHaveLength(3));
+
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+  });
+
   it("unblock action sends request", async () => {
     const user = userEvent.setup();
     let called = false;

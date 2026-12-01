@@ -13,6 +13,9 @@ import { StatusBadge } from "../../../components/StatusBadge";
 import { ErrorState, LoadingState } from "../../../components/states";
 import { formatDateTime } from "../../../lib/format";
 import { useAllTaskTypes } from "../../../lib/paging";
+import { DocumentsSection } from "../../documents/DocumentsSection";
+import { SubmissionHistory } from "../../review/SubmissionHistory";
+import { TaskPlanSection } from "./TaskPlanSection";
 import { TaskActions } from "./TaskActions";
 import styles from "./TaskDetailScreen.module.css";
 
@@ -147,7 +150,11 @@ export function TaskDetailScreen() {
         </section>
       ) : null}
 
-      <EligibilityPanel eligibility={taskData.eligibility} projectId={projectId!} />
+      <EligibilityPanel
+        eligibility={taskData.eligibility}
+        projectId={projectId!}
+        subjectId={taskData.id}
+      />
 
       <TaskActions
         projectId={projectId!}
@@ -155,6 +162,19 @@ export function TaskDetailScreen() {
         revision={taskData.revision}
         eligibility={taskData.eligibility}
       />
+
+      {taskData.planning_required ? (
+        <TaskPlanSection projectId={projectId!} task={taskData} />
+      ) : null}
+
+      <DocumentsSection
+        projectId={projectId!}
+        ownerKind="task"
+        ownerId={taskId!}
+        heading={t("document.section.title")}
+      />
+
+      <SubmissionHistory projectId={projectId!} taskId={taskId!} />
     </>
   );
 }

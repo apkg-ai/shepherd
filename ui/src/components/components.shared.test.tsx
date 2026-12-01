@@ -126,11 +126,13 @@ describe("EligibilityPanel", () => {
       reasons: [
         { code: "task_prerequisite", resource_id: "t1", message: "Blocked by task A" },
         { code: "epic_block", resource_id: "e1", message: "Epic is blocked" },
-        { code: "wrong_phase", resource_id: "t2", message: "Wrong phase" },
+        { code: "wrong_phase", resource_id: "s2", message: "Wrong phase" },
         { code: "claimed", resource_id: "c1", message: "Task is claimed" },
+        { code: "reviewer_policy", resource_id: "s2", message: "Needs an agent" },
+        { code: "plan_review_required", resource_id: "t9", message: "Plan awaits review" },
       ],
     };
-    wrap(<EligibilityPanel eligibility={eligibility} projectId="p1" />);
+    wrap(<EligibilityPanel eligibility={eligibility} projectId="p1" subjectId="t9" />);
 
     expect(screen.getByText("Blocked by task A")).toBeInTheDocument();
     expect(screen.getByText("Epic is blocked")).toBeInTheDocument();
@@ -146,8 +148,17 @@ describe("EligibilityPanel", () => {
       "/projects/p1/epics/e1",
     );
 
-    // wrong_phase has no resource link; claimed carries a claim id, not a task id.
-    expect(screen.queryByRole("link", { name: "Wrong phase" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wrong phase" })).toHaveAttribute(
+      "href",
+      "/projects/p1/submissions/s2",
+    );
+    expect(screen.getByRole("link", { name: "Needs an agent" })).toHaveAttribute(
+      "href",
+      "/projects/p1/submissions/s2",
+    );
+    // With nothing pending the review reason names the task itself: no link to itself.
+    expect(screen.queryByRole("link", { name: "Plan awaits review" })).not.toBeInTheDocument();
+    // claimed carries a claim id, which has no page.
     expect(screen.getByText("Task is claimed")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Task is claimed" })).not.toBeInTheDocument();
   });
@@ -260,6 +271,45 @@ describe("ReasonDialog", () => {
     await user.type(screen.getByLabelText("Reason"), "Some text");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("an optional note may be submitted empty under custom labels", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    wrap(
+      <ReasonDialog
+        open
+        optional
+        title="Approve"
+        label="Note"
+        submitLabel="Approve plan"
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      >
+        <p>Approving moves the task to execution.</p>
+      </ReasonDialog>,
+    );
+
+    expect(screen.getByText("Approving moves the task to execution.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Approve plan" }));
+    expect(onSubmit).toHaveBeenCalledWith("");
+  });
+
+  it("keeps the reason and shows the failure while busy blocks dismissal", () => {
+    const onCancel = vi.fn();
+    wrap(
+      <ReasonDialog
+        open
+        busy
+        title="Request changes"
+        error="Submission changed"
+        onSubmit={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Submission changed");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   });
 });
 

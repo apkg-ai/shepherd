@@ -63,7 +63,11 @@ export const GraphSidePanel = forwardRef<HTMLElement, GraphSidePanelProps>(funct
           {level === "task" && task?.phase && <PhaseBadge phase={task.phase} />}
         </div>
         {node.counts.total > 0 && <ProgressCounts counts={node.counts} />}
-        <EligibilityPanel eligibility={node.eligibility} projectId={projectId} />
+        <EligibilityPanel
+          eligibility={node.eligibility}
+          projectId={projectId}
+          subjectId={node.id}
+        />
         <LinkButton to={detailPath}>{t("graph.panel.openDetails")}</LinkButton>
       </div>
     </aside>

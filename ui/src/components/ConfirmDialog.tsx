@@ -27,10 +27,12 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
   return (
-    <Dialog open={open} title={title} onClose={onCancel}>
+    <Dialog open={open} title={title} busy={busy} onClose={onCancel}>
       <div className={styles.body}>{children}</div>
       <div className={styles.actions}>
-        <Button onClick={onCancel}>{t("common.action.cancel")}</Button>
+        <Button disabled={busy} onClick={onCancel}>
+          {t("common.action.cancel")}
+        </Button>
         <Button variant={danger ? "danger" : "primary"} busy={busy} onClick={onConfirm}>
           {confirmLabel}
         </Button>

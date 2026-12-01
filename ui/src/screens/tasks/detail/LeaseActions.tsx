@@ -4,13 +4,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { releaseClaim, renewClaim } from "../../../api/generated/claims/claims";
 import { reportClaim } from "../../../api/generated/sessions/sessions";
 import { getGetTaskQueryKey } from "../../../api/generated/tasks/tasks";
+import { getListSubmissionsQueryKey } from "../../../api/generated/reviews/reviews";
+import { getListTaskSessionsQueryKey } from "../../../api/generated/sessions/sessions";
 import type { ReportInput } from "../../../api/generated/model/reportInput";
 import type { ReportInputOutcome } from "../../../api/generated/model/reportInputOutcome";
 import { errorSlug, isShepherdError, validationErrors } from "../../../api/problem";
 import { Button } from "../../../components/Button";
 import { formatDateTime } from "../../../lib/format";
-import { newIdempotencyKey } from "../../../lib/idempotency";
+import { useIntentKeys } from "../../../lib/idempotency";
 import { useLease, type Lease } from "../../../lib/leases";
+import { invalidateList } from "../../../lib/paging";
 import { ReportDialog } from "./ReportDialog";
 import styles from "./TaskActions.module.css";
 
@@ -26,9 +29,12 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
   const { hold, drop } = useLease(taskId);
   const [reporting, setReporting] = useState<ReportInputOutcome | null>(null);
   const [reportErrors, setReportErrors] = useState<Record<string, string>>({});
+  const [recorded, setRecorded] = useState(false);
 
-  const leaseHeaders = () => ({
-    headers: { "X-Lease-Token": lease.token, "Idempotency-Key": newIdempotencyKey() },
+  const intents = useIntentKeys();
+
+  const leaseHeaders = (intent: string) => ({
+    headers: { "X-Lease-Token": lease.token, "Idempotency-Key": intents.keyFor(intent) },
   });
   const end = () => {
     drop();
@@ -40,24 +46,41 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
   };
 
   const renew = useMutation({
-    mutationFn: () => renewClaim(projectId, lease.claimId, {}, leaseHeaders()),
-    onSuccess: (claim) => hold({ ...lease, expiresAt: claim.expires_at }),
+    mutationFn: () => renewClaim(projectId, lease.claimId, {}, leaseHeaders("renew")),
+    onSuccess: (claim) => {
+      intents.complete("renew");
+      hold({ ...lease, expiresAt: claim.expires_at });
+    },
     onError: endIfInvalid,
   });
   const release = useMutation({
-    mutationFn: () => releaseClaim(projectId, lease.claimId, {}, leaseHeaders()),
+    mutationFn: () => releaseClaim(projectId, lease.claimId, {}, leaseHeaders("release")),
     onSuccess: end,
     onError: endIfInvalid,
   });
+  const refreshReports = () => {
+    void invalidateList(queryClient, getListSubmissionsQueryKey(projectId));
+    void invalidateList(queryClient, getListTaskSessionsQueryKey(projectId, taskId));
+  };
   const report = useMutation({
     mutationFn: (input: ReportInput) =>
-      reportClaim(projectId, lease.claimId, input, leaseHeaders()),
+      reportClaim(projectId, lease.claimId, input, leaseHeaders("report")),
     meta: { silent: true },
     onSuccess: () => {
       setReporting(null);
       end();
+      refreshReports();
     },
     onError: (error) => {
+      // The daemon keeps only committed results: an earlier report under this key
+      // is recorded and ended the claim. Explain it; never resend with a new key.
+      if (isShepherdError(error) && errorSlug(error) === "idempotency_conflict") {
+        setRecorded(true);
+        void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(projectId, taskId) });
+        refreshReports();
+        setReportErrors({ _form: t("task.report.alreadyRecorded") });
+        return;
+      }
       endIfInvalid(error);
       setReportErrors(
         isShepherdError(error) && error.status === 422
@@ -100,11 +123,17 @@ export function LeaseActions({ projectId, taskId, lease }: LeaseActionsProps) {
       </div>
       {reporting ? (
         <ReportDialog
+          projectId={projectId}
+          taskId={taskId}
+          phase={lease.phase}
           outcome={reporting}
           busy={report.isPending}
           errors={reportErrors}
           onSubmit={(input) => report.mutate(input)}
-          onCancel={() => setReporting(null)}
+          onCancel={() => {
+            setReporting(null);
+            if (recorded) end();
+          }}
         />
       ) : null}
     </>

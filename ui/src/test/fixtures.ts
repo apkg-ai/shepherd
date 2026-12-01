@@ -2,6 +2,8 @@ import type { Actor } from "../api/generated/model/actor";
 import type { BrowserSession } from "../api/generated/model/browserSession";
 import type { Counts } from "../api/generated/model/counts";
 import type { Dependency } from "../api/generated/model/dependency";
+import type { Document } from "../api/generated/model/document";
+import type { DocumentRevision } from "../api/generated/model/documentRevision";
 import type { Eligibility } from "../api/generated/model/eligibility";
 import type { Epic } from "../api/generated/model/epic";
 import type { EntityStatus } from "../api/generated/model/entityStatus";
@@ -14,6 +16,9 @@ import type { Task } from "../api/generated/model/task";
 import type { TaskPhase } from "../api/generated/model/taskPhase";
 import type { TaskType } from "../api/generated/model/taskType";
 import type { ReviewPolicy } from "../api/generated/model/reviewPolicy";
+import type { Review } from "../api/generated/model/review";
+import type { Session } from "../api/generated/model/session";
+import type { Submission } from "../api/generated/model/submission";
 
 const now = () => new Date().toISOString();
 
@@ -203,5 +208,85 @@ export function makePage<T>(items: T[], nextCursor?: string) {
   return {
     items,
     ...(nextCursor !== undefined && { next_cursor: nextCursor }),
+  };
+}
+
+export function makeDocument(overrides?: Partial<Document>): Document {
+  const ts = now();
+  return {
+    id: crypto.randomUUID(),
+    revision: 1,
+    created_at: ts,
+    updated_at: ts,
+    project_id: crypto.randomUUID(),
+    owner_kind: "task",
+    owner_id: crypto.randomUUID(),
+    kind: "note",
+    title: "Test document",
+    latest_revision_id: crypto.randomUUID(),
+    ...overrides,
+  };
+}
+
+export function makeDocumentRevision(overrides?: Partial<DocumentRevision>): DocumentRevision {
+  return {
+    id: crypto.randomUUID(),
+    document_id: crypto.randomUUID(),
+    number: 1,
+    body: "",
+    links: [],
+    actor_id: crypto.randomUUID(),
+    created_at: now(),
+    ...overrides,
+  };
+}
+
+export function makeSubmission(overrides?: Partial<Submission>): Submission {
+  const ts = now();
+  return {
+    id: crypto.randomUUID(),
+    revision: 1,
+    created_at: ts,
+    updated_at: ts,
+    task_id: crypto.randomUUID(),
+    kind: "plan",
+    producer_id: crypto.randomUUID(),
+    document_revision_ids: [],
+    session_id: crypto.randomUUID(),
+    policy: "human",
+    status: "pending",
+    created_context_revision: 1,
+    ...overrides,
+  };
+}
+
+export function makeSession(overrides?: Partial<Session>): Session {
+  const ts = now();
+  return {
+    id: crypto.randomUUID(),
+    task_id: crypto.randomUUID(),
+    claim_id: crypto.randomUUID(),
+    actor_id: crypto.randomUUID(),
+    phase: "plan",
+    started_at: ts,
+    ended_at: ts,
+    outcome: "succeeded",
+    summary: "",
+    failure_reason: "",
+    document_revision_ids: [],
+    links: [],
+    ...overrides,
+  };
+}
+
+export function makeReview(overrides?: Partial<Review>): Review {
+  return {
+    id: crypto.randomUUID(),
+    submission_id: crypto.randomUUID(),
+    actor_id: crypto.randomUUID(),
+    decision: "approve",
+    reason: "",
+    created_at: now(),
+    ...overrides,
   };
 }

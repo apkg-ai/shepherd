@@ -61,9 +61,17 @@ export function ProjectOverviewScreen() {
         }
         description={project.data.description || undefined}
         actions={
-          <LinkButton to={`/projects/${projectId}/goals/new`} variant="primary">
-            {t("project.overview.newGoal")}
-          </LinkButton>
+          <>
+            <LinkButton to={`/projects/${projectId}/review`}>
+              {t("project.overview.review")}
+            </LinkButton>
+            <LinkButton to={`/projects/${projectId}/knowledge`}>
+              {t("project.overview.knowledge")}
+            </LinkButton>
+            <LinkButton to={`/projects/${projectId}/goals/new`} variant="primary">
+              {t("project.overview.newGoal")}
+            </LinkButton>
+          </>
         }
       />
 

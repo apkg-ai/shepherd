@@ -60,6 +60,11 @@
       "agent": "Agent",
       "human": "Human",
       "none": "None"
+    },
+    "actor": {
+      "owner": "{{label}} (you)",
+      "agent": "{{label}} (agent)",
+      "unknown": "Actor {{id}}"
     }
   },
   "conflict": {
@@ -301,7 +306,28 @@
     "report": {
       "failureReasonLabel": "Failure reason",
       "submit": "Submit report",
-      "summaryLabel": "Summary"
+      "summaryLabel": "Summary",
+      "noPlan": "No plan is selected. Select a plan revision in the Plan section before reporting success.",
+      "citesPlan": "This report cites the selected plan: {{title}} · revision {{number}}.",
+      "noOutputs": "A successful report needs a finding or handoff written for this task.",
+      "writeFinding": "Write a finding",
+      "outputsLegend": "Documents to cite",
+      "outputsHint": "Check at least one finding or handoff. Each document is cited at its latest revision.",
+      "outputLabel": "{{title}} · revision {{number}}",
+      "linksLabel": "Links",
+      "alreadyRecorded": "An earlier attempt of this report was already recorded and ended the claim. Your later changes were not sent. Close this dialog to see the result."
+    },
+    "plan": {
+      "title": "Plan",
+      "write": "Write a plan",
+      "noneSelected": "No plan selected yet.",
+      "selected": "Selected plan:",
+      "revisionLabel": "{{title}} · revision {{number}}",
+      "accepted": "Accepted",
+      "notAccepted": "Not accepted yet",
+      "isSelected": "Selected",
+      "use": "Use revision {{number}}",
+      "latestLabel": "{{title}} (latest: revision {{number}})"
     }
   },
   "project": {
@@ -325,7 +351,9 @@
       "epicCount_other": "{{count}} epics",
       "goalCount_one": "{{count}} goal",
       "goalCount_other": "{{count}} goals",
-      "newGoal": "New goal"
+      "newGoal": "New goal",
+      "knowledge": "Knowledge",
+      "review": "Review"
     }
   },
   "theme": {
@@ -334,6 +362,208 @@
       "label": "Theme",
       "light": "Light",
       "system": "System"
+    }
+  },
+  "markdown": {
+    "render": {
+      "newTab": "(opens in a new tab)",
+      "image": "[image not shown: {{alt}}]",
+      "taskDone": "Done",
+      "taskOpen": "Not done",
+      "table": "Table"
+    }
+  },
+  "document": {
+    "kind": {
+      "brief": "Brief",
+      "plan": "Plan",
+      "finding": "Finding",
+      "handoff": "Handoff",
+      "note": "Note",
+      "decision": "Decision"
+    },
+    "section": {
+      "title": "Documents",
+      "new": "New document",
+      "empty": "No documents yet.",
+      "meta": "Revision {{revision}} · updated {{date}}"
+    },
+    "revision": {
+      "meta": "Revision {{number}} · {{actor}} · {{date}}",
+      "emptyBody": "This revision has no body.",
+      "links": "Links"
+    },
+    "detail": {
+      "newRevision": "New revision",
+      "revisionLabel": "Revision",
+      "revisionLatest": "Revision {{number}} (latest) · {{date}}",
+      "revisionOption": "Revision {{number}} · {{date}}",
+      "olderRevision": "You are viewing revision {{number}}; revision {{latest}} is the latest.",
+      "foreignRevision": "That revision belongs to another document.",
+      "viewLatest": "View the latest revision"
+    },
+    "editor": {
+      "newTitle": "New document",
+      "newDescription": "For {{owner}}",
+      "reviseCrumb": "New revision",
+      "reviseTitle": "New revision of {{title}}",
+      "reviseDescription": "Starting from revision {{number}}.",
+      "invalidOwner": "This link does not point to a project, epic or task in this project.",
+      "backToProject": "Back to the project",
+      "titleLabel": "Title",
+      "kindLabel": "Kind",
+      "bodyLabel": "Body",
+      "bodyTabs": "Body editor",
+      "write": "Write",
+      "preview": "Preview",
+      "previewEmpty": "Nothing to preview yet.",
+      "bodyCount": "{{count}} of {{max}} characters",
+      "linksLabel": "Links",
+      "linksHint": "One http(s) link per line, up to {{max}}.",
+      "createSubmit": "Create document",
+      "reviseSubmit": "Save revision",
+      "titleRequired": "Enter a title.",
+      "titleTooLong": "Use at most {{max}} characters.",
+      "bodyTooLong": "The body can be at most {{max}} characters.",
+      "tooManyLinks": "Add at most {{max}} links.",
+      "linkTooLong": "Each link can be at most {{max}} characters.",
+      "linkUnsafe": "“{{link}}” is not an http(s) link without credentials.",
+      "terminal": "This work is finished or archived, so only notes can be added to it. Your draft is kept.",
+      "activeWork": "This plan is locked while its task is being executed or reviewed. Your draft is kept; save again once that work ends.",
+      "duplicate": "An earlier attempt may already have saved this document. Check the documents list before saving again.",
+      "conflictTitle": "A newer revision was saved",
+      "conflictDescription": "Revision {{number}} was saved while you were editing. Compare it with your draft, then save yours on top or discard it.",
+      "discardTitle": "Discard your draft?",
+      "discardConfirm": "Discard draft",
+      "discardDescription": "Your changes have not been saved."
+    },
+    "plan": {
+      "selected": "Selected plan",
+      "accepted": "Accepted",
+      "use": "Use revision {{number}} as the task plan",
+      "stale": "The task changed since it was loaded. Check it and try again.",
+      "locked": "The plan cannot change while the task is being executed or reviewed.",
+      "confirmTitle": "Change the task plan?",
+      "confirmAction": "Use this plan",
+      "confirmDescription": "The task goes back to planning and its accepted plan is cleared. The new plan must be reported and reviewed again."
+    }
+  },
+  "knowledge": {
+    "screen": {
+      "title": "Knowledge",
+      "description": "Project-wide documents that every epic and task can refer to.",
+      "kindFilter": "Kind",
+      "allKinds": "All kinds",
+      "documents": "Project documents"
+    }
+  },
+  "review": {
+    "status": {
+      "pending": "Pending review",
+      "accepted": "Accepted",
+      "rejected": "Changes requested",
+      "withdrawn": "Withdrawn"
+    },
+    "kind": {
+      "plan": "Plan submission",
+      "work": "Work submission"
+    },
+    "history": {
+      "title": "Submissions and reviews",
+      "empty": "Nothing has been submitted for review yet.",
+      "meta": "Submitted by {{producer}} · {{date}}",
+      "approved": "Approved by {{actor}} · {{date}}",
+      "rejected": "Changes requested by {{actor}} · {{date}}"
+    },
+    "diff": {
+      "added": "Added: ",
+      "removed": "Removed: "
+    },
+    "compare": {
+      "title": "What changed since the last request for changes",
+      "against": "Compared with the earlier submission from {{date}}, which was sent back for changes.",
+      "openPrior": "Open that submission",
+      "reason": "Reason given",
+      "untitled": "Document",
+      "titleUnavailable": "Document title could not be loaded",
+      "added": "Revision {{number}} is new in this submission.",
+      "removed": "Revision {{number}} is no longer included in this submission.",
+      "unchanged": "Revision {{number}} is unchanged: the same revision was submitted again.",
+      "revisions": "Revision {{from}} → revision {{to}}"
+    },
+    "detail": {
+      "openRevision": "Open revision {{number}}",
+      "noSummary": "No report summary was recorded for this submission.",
+      "report": "Report",
+      "documents": "Submitted documents",
+      "noDocuments": "No documents were cited.",
+      "forTask": "For task {{task}}",
+      "task": "Task",
+      "producer": "Submitted by",
+      "submitted": "Submitted",
+      "policy": "Review policy",
+      "context": "Prepared against",
+      "contextValue": "Task revision {{revision}}",
+      "reviews": "Reviews",
+      "noReviews": "No reviews yet.",
+      "changed": "This submission changed since you opened it. The page now shows its current state.",
+      "superseded": "A newer submission replaced this one, so it can no longer be decided.",
+      "forbidden": "Your account can't decide submissions under this review policy."
+    },
+    "closed": {
+      "accepted": "This submission was accepted. It is read-only.",
+      "rejected": "Changes were requested on this submission. It is read-only: the producer revises and submits again.",
+      "withdrawn": "This submission was withdrawn. It is read-only."
+    },
+    "policy": {
+      "human": "Human review",
+      "agent": "Independent agent review",
+      "none": "No review"
+    },
+    "blocked": {
+      "reviewerPolicy": "This submission needs an independent agent reviewer: an agent other than the producer must claim and review it.",
+      "producer": "The producer of this submission can't review it.",
+      "claimed": "An agent is reviewing this submission now.",
+      "wrongPhase": "The task is not waiting for this review.",
+      "other": "You can't decide this submission right now."
+    },
+    "action": {
+      "approve": "Approve",
+      "reject": "Request changes",
+      "withdraw": "Withdraw",
+      "approveTitle": "Approve this submission",
+      "approveLabel": "Note (optional)",
+      "rejectTitle": "Request changes",
+      "rejectLabel": "What needs to change",
+      "rejectHint": "The producer sees this reason and submits again.",
+      "withdrawTitle": "Withdraw this submission",
+      "withdrawHint": "Withdrawing closes the submission without a decision and returns the task to its working phase."
+    },
+    "queue": {
+      "title": "Review",
+      "description": "Proposals and submissions waiting for a decision, oldest first.",
+      "tabs": "Review queues",
+      "policyFilter": "Review policy",
+      "empty": "No work awaiting review",
+      "capped": "Showing the oldest {{count}} pending submissions.",
+      "taskLoading": "Loading task…",
+      "taskUnavailable": "Task details could not be loaded",
+      "agentOnly": "Needs an independent agent reviewer",
+      "agentBadge": "Agent review",
+      "noProposals": "No proposals awaiting review",
+      "proposedEpics": "Proposed epics",
+      "proposedTasks": "Proposed tasks",
+      "proposedOn": "Proposed {{date}}"
+    },
+    "tab": {
+      "proposals": "Proposals",
+      "plans": "Plans",
+      "work": "Work"
+    },
+    "filter": {
+      "human": "Human review",
+      "agent": "Agent review",
+      "all": "All policies"
     }
   }
 }

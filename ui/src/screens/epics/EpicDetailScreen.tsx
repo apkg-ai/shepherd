@@ -16,6 +16,7 @@ import { ProgressCounts } from "../../components/ProgressCounts";
 import { StatusBadge } from "../../components/StatusBadge";
 import type { FilterValue } from "../../components/StatusFilter";
 import { EmptyState, ErrorState, LoadingState } from "../../components/states";
+import { DocumentsSection } from "../documents/DocumentsSection";
 import { cursorPaging, loadedItems } from "../../lib/paging";
 import { isClosed } from "../../lib/status";
 import styles from "./EpicDetailScreen.module.css";
@@ -127,6 +128,13 @@ export function EpicDetailScreen() {
           />
         </Suspense>
       )}
+
+      <DocumentsSection
+        projectId={projectId!}
+        ownerKind="epic"
+        ownerId={epicId!}
+        heading={t("document.section.title")}
+      />
     </>
   );
 }
