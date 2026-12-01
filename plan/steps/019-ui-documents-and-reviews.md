@@ -95,7 +95,7 @@ Tests and results (from `ui/`, Node 26.13.0):
 
 - `node --run lint`, `fmt:check`, `typecheck`, `build`: exit 0.
 - `node --run test:unit:cov`: 570 passed in 54 files; lines 96.5%.
-- `E2E_COVERAGE=1 ../scripts/playwright-e2e.sh`: 46 passed, 1 skipped (the `SHEPHERD_PERF` graph benchmark), against a real daemon with a fresh data directory.
+- `E2E_COVERAGE=1 ../scripts/playwright-e2e.sh`: 47 passed, 1 skipped (the `SHEPHERD_PERF` graph benchmark), against a real daemon with a fresh data directory.
 - `node ../scripts/coverage-report.ts --report ui --dir coverage`: unit 96.5% (gate 95), E2E 80.4% (gate 50), union 95.9% (gate 92).
 - `python3 plan/validate.py` PASS; `npm audit --omit=dev` and `osv-scanner` 2.6.0 on `ui/package-lock.json`: no findings.
 - Acceptance sentences:
@@ -109,7 +109,7 @@ Tests and results (from `ui/`, Node 26.13.0):
 
 Limitations and temporary interfaces:
 
-- At 320 CSS px the new screens' content fits, but the shared header (from step 016) is 348 px wide on every route, the project list included, so the page scrolls sideways. This is outside this step and should be fixed separately.
+- At 320 CSS px the new screens' content fits (it ends at 304 px). The shared header from step 016 was 348 px wide on every route, so pages scrolled sideways; its actions now wrap below the brand, and `shell.spec.ts` › `the shell fits 320 CSS px without horizontal scrolling` fails on the old CSS and passes now.
 - Locally, Chromium's system libraries were not installed; the E2E runs used the Debian packages extracted into a private directory via `LD_LIBRARY_PATH`. CI installs them with `playwright install --with-deps`.
 - No SSE: the UI invalidates after its own mutations, and other actors' changes appear on refetch or window focus until [020](020-ui-live-settings.md).
 

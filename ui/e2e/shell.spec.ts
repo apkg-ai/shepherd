@@ -24,6 +24,20 @@ test.describe("scaffold shell", () => {
     await expect(page).toHaveURL(/#\/$/);
   });
 
+  test("the shell fits 320 CSS px without horizontal scrolling", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await login(page);
+    await page.goto("/#/");
+
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Theme" })).toBeInViewport({ ratio: 1 });
+    const widths = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+  });
+
   test("unauthenticated visit redirects to login", async ({ page }) => {
     await page.goto("/#/");
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
