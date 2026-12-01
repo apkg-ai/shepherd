@@ -5,7 +5,7 @@ Retain current package manifests and lockfiles for existing functionality. New a
 | Package | Pin | Purpose | Evidence |
 |---|---|---|---|
 | reqwest | =0.13.5, default-features=false, features=[json] | Shared Rust local REST client | [Crate documentation](https://docs.rs/reqwest/0.13.5/reqwest/) |
-| rmcp | =3.3.0, default-features=false, features=[server,macros,transport-io,schemars] | Official Rust stdio MCP server | [Crate documentation](https://docs.rs/rmcp/3.3.0/rmcp/) |
+| rmcp | =3.12.0, default-features=false, features=[server,transport-io] | Official Rust stdio MCP server; its HTTP/auth features stay off so the workspace reqwest keeps plain HTTP | [Crate documentation](https://docs.rs/rmcp/3.12.0/rmcp/) |
 | react-markdown | 10.1.0 | Safe Markdown preview without raw HTML | [Release](https://github.com/remarkjs/react-markdown/releases/tag/10.1.0) |
 | getrandom | =0.3.4 | Random token bytes; per-process cursor-MAC key; version already in lockfile | core/Cargo.lock inspected |
 | sha2 | =0.11.2 | Credential/request hashes; cursor payload HMAC-SHA256 (RFC 4231 construction); existing lockfile version | core/Cargo.lock inspected |
@@ -19,8 +19,8 @@ Retain current package manifests and lockfiles for existing functionality. New a
 
 The daemon file lock uses `std::fs::File::try_lock` (stable since Rust 1.89; the pinned toolchain is newer): identical flock semantics to the originally selected fs2 0.4.3, which is unmaintained (last release 2018) — owner-approved substitution recorded in the step 007 handoff.
 
-Use an internal tracing Subscriber that writes the documented JSON log fields if no subscriber is already available; no tracing-subscriber dependency is needed for v1's fixed format. Use rmcp's schemars re-export rather than independently choosing another version. Existing clap handles CLI arguments. Add Tokio io-std/io-util/signal features where required. The new crates are selected; this documentation task does not install or compile them. Owner step must resolve lockfile and prove compatibility on Rust 1.98.1 before merging. Do not silently substitute another SDK/framework on failure; document a reproduced incompatibility.
+Use an internal tracing Subscriber that writes the documented JSON log fields if no subscriber is already available; no tracing-subscriber dependency is needed for v1's fixed format. Existing clap handles CLI arguments. Add Tokio io-std/io-util/signal features where required. The new crates are selected; this documentation task does not install or compile them. Owner step must resolve lockfile and prove compatibility on Rust 1.98.1 before merging. Do not silently substitute another SDK/framework on failure; document a reproduced incompatibility.
 
-MCP transport reference: [official stdio transport specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports). Use negotiated rmcp-supported protocol version; tools only, no sampling, roots, prompts, resource subscriptions or MCP Tasks extension. stdout carries protocol messages only; stderr diagnostics.
+MCP references: [2026-07-28 changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog) and [stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports). rmcp negotiates both the 2025-11-25 `initialize` lifecycle and the 2026-07-28 stateless one; tools only, no sampling, roots, logging, prompts, resources or MCP Tasks extension. stdout carries protocol messages only; stderr diagnostics.
 
 Orval scratch generation must set override.query.version=5 or output.packageJson to ui/package.json; otherwise generation outside ui/ defaults to TanStack Query v4. The actual UI already declares v5. This was observed during planning checks.

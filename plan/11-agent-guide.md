@@ -4,7 +4,7 @@ This guide describes the target v1 contract. It is not compatible with the MVP. 
 
 ## Connect and identify
 
-Ask the owner to register an agent and supply its protected token file through your tool environment. Never read the owner's token to approve a human gate. Configure SHEPHERD_TOKEN_FILE or MCP startup --token-file; use explicit project/goal/epic IDs from list responses. Agent identity comes from credentials, not model/session labels. Planner, reviewer and executor can be separate registered agents.
+Ask the owner to register an agent and supply its protected token file through your tool environment. Never read the owner's token to approve a human gate. Configure SHEPHERD_TOKEN_FILE or MCP startup --token-file (an absolute path); use explicit project/goal/epic IDs from list responses. Through MCP, the work loop below uses the `shepherd_` tools of the same operations (`shepherd_list_work`, `shepherd_get_task`, `shepherd_claim_task`, …); the server keeps each lease, so you name a claim by its `claim_id` and never handle the token. Agent identity comes from credentials, not model/session labels. Planner, reviewer and executor can be separate registered agents.
 
 ## Standard work loop
 
