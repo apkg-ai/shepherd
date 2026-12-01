@@ -245,7 +245,7 @@ impl Store {
                 title: snapshot.epic.title,
                 status: snapshot.epic.status.into(),
                 eligibility,
-                counts: snapshot.task_counts,
+                counts: snapshot.epic.task_counts,
             });
         }
         let dependencies = scoped_dependencies(&mut tx, DependencyLevel::Epic, &scope).await?;

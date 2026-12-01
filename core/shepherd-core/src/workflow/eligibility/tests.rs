@@ -578,7 +578,6 @@ fn epic_snapshot(epic: Epic) -> EpicSnapshot {
         epic,
         goal_archived: false,
         project_archived: false,
-        task_counts: Counts::ZERO,
         active_descendant_work: false,
         epic_prereqs: Vec::new(),
     }
@@ -665,7 +664,7 @@ fn descendant_work_blocks_epic_dependency_and_archive_buttons() {
 #[test]
 fn complete_epic_is_offered_for_all_waived_work_only() {
     let mut all_waived = epic_snapshot(epic());
-    all_waived.task_counts = Counts {
+    all_waived.epic.task_counts = Counts {
         total: 2,
         done: 0,
         cancelled: 2,
@@ -675,7 +674,7 @@ fn complete_epic_is_offered_for_all_waived_work_only() {
     assert!(verdict.allowed_actions.contains(&"completeEpic"));
 
     let mut in_progress = epic_snapshot(epic());
-    in_progress.task_counts = Counts {
+    in_progress.epic.task_counts = Counts {
         total: 2,
         done: 1,
         cancelled: 0,

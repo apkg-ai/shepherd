@@ -63,7 +63,7 @@ pub(crate) async fn recompute(
                     .epic_prereqs
                     .iter()
                     .all(|(_, status)| *status == EpicStatus::Done)
-                || !epic::auto_completable(snapshot.task_counts)
+                || !epic::auto_completable(snapshot.epic.task_counts)
             {
                 continue;
             }
