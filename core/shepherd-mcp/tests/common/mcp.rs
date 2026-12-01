@@ -172,16 +172,16 @@ impl Mcp {
     /// Closes stdin and waits for the process to exit by itself.
     pub async fn close(mut self) -> Exit {
         drop(self.stdin.take());
-        let mut stdout = String::new();
         tokio::time::timeout(PATIENCE, async {
+            let mut stdout = String::new();
             while let Some(line) = self.stdout.next_line().await.unwrap() {
                 stdout.push_str(&line);
                 stdout.push('\n');
             }
+            exit(&mut self.child, stdout).await
         })
         .await
-        .expect("stdout closes within 30s of stdin");
-        exit(&mut self.child, stdout).await
+        .expect("shepherd-mcp exits within 30s of stdin closing")
     }
 }
 
@@ -243,20 +243,19 @@ pub async fn refused(url: &str, token: &Path) -> Exit {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    let mut stdout = String::new();
     let mut pipe = child.stdout.take().unwrap();
-    tokio::time::timeout(PATIENCE, pipe.read_to_string(&mut stdout))
-        .await
-        .expect("a refused start exits; this one is serving")
-        .unwrap();
-    exit(&mut child, stdout).await
+    tokio::time::timeout(PATIENCE, async {
+        let mut stdout = String::new();
+        pipe.read_to_string(&mut stdout).await.unwrap();
+        exit(&mut child, stdout).await
+    })
+    .await
+    .expect("a refused start exits within 30s; this one is serving")
 }
 
+/// Unbounded: each caller puts one deadline around its whole shutdown.
 async fn exit(child: &mut Child, stdout: String) -> Exit {
-    let status = tokio::time::timeout(PATIENCE, child.wait())
-        .await
-        .expect("shepherd-mcp exits within 30s")
-        .unwrap();
+    let status = child.wait().await.unwrap();
     let mut stderr = String::new();
     child
         .stderr
