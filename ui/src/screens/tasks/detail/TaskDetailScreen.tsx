@@ -13,6 +13,7 @@ import { StatusBadge } from "../../../components/StatusBadge";
 import { ErrorState, LoadingState } from "../../../components/states";
 import { formatDateTime } from "../../../lib/format";
 import { useAllTaskTypes } from "../../../lib/paging";
+import { DocumentsSection } from "../../documents/DocumentsSection";
 import { TaskActions } from "./TaskActions";
 import styles from "./TaskDetailScreen.module.css";
 
@@ -154,6 +155,13 @@ export function TaskDetailScreen() {
         taskId={taskId!}
         revision={taskData.revision}
         eligibility={taskData.eligibility}
+      />
+
+      <DocumentsSection
+        projectId={projectId!}
+        ownerKind="task"
+        ownerId={taskId!}
+        heading={t("document.section.title")}
       />
     </>
   );

@@ -131,4 +131,15 @@ describe("ProjectOverviewScreen", () => {
 
     expect(await screen.findByText("Not found")).toBeInTheDocument();
   });
+
+  it("links to the project's knowledge", async () => {
+    renderRoute("/projects/p1", {
+      handlers: [...baseHandlers, goalListHandler([])],
+    });
+
+    expect(await screen.findByRole("link", { name: "Knowledge" })).toHaveAttribute(
+      "href",
+      "/projects/p1/knowledge",
+    );
+  });
 });

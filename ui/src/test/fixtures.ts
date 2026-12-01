@@ -2,6 +2,8 @@ import type { Actor } from "../api/generated/model/actor";
 import type { BrowserSession } from "../api/generated/model/browserSession";
 import type { Counts } from "../api/generated/model/counts";
 import type { Dependency } from "../api/generated/model/dependency";
+import type { Document } from "../api/generated/model/document";
+import type { DocumentRevision } from "../api/generated/model/documentRevision";
 import type { Eligibility } from "../api/generated/model/eligibility";
 import type { Epic } from "../api/generated/model/epic";
 import type { EntityStatus } from "../api/generated/model/entityStatus";
@@ -203,5 +205,35 @@ export function makePage<T>(items: T[], nextCursor?: string) {
   return {
     items,
     ...(nextCursor !== undefined && { next_cursor: nextCursor }),
+  };
+}
+
+export function makeDocument(overrides?: Partial<Document>): Document {
+  const ts = now();
+  return {
+    id: crypto.randomUUID(),
+    revision: 1,
+    created_at: ts,
+    updated_at: ts,
+    project_id: crypto.randomUUID(),
+    owner_kind: "task",
+    owner_id: crypto.randomUUID(),
+    kind: "note",
+    title: "Test document",
+    latest_revision_id: crypto.randomUUID(),
+    ...overrides,
+  };
+}
+
+export function makeDocumentRevision(overrides?: Partial<DocumentRevision>): DocumentRevision {
+  return {
+    id: crypto.randomUUID(),
+    document_id: crypto.randomUUID(),
+    number: 1,
+    body: "",
+    links: [],
+    actor_id: crypto.randomUUID(),
+    created_at: now(),
+    ...overrides,
   };
 }

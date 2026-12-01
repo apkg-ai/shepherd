@@ -11,6 +11,9 @@ import { EpicDetailScreen } from "./screens/epics/EpicDetailScreen";
 import { EpicFormScreen } from "./screens/epics/EpicFormScreen";
 import { TaskFormScreen } from "./screens/tasks/TaskFormScreen";
 import { TaskDetailScreen } from "./screens/tasks/detail/TaskDetailScreen";
+import { DocumentDetailScreen } from "./screens/documents/DocumentDetailScreen";
+import { DocumentEditorScreen } from "./screens/documents/DocumentEditorScreen";
+import { KnowledgeScreen } from "./screens/documents/KnowledgeScreen";
 import { NotFound } from "./screens/NotFound";
 import { RouteError } from "./screens/RouteError";
 
@@ -43,6 +46,10 @@ export const routes: RouteObject[] = [
               { path: "epics/:epicId/tasks/new", element: <TaskFormScreen /> },
               { path: "tasks/:taskId", element: <TaskDetailScreen /> },
               { path: "tasks/:taskId/edit", element: <TaskFormScreen /> },
+              { path: "documents/new", element: <DocumentEditorScreen /> },
+              { path: "documents/:documentId", element: <DocumentDetailScreen /> },
+              { path: "documents/:documentId/edit", element: <DocumentEditorScreen /> },
+              { path: "knowledge", element: <KnowledgeScreen /> },
             ],
           },
         ],

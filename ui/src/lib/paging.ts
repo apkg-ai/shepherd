@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { getListGoalsQueryKey, listGoals } from "../api/generated/goals/goals";
 import { getListTaskTypesQueryKey, listTaskTypes } from "../api/generated/task-types/task-types";
+import { getListAgentsQueryKey, listAgents } from "../api/generated/identity/identity";
 
 interface CursorPage<T> {
   items: T[];
@@ -24,7 +25,7 @@ export function loadedItems<T>(data: InfiniteData<CursorPage<T>, unknown> | unde
 }
 
 /** Every item of a list, for views that need the whole set: graph nodes, selectors, lookups. */
-function useAllPages<T>(
+export function useAllPages<T>(
   listKey: QueryKey,
   fetchPage: (cursor: string | undefined, signal: AbortSignal) => Promise<CursorPage<T>>,
 ) {
@@ -51,6 +52,11 @@ export const useAllGoals = (projectId: string) =>
 export const useAllTaskTypes = (projectId: string) =>
   useAllPages(getListTaskTypesQueryKey(projectId), (cursor, signal) =>
     listTaskTypes(projectId, { cursor, limit: MAX_PAGE }, { signal }),
+  );
+
+export const useAllAgents = () =>
+  useAllPages(getListAgentsQueryKey(), (cursor, signal) =>
+    listAgents({ cursor, limit: MAX_PAGE }, { signal }),
   );
 
 /** Refreshes a list's plain and infinite reads; Orval prefixes infinite keys with "infinite". */

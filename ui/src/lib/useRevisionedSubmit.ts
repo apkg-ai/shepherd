@@ -82,6 +82,15 @@ export function useRevisionedSubmit<TVars, TResult, TRemote>(
       setRevision(conflict.revision);
       setConflict(null);
     },
+    /** Sends the unchanged draft over the current server revision, as a new intent. */
+    saveOverConflict: (vars: TVars) => {
+      if (!conflict) return;
+      intents.complete("submit");
+      setRevision(conflict.revision);
+      setConflict(null);
+      options.setErrors({});
+      mutation.mutate({ vars, revision: conflict.revision });
+    },
     dismissConflict: () => setConflict(null),
   };
 }

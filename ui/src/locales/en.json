@@ -60,6 +60,11 @@
       "agent": "Agent",
       "human": "Human",
       "none": "None"
+    },
+    "actor": {
+      "owner": "{{label}} (you)",
+      "agent": "{{label}} (agent)",
+      "unknown": "Actor {{id}}"
     }
   },
   "conflict": {
@@ -325,7 +330,8 @@
       "epicCount_other": "{{count}} epics",
       "goalCount_one": "{{count}} goal",
       "goalCount_other": "{{count}} goals",
-      "newGoal": "New goal"
+      "newGoal": "New goal",
+      "knowledge": "Knowledge"
     }
   },
   "theme": {
@@ -343,6 +349,80 @@
       "taskDone": "Done",
       "taskOpen": "Not done",
       "table": "Table"
+    }
+  },
+  "document": {
+    "kind": {
+      "brief": "Brief",
+      "plan": "Plan",
+      "finding": "Finding",
+      "handoff": "Handoff",
+      "note": "Note",
+      "decision": "Decision"
+    },
+    "section": {
+      "title": "Documents",
+      "new": "New document",
+      "empty": "No documents yet.",
+      "meta": "Revision {{revision}} · updated {{date}}"
+    },
+    "revision": {
+      "meta": "Revision {{number}} · {{actor}} · {{date}}",
+      "emptyBody": "This revision has no body.",
+      "links": "Links"
+    },
+    "detail": {
+      "newRevision": "New revision",
+      "revisionLabel": "Revision",
+      "revisionLatest": "Revision {{number}} (latest) · {{date}}",
+      "revisionOption": "Revision {{number}} · {{date}}",
+      "olderRevision": "You are viewing revision {{number}}; revision {{latest}} is the latest.",
+      "foreignRevision": "That revision belongs to another document.",
+      "viewLatest": "View the latest revision"
+    },
+    "editor": {
+      "newTitle": "New document",
+      "newDescription": "For {{owner}}",
+      "reviseCrumb": "New revision",
+      "reviseTitle": "New revision of {{title}}",
+      "reviseDescription": "Starting from revision {{number}}.",
+      "invalidOwner": "This link does not point to a project, epic or task in this project.",
+      "backToProject": "Back to the project",
+      "titleLabel": "Title",
+      "kindLabel": "Kind",
+      "bodyLabel": "Body",
+      "bodyTabs": "Body editor",
+      "write": "Write",
+      "preview": "Preview",
+      "previewEmpty": "Nothing to preview yet.",
+      "bodyCount": "{{count}} of {{max}} characters",
+      "linksLabel": "Links",
+      "linksHint": "One http(s) link per line, up to {{max}}.",
+      "createSubmit": "Create document",
+      "reviseSubmit": "Save revision",
+      "titleRequired": "Enter a title.",
+      "titleTooLong": "Use at most {{max}} characters.",
+      "bodyTooLong": "The body can be at most {{max}} characters.",
+      "tooManyLinks": "Add at most {{max}} links.",
+      "linkTooLong": "Each link can be at most {{max}} characters.",
+      "linkUnsafe": "“{{link}}” is not an http(s) link without credentials.",
+      "terminal": "This work is finished or archived, so only notes can be added to it. Your draft is kept.",
+      "activeWork": "This plan is locked while its task is being executed or reviewed. Your draft is kept; save again once that work ends.",
+      "duplicate": "An earlier attempt may already have saved this document. Check the documents list before saving again.",
+      "conflictTitle": "A newer revision was saved",
+      "conflictDescription": "Revision {{number}} was saved while you were editing. Compare it with your draft, then save yours on top or discard it.",
+      "discardTitle": "Discard your draft?",
+      "discardConfirm": "Discard draft",
+      "discardDescription": "Your changes have not been saved."
+    }
+  },
+  "knowledge": {
+    "screen": {
+      "title": "Knowledge",
+      "description": "Project-wide documents that every epic and task can refer to.",
+      "kindFilter": "Kind",
+      "allKinds": "All kinds",
+      "documents": "Project documents"
     }
   }
 }
