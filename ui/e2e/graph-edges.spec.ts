@@ -52,12 +52,9 @@ test.describe("dependency edges", () => {
     await page.goto(`/#/projects/${projectId}/goals/${goalId}`);
     await expect(page.getByTestId(`rf__edge-${dependency.id}`)).toBeAttached();
 
-    await api(
-      "DELETE",
-      `/api/v1/projects/${projectId}/dependencies/${dependency.id}`,
-      undefined,
-      dependency.revision,
-    );
+    await api("DELETE", `/api/v1/projects/${projectId}/dependencies/${dependency.id}`, undefined, {
+      ifMatch: dependency.revision,
+    });
     const recreated = await link();
 
     // Same endpoints, new id: the refetch must replace the edge, not keep the stale one.

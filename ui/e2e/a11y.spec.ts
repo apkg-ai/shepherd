@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
 import { post } from "./helpers/api";
+import { agentSubmitsWork, createAgent, seedTask } from "./helpers/seed";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
 const DISABLED_RULES = ["frame-tested", "hidden-content"];
@@ -190,5 +191,63 @@ test.describe("graph a11y", () => {
     await page.getByRole("button", { name: "List view" }).click();
     await expect(page.getByRole("group", { name: "Filter by status" })).toBeVisible();
     await auditBothThemes(page, "graph-list-view");
+  });
+});
+
+/** Documents and review screens, seeded with a pending agent-produced work submission. */
+test.describe("documents and review a11y", () => {
+  let projectId: string;
+  let taskId: string;
+  let noteId: string;
+  let submissionId: string;
+
+  test.beforeAll(async () => {
+    const seeded = await seedTask("A11y Review", {
+      planning_required: false,
+      work_review: "human",
+    });
+    projectId = seeded.projectId;
+    taskId = seeded.task.id;
+    const note = await post(`/api/v1/projects/${projectId}/documents`, {
+      owner_kind: "project",
+      owner_id: projectId,
+      kind: "note",
+      title: "A11y note",
+      body: "# Heading\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n- [x] done\n\n[link](https://example.com)",
+      links: ["https://example.com/ref"],
+    });
+    noteId = note.id;
+    const agent = await createAgent("a11y producer");
+    submissionId = (await agentSubmitsWork(projectId, taskId, agent.token)).id;
+  });
+
+  test("knowledge passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, `/#/projects/${projectId}/knowledge`, "knowledge");
+  });
+
+  test("document detail passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, `/#/projects/${projectId}/documents/${noteId}`, "document-detail");
+  });
+
+  test("document editor passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, `/#/projects/${projectId}/documents/${noteId}/edit`, "document-editor");
+  });
+
+  test("review queue passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, `/#/projects/${projectId}/review?tab=work`, "review-queue");
+  });
+
+  test("submission detail passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, `/#/projects/${projectId}/submissions/${submissionId}`, "submission");
+  });
+
+  test("task detail with documents and history passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, `/#/projects/${projectId}/tasks/${taskId}`, "task-detail-review");
   });
 });
