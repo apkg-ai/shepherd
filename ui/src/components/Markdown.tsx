@@ -15,49 +15,68 @@ function shifted(level: keyof typeof SHIFTED) {
   };
 }
 
-function useComponents(): Components {
+function Anchor({ href, children }: ComponentPropsWithoutRef<"a">) {
   const { t } = useTranslation();
-  return {
-    h1: shifted(1),
-    h2: shifted(2),
-    h3: shifted(3),
-    h4: shifted(4),
-    h5: shifted(5),
-    h6: shifted(6),
-    a: ({ href, children }) =>
-      href ? (
-        <a href={href} target="_blank" rel="noopener noreferrer">
-          {children} <span className="sr-only">{t("markdown.render.newTab")}</span>
-        </a>
-      ) : (
-        <span className={styles.droppedLink}>{children}</span>
-      ),
-    // Never load images: remote ones leak reads and data: ones pass the CSP.
-    img: ({ alt }) => (
-      <span className={styles.image}>{t("markdown.render.image", { alt: alt ?? "" })}</span>
-    ),
-    input: ({ checked }: ComponentPropsWithoutRef<"input">) => (
-      <input
-        type="checkbox"
-        checked={Boolean(checked)}
-        disabled
-        readOnly
-        aria-label={t(checked ? "markdown.render.taskDone" : "markdown.render.taskOpen")}
-      />
-    ),
-    table: ({ children }) => (
-      <div
-        className={styles.tableWrap}
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling table must be keyboard reachable
-        tabIndex={0}
-        role="region"
-        aria-label={t("markdown.render.table")}
-      >
-        <table>{children}</table>
-      </div>
-    ),
-  };
+  return href ? (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children} <span className="sr-only">{t("markdown.render.newTab")}</span>
+    </a>
+  ) : (
+    <span className={styles.droppedLink}>{children}</span>
+  );
 }
+
+// Never load images: remote ones leak reads and data: ones pass the CSP.
+function Image({ alt }: ComponentPropsWithoutRef<"img">) {
+  const { t } = useTranslation();
+  return <span className={styles.image}>{t("markdown.render.image", { alt: alt ?? "" })}</span>;
+}
+
+function TaskCheckbox({ checked }: ComponentPropsWithoutRef<"input">) {
+  const { t } = useTranslation();
+  return (
+    <input
+      type="checkbox"
+      checked={Boolean(checked)}
+      disabled
+      readOnly
+      aria-label={t(checked ? "markdown.render.taskDone" : "markdown.render.taskOpen")}
+    />
+  );
+}
+
+function ScrollingTable({ children }: ComponentPropsWithoutRef<"table">) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className={styles.tableWrap}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling table must be keyboard reachable
+      tabIndex={0}
+      role="region"
+      aria-label={t("markdown.render.table")}
+    >
+      <table>{children}</table>
+    </div>
+  );
+}
+
+// Module-level so element types stay stable and re-renders keep the DOM (and focus).
+const COMPONENTS: Components = {
+  h1: shifted(1),
+  h2: shifted(2),
+  h3: shifted(3),
+  h4: shifted(4),
+  h5: shifted(5),
+  h6: shifted(6),
+  a: Anchor,
+  img: Image,
+  input: TaskCheckbox,
+  table: ScrollingTable,
+};
+
+const REMARK_PLUGINS = [remarkGfm];
+
+const urlTransform = (url: string, key: string) => (key === "href" ? safeHref(url) : undefined);
 
 interface MarkdownProps {
   children: string;
@@ -68,13 +87,12 @@ interface MarkdownProps {
  * everything that was written; images are never loaded; links open safely.
  */
 export function Markdown({ children }: MarkdownProps) {
-  const components = useComponents();
   return (
     <div className={styles.markdown}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        urlTransform={(url, key) => (key === "href" ? safeHref(url) : undefined)}
-        components={components}
+        remarkPlugins={REMARK_PLUGINS}
+        urlTransform={urlTransform}
+        components={COMPONENTS}
       >
         {children}
       </ReactMarkdown>

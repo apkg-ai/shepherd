@@ -125,6 +125,20 @@ describe("Markdown", () => {
     expect(screen.getByRole("heading", { name: "Deepest", level: 6 })).toBeInTheDocument();
   });
 
+  it("keeps rendered elements, and focus, across parent re-renders", () => {
+    const source = "## Title\n\n[link](https://example.com)\n\n| a |\n| - |\n| 1 |";
+    const { rerender } = render(<Markdown>{source}</Markdown>);
+    const heading = screen.getByRole("heading", { name: "Title" });
+    const region = screen.getByRole("region", { name: "Table" });
+    region.focus();
+
+    rerender(<Markdown>{source}</Markdown>);
+
+    expect(screen.getByRole("heading", { name: "Title" })).toBe(heading);
+    expect(screen.getByRole("region", { name: "Table" })).toBe(region);
+    expect(region).toHaveFocus();
+  });
+
   it("renders GFM tables and read-only task lists", () => {
     renderMarkdown(
       [
