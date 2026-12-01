@@ -34,7 +34,8 @@ export function useRevisionedSubmit<TVars, TResult, TRemote>(
 ) {
   const { t } = useTranslation();
   const intents = useIntentKeys();
-  const [revision, setRevision] = useState(options.initialRevision);
+  const { initialRevision } = options;
+  const [revision, setRevision] = useState(initialRevision);
   const [conflict, setConflict] = useState<RevisionConflict<TRemote> | null>(null);
 
   const mutation = useMutation<TResult, unknown, { vars: TVars; revision: number }>({

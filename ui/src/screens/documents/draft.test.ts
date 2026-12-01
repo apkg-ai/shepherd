@@ -17,7 +17,7 @@ describe("isSafeLink", () => {
       "https://user:pw@example.com",
       "https://user@example.com",
       "https://exa mple.com",
-      "https://example.com/‮",
+      "https://example.com/\u202e",
       "//example.com",
       "example.com",
     ]) {

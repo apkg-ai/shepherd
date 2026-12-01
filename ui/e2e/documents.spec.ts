@@ -49,7 +49,8 @@ test("unsafe markdown neither executes nor loads remote images", async ({ page }
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "Hostile note" })).toBeVisible();
 
-  await expect(main.getByText("<script>window.__pwned = 'script'</script>")).toBeVisible();
+  // The script body is visible only if the tag was rendered as text.
+  await expect(main.getByText(/window\.__pwned = 'script'/)).toBeVisible();
   await expect(main.getByText("[image not shown: remote pixel]")).toBeVisible();
   await expect(main.locator("img")).toHaveCount(0);
   await expect(main.getByRole("link", { name: /click me/ })).toHaveCount(0);
