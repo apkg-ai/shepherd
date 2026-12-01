@@ -40,11 +40,11 @@ pub fn problem_for(err: &DomainError, request_id: Uuid) -> (StatusCode, wire::Pr
         "revision_conflict" => StatusCode::PRECONDITION_FAILED,
         // graph_too_large and context_too_large are 422 per plan/05 (recorded in
         // the step-005 and step-013 handoffs; plan/07's API-02 table omits both).
-        "validation_error" | "invalid_cursor" | "graph_too_large" | "context_too_large" => {
-            StatusCode::UNPROCESSABLE_ENTITY
-        }
+        "validation_error" | "invalid_cursor" | "graph_too_large" | "context_too_large"
+        | "invalid_import" => StatusCode::UNPROCESSABLE_ENTITY,
         "precondition_required" => StatusCode::PRECONDITION_REQUIRED,
         "storage_busy" | "integrity_failure" => StatusCode::SERVICE_UNAVAILABLE,
+        "insufficient_storage" => StatusCode::INSUFFICIENT_STORAGE,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     };
     // Storage details never reach the wire (plan/07: no SQL or filesystem secrets).
@@ -53,15 +53,18 @@ pub fn problem_for(err: &DomainError, request_id: Uuid) -> (StatusCode, wire::Pr
         other => other.to_string(),
     };
     let mut body = problem(status, err.code(), &detail, request_id);
-    if let DomainError::Validation { field, message } = err {
+    let pointer = match err {
         // A JSON Pointer into the request body; `patch` names the body itself.
-        let pointer = if *field == "patch" {
-            String::new()
-        } else {
-            format!("/{field}")
-        };
+        DomainError::Validation { field, message } if *field == "patch" => {
+            Some((String::new(), message))
+        }
+        DomainError::Validation { field, message } => Some((format!("/{field}"), message)),
+        DomainError::InvalidImport { pointer, message } => Some((pointer.clone(), message)),
+        _ => None,
+    };
+    if let Some((field, message)) = pointer {
         body.errors = Some(vec![wire::ProblemErrorsItem {
-            field: pointer,
+            field,
             message: message.clone(),
         }]);
     }
@@ -179,6 +182,11 @@ mod tests {
         };
         assert_eq!(field(validation("title")), "/title");
         assert_eq!(field(validation("patch")), "");
+        let import = DomainError::InvalidImport {
+            pointer: "/tasks/12/title".into(),
+            message: "too long".into(),
+        };
+        assert_eq!(field(import), "/tasks/12/title");
         assert_eq!(body_pointer("/body/name"), "/name");
         assert_eq!(body_pointer("/body"), "");
         assert_eq!(body_pointer("/bodyguard"), "/bodyguard");
@@ -263,6 +271,17 @@ mod tests {
                 StatusCode::FORBIDDEN,
             ),
             (DomainError::ProducerCannotReview, StatusCode::FORBIDDEN),
+            (
+                DomainError::InvalidImport {
+                    pointer: "/tasks/0".into(),
+                    message: "unknown epic".into(),
+                },
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            (
+                DomainError::InsufficientStorage,
+                StatusCode::INSUFFICIENT_STORAGE,
+            ),
             (
                 DomainError::Storage(StorageError::Corrupt("bad".into())),
                 StatusCode::SERVICE_UNAVAILABLE,
