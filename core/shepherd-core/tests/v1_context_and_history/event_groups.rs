@@ -741,7 +741,7 @@ async fn failed_transaction_appends_no_events() {
     let before_rows = events_after(&s.store, 0).await;
     let task_before = task_revision(&s.store, task.id).await;
 
-    s.store.report_failpoint.store(
+    s.store.failpoint.store(
         failpoint::AFTER_EVENT_INSERT,
         std::sync::atomic::Ordering::Relaxed,
     );
@@ -759,7 +759,7 @@ async fn failed_transaction_appends_no_events() {
     .unwrap_err();
     assert!(matches!(err, DomainError::Storage(_)));
     s.store
-        .report_failpoint
+        .failpoint
         .store(0, std::sync::atomic::Ordering::Relaxed);
 
     // No event rows, no session, no task/claim mutation leaked.

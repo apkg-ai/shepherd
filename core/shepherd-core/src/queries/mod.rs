@@ -1,5 +1,6 @@
 pub(crate) mod claims;
 pub(crate) mod context;
+pub(crate) mod documents;
 pub(crate) mod graph;
 pub(crate) mod hierarchy;
 pub(crate) mod history;

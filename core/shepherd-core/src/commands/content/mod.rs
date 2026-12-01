@@ -1,4 +1,4 @@
-use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
+use sqlx::{QueryBuilder, Sqlite, SqliteConnection};
 use uuid::Uuid;
 
 use crate::error::DomainError;
@@ -8,13 +8,16 @@ use crate::model::{
     RevisionCreate, SelectPlanInput, Task, TaskId, TaskPhase, require_capability,
     validate_document_create, validate_revision_create,
 };
+use crate::queries::documents::{
+    DOCUMENT_COLUMNS, REVISION_COLUMNS, document_from_row, revision_from_row,
+};
 use crate::queries::hierarchy::{
     epic_exists, filter_token, project_archived, project_exists, task_exists, task_row,
 };
 use crate::queries::{
     BY_CREATED, ListParams, Page, decode_after, effective_limit, encode_cursor, split_page,
 };
-use crate::storage::rows::{format_ts, parse_ts, parse_uuid};
+use crate::storage::rows::{format_ts, parse_uuid};
 use crate::storage::{StorageError, Store};
 
 use super::{
@@ -233,71 +236,6 @@ async fn resolve_owner_scope(
 
 fn links_json(links: &[String]) -> Result<String, DomainError> {
     serde_json::to_string(links).map_err(|err| StorageError::Corrupt(err.to_string()).into())
-}
-
-const DOCUMENT_COLUMNS: &str = "id, revision, created_at, updated_at, project_id, owner_kind, \
-     owner_id, kind, title, latest_revision_id";
-
-fn document_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Document, DomainError> {
-    let id: String = row.try_get("id")?;
-    let revision: i64 = row.try_get("revision")?;
-    let created_at: String = row.try_get("created_at")?;
-    let updated_at: String = row.try_get("updated_at")?;
-    let project_id: String = row.try_get("project_id")?;
-    let owner_kind: String = row.try_get("owner_kind")?;
-    let owner_id: String = row.try_get("owner_id")?;
-    let kind: String = row.try_get("kind")?;
-    let title: String = row.try_get("title")?;
-    let latest_revision_id: String = row.try_get("latest_revision_id")?;
-    Ok(Document {
-        id: DocumentId::from_uuid(parse_uuid("documents.id", &id)?),
-        revision: Revision::from_stored("documents.revision", revision)?,
-        created_at: parse_ts("documents.created_at", &created_at)?,
-        updated_at: parse_ts("documents.updated_at", &updated_at)?,
-        project_id: ProjectId::from_uuid(parse_uuid("documents.project_id", &project_id)?),
-        owner_kind: DocumentOwnerKind::parse(&owner_kind)
-            .ok_or_else(|| StorageError::Corrupt(format!("documents.owner_kind: {owner_kind}")))?,
-        owner_id: parse_uuid("documents.owner_id", &owner_id)?,
-        kind: DocumentKind::parse(&kind)
-            .ok_or_else(|| StorageError::Corrupt(format!("documents.kind: {kind}")))?,
-        title,
-        latest_revision_id: DocumentRevisionId::from_uuid(parse_uuid(
-            "documents.latest_revision_id",
-            &latest_revision_id,
-        )?),
-    })
-}
-
-const REVISION_COLUMNS: &str = "id, document_id, number, body, links, actor_id, created_at";
-
-pub(crate) fn revision_from_row(
-    row: &sqlx::sqlite::SqliteRow,
-) -> Result<DocumentRevision, DomainError> {
-    let id: String = row.try_get("id")?;
-    let document_id: String = row.try_get("document_id")?;
-    let number: i64 = row.try_get("number")?;
-    let number = crate::model::revision_number_from_stored(number)
-        .ok_or_else(|| StorageError::Corrupt(format!("document_revisions.number: {number}")))?;
-    let body: String = row.try_get("body")?;
-    let links: String = row.try_get("links")?;
-    let actor_id: String = row.try_get("actor_id")?;
-    let created_at: String = row.try_get("created_at")?;
-    Ok(DocumentRevision {
-        id: DocumentRevisionId::from_uuid(parse_uuid("document_revisions.id", &id)?),
-        document_id: DocumentId::from_uuid(parse_uuid(
-            "document_revisions.document_id",
-            &document_id,
-        )?),
-        number,
-        body,
-        links: serde_json::from_str(&links)
-            .map_err(|err| StorageError::Corrupt(format!("document_revisions.links: {err}")))?,
-        actor_id: crate::model::ActorId::from_uuid(parse_uuid(
-            "document_revisions.actor_id",
-            &actor_id,
-        )?),
-        created_at: parse_ts("document_revisions.created_at", &created_at)?,
-    })
 }
 
 async fn document_exists(

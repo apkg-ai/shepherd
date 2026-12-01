@@ -74,7 +74,7 @@ where
         .transpose()
 }
 
-fn actor_from_row(row: SqliteRow) -> Result<Actor, StorageError> {
+pub(crate) fn actor_from_row(row: SqliteRow) -> Result<Actor, StorageError> {
     let id: String = row.try_get("id")?;
     let kind: String = row.try_get("kind")?;
     let created_at: String = row.try_get("created_at")?;

@@ -11,7 +11,7 @@ use measure::{BudgetFill, mandatory_json, measured};
 use super::hierarchy::{goal_row, project_row};
 use super::submissions::{review_from_row, submission_from_row};
 use super::views::{EpicView, TaskView, epic_view_in, task_view_in};
-use crate::commands::{revision_from_row, revision_row};
+use crate::commands::revision_row;
 use crate::error::DomainError;
 use crate::model::{
     Actor, ActorId, Claim, ClaimPhase, Dependency, DependencyLevel, DocumentRevision,
@@ -19,6 +19,7 @@ use crate::model::{
     TaskId,
 };
 use crate::queries::claims::claim_from_row;
+use crate::queries::documents::revision_from_row;
 use crate::queries::graph::dependency_from_row;
 use crate::storage::rows::{format_ts, parse_ts, parse_uuid};
 use crate::storage::{StorageError, Store};

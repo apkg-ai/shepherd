@@ -38,7 +38,7 @@ pub struct Store {
     codec: Arc<dyn IdempotencyCodec>,
     events_tx: broadcast::Sender<EventNotice>,
     #[cfg(any(test, feature = "test-support"))]
-    pub report_failpoint: std::sync::atomic::AtomicU8,
+    pub failpoint: std::sync::atomic::AtomicU8,
 }
 
 impl Store {
@@ -53,7 +53,7 @@ impl Store {
             codec,
             events_tx: broadcast::channel(EVENT_CHANNEL_CAPACITY).0,
             #[cfg(any(test, feature = "test-support"))]
-            report_failpoint: std::sync::atomic::AtomicU8::new(0),
+            failpoint: std::sync::atomic::AtomicU8::new(0),
         }
     }
 
@@ -272,6 +272,8 @@ pub mod failpoint {
     pub const AFTER_SESSION_INSERT: u8 = 2;
     pub const AFTER_TASK_UPDATE: u8 = 3;
     pub const AFTER_EVENT_INSERT: u8 = 4;
+    /// Fails every export page after the first.
+    pub const EXPORT_PAGE: u8 = 5;
 
     pub fn check(active: u8, point: u8) -> Result<(), super::StorageError> {
         if active == point {

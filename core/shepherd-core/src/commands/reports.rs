@@ -43,9 +43,7 @@ impl Store {
         let actor = ctx.actor.clone();
 
         #[cfg(any(test, feature = "test-support"))]
-        let fp = self
-            .report_failpoint
-            .load(std::sync::atomic::Ordering::Relaxed);
+        let fp = self.failpoint.load(std::sync::atomic::Ordering::Relaxed);
 
         self.idempotent_transaction(&ctx, request_hash, 201, move |tx, now| {
             Box::pin(async move {
