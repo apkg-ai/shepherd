@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Markdown, safeHref } from "./Markdown";
+import { safeHref } from "../lib/safeHref";
+import { Markdown } from "./Markdown";
 
 declare global {
   interface Window {
@@ -125,7 +126,7 @@ describe("Markdown", () => {
   });
 
   it("renders GFM tables and read-only task lists", () => {
-    const container = renderMarkdown(
+    renderMarkdown(
       [
         "| Step | State |",
         "| --- | --- |",
@@ -138,7 +139,7 @@ describe("Markdown", () => {
 
     const table = screen.getByRole("table");
     expect(within(table).getByRole("cell", { name: "plan" })).toBeInTheDocument();
-    expect(container.querySelector("table")?.parentElement).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("region", { name: "Table" })).toHaveAttribute("tabindex", "0");
     const done = screen.getByRole("checkbox", { name: "Done" });
     expect(done).toBeChecked();
     expect(done).toBeDisabled();

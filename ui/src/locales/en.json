@@ -341,7 +341,8 @@
       "newTab": "(opens in a new tab)",
       "image": "[image not shown: {{alt}}]",
       "taskDone": "Done",
-      "taskOpen": "Not done"
+      "taskOpen": "Not done",
+      "table": "Table"
     }
   }
 }

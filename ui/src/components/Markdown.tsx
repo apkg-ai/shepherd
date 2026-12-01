@@ -2,26 +2,8 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { safeHref } from "../lib/safeHref";
 import styles from "./Markdown.module.css";
-
-/**
- * Only absolute http(s) URLs without credentials survive. The parser has
- * already decoded entities, and URL normalizes case and strips control
- * characters, so obfuscated javascript:/data:/file: schemes fail here too.
- * Relative and fragment URLs are dropped: under the hash router they would
- * navigate the app.
- */
-export function safeHref(url: string): string | undefined {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return undefined;
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
-  if (parsed.username || parsed.password) return undefined;
-  return url;
-}
 
 /** Content headings sit below the app h1 and the page h2. */
 const SHIFTED = { 1: "h3", 2: "h4", 3: "h5", 4: "h6", 5: "h6", 6: "h6" } as const;
@@ -64,8 +46,13 @@ function useComponents(): Components {
       />
     ),
     table: ({ children }) => (
-      // Wide tables scroll inside their own box, never the page body.
-      <div className={styles.tableWrap} tabIndex={0}>
+      <div
+        className={styles.tableWrap}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling table must be keyboard reachable
+        tabIndex={0}
+        role="region"
+        aria-label={t("markdown.render.table")}
+      >
         <table>{children}</table>
       </div>
     ),
