@@ -1,6 +1,6 @@
 # 019 — Document editor and review workflows
 
-Status: implemented on branch `v1/019-documents-and-reviews` (PR pending). Requirements: UI-01 CONTENT-01 REVIEW-02.
+Status: implemented on branch `v1/019-documents-and-reviews` (PR #118). Requirements: UI-01 CONTENT-01 REVIEW-02.
 
 ## Objective and prerequisites
 
@@ -67,7 +67,7 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Implementation handoff record
 
-Branch `v1/019-documents-and-reviews` from `main` at `78ebd2f`: `1b0d08a` (dialogs stay open while committing; one idempotency key per intent; Tabs; useRevisionedSubmit extracted from useEntityForm), `67a14f7` (safe Markdown renderer), `1295ec4` (labelled scrolling tables, safeHref in lib), `6d7790a` (Markdown elements stay mounted across re-renders), `b1283cd` (document screens), `8a06daa` (task plan, report attachments, submission history), `c450f7c` (review queue and submission detail), `2fde63a` (E2E), then this record.
+Branch `v1/019-documents-and-reviews` from `main` at `78ebd2f`: `1b0d08a` (dialogs stay open while committing; one idempotency key per intent; Tabs; useRevisionedSubmit extracted from useEntityForm), `67a14f7` (safe Markdown renderer), `1295ec4` (labelled scrolling tables, safeHref in lib), `6d7790a` (Markdown elements stay mounted across re-renders), `b1283cd` (document screens), `8a06daa` (task plan, report attachments, submission history), `c450f7c` (review queue and submission detail), `2fde63a` (E2E), `6cb4de9` (this record), `8e7c464` (header wraps at 320 px), `7785e3b` (Semgrep findings cleared), then this update. PR #118.
 
 Issue #74 predated steps 016–018 and 021–023. Reviewed against `main`, it missed that the owner's browser workflow was dead-ended: the report dialog always sent no documents, so a successful plan or execute report could not be sent from the UI. This step therefore also adds plan selection, task documents and report attachments, which the review flow needs.
 
@@ -98,6 +98,7 @@ Tests and results (from `ui/`, Node 26.13.0):
 - `E2E_COVERAGE=1 ../scripts/playwright-e2e.sh`: 47 passed, 1 skipped (the `SHEPHERD_PERF` graph benchmark), against a real daemon with a fresh data directory.
 - `node ../scripts/coverage-report.ts --report ui --dir coverage`: unit 96.5% (gate 95), E2E 80.4% (gate 50), union 95.9% (gate 92).
 - `python3 plan/validate.py` PASS; `npm audit --omit=dev` and `osv-scanner` 2.6.0 on `ui/package-lock.json`: no findings.
+- Semgrep 1.177.0 (amd64 build of the CI release) with the CI configs and exclusions: 0 findings. The first CI run flagged three (a literal script tag in a spec, a prop copied into state, a raw right-to-left override in a test); the local run reproduces those on the earlier commit.
 - Acceptance sentences:
   - Unsafe Markdown: `Markdown.test.tsx` (raw HTML inert, link targets in every encoding, images without a src, safe external links) and `documents.spec.ts` › `unsafe markdown neither executes nor loads remote images` (no script, dialog, remote request or console error).
   - Revision conflict keeps the draft: `DocumentEditorScreen.test.tsx` (`412 keeps the local draft beside the current revision`, `save anyway retries with the new revision and a new key`, `transport retry reuses the key`) and `documents.spec.ts` › `concurrent revision keeps the draft and adds no revision` (revisions re-read through the API).
