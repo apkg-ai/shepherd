@@ -51,6 +51,7 @@ async fn claim_grant_includes_context_and_replay_returns_original_lease_even_if_
     // The grant carries the full context bundle (plan/07 ClaimGrant).
     assert_eq!(grant["context"]["task"]["id"], json!(h.task));
     assert_eq!(grant["context"]["epic"]["id"], json!(h.epic));
+    assert_eq!(grant["context"]["epic"]["task_counts"]["total"], 1);
     assert_eq!(grant["context"]["project"]["id"], json!(h.project));
     assert_eq!(grant["context"]["truncated"], false);
 

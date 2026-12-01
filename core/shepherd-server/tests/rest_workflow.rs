@@ -288,6 +288,48 @@ async fn graphs_return_scoped_nodes_with_eligibility() {
 }
 
 #[tokio::test]
+async fn epic_reads_and_command_responses_carry_live_task_counts() {
+    let s = seeded().await;
+    let (status, _, cancelled) =
+        s.w.owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/tasks/{}/cancel", s.project, s.task_a),
+        )
+        .idempotency()
+        .if_match(1)
+        .json(json!({ "reason": "obsolete" }))
+        .send(&s.w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{cancelled}");
+    let expected = json!({ "total": 2, "done": 0, "cancelled": 1, "waived": 0 });
+
+    let path = format!("/api/v1/projects/{}/epics/{}", s.project, s.epic);
+    let (status, _, epic) = s.w.owner(Method::GET, &path).send(&s.w.app).await;
+    assert_eq!(status, StatusCode::OK, "{epic}");
+    assert_eq!(epic["task_counts"], expected, "getEpic");
+
+    let (status, _, page) =
+        s.w.owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/epics", s.project),
+        )
+        .send(&s.w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    assert_eq!(page["items"][0]["task_counts"], expected, "listEpics");
+
+    let (status, _, updated) =
+        s.w.owner(Method::PATCH, &path)
+            .idempotency()
+            .if_match(epic["revision"].as_i64().unwrap())
+            .json(json!({ "description": "counted" }))
+            .send(&s.w.app)
+            .await;
+    assert_eq!(status, StatusCode::OK, "{updated}");
+    assert_eq!(updated["task_counts"], expected, "updateEpic");
+}
+
+#[tokio::test]
 async fn epic_lifecycle_transitions_round_trip() {
     let s = seeded().await;
     let path = format!("/api/v1/projects/{}/epics/{}", s.project, s.epic);

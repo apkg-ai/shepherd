@@ -375,7 +375,7 @@ impl Store {
                         "epic prerequisites are not all done".into(),
                     ));
                 }
-                if !workflow::epic::explicitly_completable(snapshot.task_counts) {
+                if !workflow::epic::explicitly_completable(snapshot.epic.task_counts) {
                     return Err(DomainError::InvalidState(
                         "epic has non-waived tasks; completion is automatic".into(),
                     ));

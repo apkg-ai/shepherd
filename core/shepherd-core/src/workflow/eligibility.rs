@@ -142,7 +142,6 @@ pub struct EpicSnapshot {
     pub epic: Epic,
     pub goal_archived: bool,
     pub project_archived: bool,
-    pub task_counts: Counts,
     /// Any descendant task with an unexpired active claim or pending submission.
     pub active_descendant_work: bool,
     pub epic_prereqs: Vec<(EpicId, EpicStatus)>,
@@ -577,7 +576,7 @@ fn allowed_epic_actions(snapshot: &EpicSnapshot, actor: &Actor) -> Vec<&'static 
         .epic_prereqs
         .iter()
         .all(|(_, status)| *status == EpicStatus::Done);
-    let counts = snapshot.task_counts;
+    let counts = epic.task_counts;
 
     let mut actions = Vec::new();
     if !terminal {
@@ -967,7 +966,11 @@ pub(crate) async fn load_epic_snapshots(
     }
 
     let mut snapshots = HashMap::with_capacity(epics.len());
-    for epic in epics {
+    for mut epic in epics {
+        epic.task_counts = counts
+            .get(&epic.id.as_uuid())
+            .copied()
+            .unwrap_or(Counts::ZERO);
         let goal_archived = goals
             .get(&epic.goal_id.as_uuid())
             .copied()
@@ -983,10 +986,6 @@ pub(crate) async fn load_epic_snapshots(
             EpicSnapshot {
                 goal_archived,
                 project_archived: project_is_archived,
-                task_counts: counts
-                    .get(&epic.id.as_uuid())
-                    .copied()
-                    .unwrap_or(Counts::ZERO),
                 active_descendant_work: busy.contains(&epic.id.as_uuid()),
                 epic_prereqs: own_prereqs,
                 epic,
