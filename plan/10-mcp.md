@@ -20,7 +20,7 @@ The lease never reaches the model. `shepherd_claim_task` returns `{claim, contex
 
 ## Results and errors
 
-Success returns `structuredContent` equal to the REST response and the same JSON as text. Daemon rejections are tool results with `isError: true` and the exact Problem, request id included. Arguments that fail the schema or decoding are `isError` `client_usage` results, so the model can correct them; only an unknown tool name is a JSON-RPC error (-32602). A transport failure is `client_transport` with `unknown_outcome: true` and a retry rule for that tool: reads are safe to repeat, and keyed commands repeat with the same key, which the daemon replays. An unreadable 2xx reply is `unknown_outcome: false` with advice to re-read. No path turns a rejection into a success result.
+Success returns `structuredContent` equal to the REST response and the same JSON as text, except `shepherd_claim_task`, whose `{claim, context}` leaves out the grant's lease. Daemon rejections are tool results with `isError: true` and the exact Problem, request id included. Arguments that fail the schema or decoding are `isError` `client_usage` results, so the model can correct them; only an unknown tool name is a JSON-RPC error (-32602). A transport failure is `client_transport` with `unknown_outcome: true` and a retry rule for that tool: reads are safe to repeat, and keyed commands repeat with the same key, which the daemon replays within its 7-day retention. An unreadable 2xx reply is `unknown_outcome: false` with advice to re-read. No path turns a rejection into a success result.
 
 At most 8 daemon calls run at once per process; further calls wait for a slot.
 
