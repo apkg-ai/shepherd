@@ -17,5 +17,5 @@ async fn live_sweep_runs_every_served_operation() {
     let seed = hierarchy::sweep(&w, &agent.token).await;
     work::sweep(&w, &seed).await;
     identity::close(&w, &agent).await;
-    assert_eq!(w.called(), contract::served());
+    assert_eq!(w.called(), contract::cli_operations());
 }

@@ -4,13 +4,12 @@ use axum::body::Body;
 use axum::extract::{MatchedPath, Request, State};
 use axum::http::{HeaderValue, Method, Response, StatusCode, header};
 use axum::middleware::Next;
-use shepherd_core::error::DomainError;
 use shepherd_core::model::{SESSION_TTL_SECONDS, SecretString, digest_matches, token_digest};
 use uuid::Uuid;
 
 use super::context::{CookieAction, RequestContext, with_context};
 use super::preconditions::PRECONDITIONS;
-use super::problem::{problem_body_response, problem_for, problem_response};
+use super::problem::{domain_response, problem_response};
 use super::{API_PREFIX, LOGIN_PATH, SESSION_COOKIE, SPEC_PATH};
 use crate::{AppState, ServiceState};
 
@@ -136,7 +135,7 @@ async fn api_gate(
             let token = SecretString::new(token.to_string());
             match store.authenticate_bearer(&token).await {
                 Ok(actor) => principal = Some(actor),
-                Err(err) => return domain_reject(&err, request_id),
+                Err(err) => return domain_response(&err, request_id),
             }
         } else if let Some(cookie_token) = session_cookie(req.headers()) {
             let now = store.clock().now();
@@ -173,7 +172,7 @@ async fn api_gate(
                     principal = Some(browser_session.actor.clone());
                     session = Some((cookie_token, browser_session));
                 }
-                Err(err) => return domain_reject(&err, request_id),
+                Err(err) => return domain_response(&err, request_id),
             }
         } else {
             return reject(
@@ -267,11 +266,6 @@ async fn api_gate(
         );
     }
     response
-}
-
-fn domain_reject(err: &DomainError, request_id: Uuid) -> Response<Body> {
-    let (status, body) = problem_for(err, request_id);
-    problem_body_response(status, &body)
 }
 
 fn bearer_token(value: &str) -> Option<&str> {

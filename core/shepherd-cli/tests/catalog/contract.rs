@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-/// In the adapter map but not served until #97 restores portability.
-pub const DEFERRED: [&str; 2] = ["exportProject", "importProject"];
+/// Served since #114; their `api` subcommands land with its CLI commit.
+pub const CLI_PENDING: [&str; 2] = ["exportProject", "importProject"];
 
 /// The served contract; the `.yaml` file is written as JSON.
 pub fn spec() -> Value {
@@ -34,6 +34,13 @@ pub fn served() -> BTreeSet<String> {
         .into_iter()
         .map(|op| op["operationId"].as_str().unwrap().to_string())
         .collect()
+}
+
+/// The served operations the CLI covers today.
+pub fn cli_operations() -> BTreeSet<String> {
+    let mut operations = served();
+    operations.retain(|op| !CLI_PENDING.contains(&op.as_str()));
+    operations
 }
 
 fn read(path: &str) -> Value {

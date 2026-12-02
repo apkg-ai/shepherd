@@ -71,6 +71,11 @@ pub fn problem_for(err: &DomainError, request_id: Uuid) -> (StatusCode, wire::Pr
     (status, body)
 }
 
+pub(crate) fn domain_response(err: &DomainError, request_id: Uuid) -> Response<Body> {
+    let (status, body) = problem_for(err, request_id);
+    problem_body_response(status, &body)
+}
+
 pub(crate) fn problem_response(
     status: StatusCode,
     code: &str,

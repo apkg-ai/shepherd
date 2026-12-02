@@ -57,7 +57,8 @@ use tokio::sync::{broadcast, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
 
 use crate::convert::request_id;
-use crate::middleware::{current_context, problem, problem_body_response, problem_for};
+use crate::handlers::{invalid_path_uuid, streamed_caller};
+use crate::middleware::{current_context, domain_response, problem_response};
 use crate::shutdown::Shutdown;
 
 #[derive(Deserialize)]
@@ -74,44 +75,23 @@ pub(crate) async fn get_events(
     headers: HeaderMap,
 ) -> Response {
     let request_id = request_id();
-    let ctx = current_context();
-    let Some(principal) = ctx.0.principal.clone() else {
-        // The gate authenticates /api paths; this is unreachable defense.
-        return problem_body_response(
-            StatusCode::UNAUTHORIZED,
-            &problem(
-                StatusCode::UNAUTHORIZED,
-                "unauthenticated",
-                "authentication required",
-                request_id,
-            ),
-        );
+    let (principal, store) = match streamed_caller(&state) {
+        Ok(found) => found,
+        Err(err) => return domain_response(&err, request_id),
     };
-    let session_token = ctx.0.session.as_ref().map(|(token, _)| token.clone());
-    let store = match state.store_owned() {
-        Ok(store) => store,
-        Err(err) => {
-            let (status, body) = problem_for(&err, request_id);
-            return problem_body_response(status, &body);
-        }
-    };
-    let Ok(project) = project_id.parse::<uuid::Uuid>() else {
-        return problem_body_response(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            &problem(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "validation_error",
-                "project_id must be a UUID",
-                request_id,
-            ),
-        );
+    let session_token = current_context()
+        .0
+        .session
+        .as_ref()
+        .map(|(token, _)| token.clone());
+    let Ok(project) = project_id.parse() else {
+        return invalid_path_uuid("project_id", request_id);
     };
     let project = ProjectId::from_uuid(project);
 
     // Route membership before cursor validity (plan/04).
     if let Err(err) = store.get_project(&project).await {
-        let (status, body) = problem_for(&err, request_id);
-        return problem_body_response(status, &body);
+        return domain_response(&err, request_id);
     }
 
     // Last-Event-ID takes precedence over `after`; no cursor starts at the
@@ -125,22 +105,18 @@ pub(crate) async fn get_events(
         Some(text) => match parse_cursor(&text) {
             Some(id) => id,
             None => {
-                return problem_body_response(
+                return problem_response(
                     StatusCode::UNPROCESSABLE_ENTITY,
-                    &problem(
-                        StatusCode::UNPROCESSABLE_ENTITY,
-                        "invalid_cursor",
-                        "event cursor must be a decimal event id",
-                        request_id,
-                    ),
+                    "invalid_cursor",
+                    "event cursor must be a decimal event id",
+                    request_id,
                 );
             }
         },
         None => match store.event_high_water().await {
             Ok(id) => id,
             Err(err) => {
-                let (status, body) = problem_for(&err, request_id);
-                return problem_body_response(status, &body);
+                return domain_response(&err, request_id);
             }
         },
     };

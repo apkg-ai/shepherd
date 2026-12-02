@@ -1,8 +1,11 @@
 use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteLockingMode, SqliteSynchronous};
-use sqlx::{ConnectOptions, SqliteConnection};
+use sqlx::SqliteConnection;
+use sqlx::sqlite::{
+    SqliteConnectOptions, SqliteJournalMode, SqliteLockingMode, SqlitePoolOptions,
+    SqliteSynchronous,
+};
 use tempfile::TempPath;
 use uuid::Uuid;
 
@@ -41,19 +44,22 @@ impl Staging {
             .tempfile_in(dir)
             .map_err(io_failure)?
             .into_temp_path();
-        let mut conn = SqliteConnectOptions::new()
+        let options = SqliteConnectOptions::new()
             .filename(&file)
             .journal_mode(SqliteJournalMode::Off)
             .synchronous(SqliteSynchronous::Off)
             .locking_mode(SqliteLockingMode::Exclusive)
-            .foreign_keys(false)
-            .connect()
+            .foreign_keys(false);
+        // Migrating through a pool keeps import futures Send: sqlx's Acquire
+        // bound on `&mut SqliteConnection` defeats that proof.
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options)
             .await
             .map_err(StorageError::from)?;
-        migrator()
-            .run(&mut conn)
-            .await
-            .map_err(StorageError::from)?;
+        migrator().run(&pool).await.map_err(StorageError::from)?;
+        let mut conn = pool.acquire().await.map_err(StorageError::from)?.detach();
+        pool.close().await;
         sqlx::raw_sql(SETUP)
             .execute(&mut conn)
             .await

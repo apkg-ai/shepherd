@@ -662,12 +662,10 @@ async fn browser_session_expiry_is_fixed_at_the_http_boundary() {
 #[tokio::test]
 async fn authenticated_unknown_api_route_is_problem_404() {
     let f = fixture().await;
-    // Unrouted API paths — the deferred portability operations included —
-    // answer problem+json, never the static shell.
+    // Unrouted API paths answer problem+json, never the static shell.
     for path in [
-        "/api/v1/imports",
-        "/api/v1/projects/00000000-0000-7000-8000-000000000000/export",
         "/api/v1/not-a-resource",
+        "/api/v1/projects/00000000-0000-7000-8000-000000000000/not-a-resource",
     ] {
         let (status, headers, body) = req(Method::GET, path)
             .header(

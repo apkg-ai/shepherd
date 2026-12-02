@@ -132,13 +132,9 @@ mod tests {
         let catalog: Value =
             serde_json::from_str(include_str!("../../../../plan/contracts/operations.json"))
                 .expect("operations catalog parses");
-        let deferred = ["exportProject", "importProject"];
         let mut checked = 0;
         for op in catalog.as_array().unwrap() {
             let id = op["operation_id"].as_str().unwrap();
-            if deferred.contains(&id) {
-                continue;
-            }
             let method: Method = op["method"]
                 .as_str()
                 .unwrap()
@@ -160,7 +156,7 @@ mod tests {
             }
             checked += 1;
         }
-        assert_eq!(checked, 68, "all served operations cross-checked");
+        assert_eq!(checked, 70, "every catalog operation cross-checked");
     }
 
     #[test]

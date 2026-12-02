@@ -1,8 +1,7 @@
 // Contract conformance harness: one pass through every implemented operation,
 // validating each live response body against the served spec's schema for the
-// returned status, then asserting coverage equals the catalog minus the
-// operations deferred to the portability follow-up and the handwritten SSE
-// route (added with the SSE commit).
+// returned status, then asserting coverage equals the catalog minus the SSE
+// route (its stream has no JSON body; tests/sse.rs covers it).
 
 mod common;
 
@@ -728,10 +727,24 @@ async fn every_implemented_operation_conforms() {
     )
     .await;
 
-    // ── History, archival tails, identity teardown ──────────────────────
+    // ── History, portability, archival tails, identity teardown ─────────
     t.owner_get(
         "listHistory",
         &format!("/api/v1/projects/{project}/history"),
+    )
+    .await;
+    let export = t
+        .owner_get(
+            "exportProject",
+            &format!("/api/v1/projects/{project}/export"),
+        )
+        .await;
+    t.owner_command(
+        "importProject",
+        "/api/v1/imports",
+        StatusCode::CREATED,
+        None,
+        export,
     )
     .await;
     let spare_goal = t
@@ -795,17 +808,17 @@ async fn every_implemented_operation_conforms() {
     )
     .await;
 
-    // ── Completeness: catalog minus deferred portability minus SSE ──────
-    let deferred = ["exportProject", "importProject", "getEvents"];
+    // ── Completeness: catalog minus the SSE route ───────────────────────
+    let sse_only = ["getEvents"];
     let expected: BTreeSet<String> = t
         .catalog
         .as_array()
         .unwrap()
         .iter()
         .map(|op| op["operation_id"].as_str().unwrap().to_string())
-        .filter(|id| !deferred.contains(&id.as_str()))
+        .filter(|id| !sse_only.contains(&id.as_str()))
         .collect();
     let missing: Vec<&String> = expected.difference(&t.covered).collect();
     assert!(missing.is_empty(), "operations not exercised: {missing:?}");
-    assert_eq!(t.covered.len(), 67, "all generated operations covered");
+    assert_eq!(t.covered.len(), 69, "every JSON operation covered");
 }

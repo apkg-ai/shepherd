@@ -336,36 +336,18 @@ mod contract {
         }
     }
 
-    // Step 015 serves the full v1 contract except the two portability
-    // operations deferred to the follow-up step; that follow-up restores
-    // verbatim equality with plan/contracts/openapi.yaml.
     #[tokio::test]
-    async fn served_spec_is_the_v1_contract_minus_deferred_portability() {
+    async fn served_spec_is_the_v1_contract() {
         let f = test_app().await;
         let response = get_response(&f.app, "/api/v1/openapi.yaml").await;
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
         let served: Value = serde_yaml::from_slice(&bytes).expect("served spec is valid YAML");
 
         assert_eq!(served, load_spec(), "served spec must be the embedded one");
-
-        let mut plan: Value =
+        let plan: Value =
             serde_json::from_str(include_str!("../../../plan/contracts/openapi.yaml"))
                 .expect("plan contract parses");
-        let plan_paths = plan["paths"].as_object_mut().unwrap();
-        for deferred in ["/api/v1/projects/{project_id}/export", "/api/v1/imports"] {
-            assert!(
-                plan_paths.remove(deferred).is_some(),
-                "{deferred} must exist in the plan contract"
-            );
-            assert!(
-                served["paths"].get(deferred).is_none(),
-                "{deferred} is deferred and must not be served"
-            );
-        }
-        assert_eq!(
-            served, plan,
-            "served spec must be the trimmed plan contract"
-        );
+        assert_eq!(served, plan, "served spec must be the plan contract");
 
         let operations: usize = served["paths"]
             .as_object()
@@ -373,7 +355,7 @@ mod contract {
             .values()
             .map(|path| path.as_object().unwrap().len())
             .sum();
-        assert_eq!(operations, 68, "70 frozen operations minus 2 deferred");
+        assert_eq!(operations, 70, "every frozen operation is served");
     }
 
     // Step 007 serves exactly the auth-owned operations from the contract

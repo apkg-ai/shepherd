@@ -1,6 +1,7 @@
 pub(crate) mod content;
 pub(crate) mod errors;
 pub(crate) mod hierarchy;
+pub(crate) mod portability;
 pub(crate) mod work;
 
 use serde::Serialize;

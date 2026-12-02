@@ -3,15 +3,22 @@ pub(crate) mod content;
 pub(crate) mod events;
 pub(crate) mod hierarchy;
 pub(crate) mod identity;
+pub(crate) mod portability;
 pub(crate) mod reviews;
+
+use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
+use shepherd_core::error::DomainError;
+use shepherd_core::model::Actor;
+use shepherd_core::storage::Store;
+use uuid::Uuid;
 
 use crate::generated::server::api::SystemApi;
 use crate::generated::server::errors::GetHealthResponse;
 use crate::generated::types as wire;
-use crate::middleware::problem_body_response;
+use crate::middleware::{current_context, problem_body_response, problem_response};
 use crate::{AppState, ServiceState, convert};
 
 #[async_trait::async_trait]
@@ -31,8 +38,8 @@ impl SystemApi for AppState {
     }
 }
 
-/// Truthful problem+json 404 for unrouted API paths — the deferred portability
-/// operations included — instead of the static-UI fallback.
+/// Truthful problem+json 404 for unrouted API paths instead of the static-UI
+/// fallback.
 pub(crate) async fn api_not_found() -> Response<Body> {
     let request_id = convert::request_id();
     problem_body_response(
@@ -43,5 +50,26 @@ pub(crate) async fn api_not_found() -> Response<Body> {
             "unknown API route",
             request_id,
         ),
+    )
+}
+
+/// The gate-authenticated caller and an owned store, for the handwritten
+/// streamed routes whose work outlives the handler.
+pub(crate) fn streamed_caller(state: &AppState) -> Result<(Actor, Arc<Store>), DomainError> {
+    // The gate authenticates every /api path; this is unreachable defense.
+    let principal = current_context()
+        .0
+        .principal
+        .clone()
+        .ok_or(DomainError::Unauthenticated)?;
+    Ok((principal, state.store_owned()?))
+}
+
+pub(crate) fn invalid_path_uuid(name: &str, request_id: Uuid) -> Response<Body> {
+    problem_response(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "validation_error",
+        &format!("{name} must be a UUID"),
+        request_id,
     )
 }

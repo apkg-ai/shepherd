@@ -285,6 +285,11 @@ impl Revision {
     /// Contract revisions are int32 (openapi maximum 2147483647).
     pub const MAX: Revision = Revision(i32::MAX as i64);
 
+    /// A revision read from outside storage, such as an imported record.
+    pub fn new(value: i64) -> Option<Self> {
+        (1..=Self::MAX.0).contains(&value).then_some(Self(value))
+    }
+
     /// A stored value above MAX can only come from an increment inside the
     /// running command, which must then roll back.
     pub(crate) fn from_stored(column: &str, value: i64) -> Result<Self, DomainError> {
