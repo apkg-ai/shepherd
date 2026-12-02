@@ -1,8 +1,8 @@
 use chrono::TimeDelta;
 use shepherd_core::error::DomainError;
 use shepherd_core::model::{
-    Actor, Clock, Dependency, DependencyLevel, Document, DocumentRevision, Goal, ProjectId, Review,
-    Session, Submission, TaskPhase, TaskStatus, TaskType, TextPatch,
+    Actor, Clock, Dependency, DependencyLevel, Document, DocumentRevision, Goal, Project,
+    ProjectId, Review, Session, Submission, TaskPhase, TaskStatus, TaskType, TextPatch,
 };
 use shepherd_core::portability::{ExportBatch, ExportReader, Section};
 use shepherd_core::queries::{EpicView, TaskView};
@@ -11,8 +11,9 @@ use uuid::Uuid;
 use crate::fixtures::*;
 use crate::rich::rich_project;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Exported {
+    pub project: Option<Project>,
     pub goals: Vec<Goal>,
     pub epics: Vec<EpicView>,
     pub tasks: Vec<TaskView>,
@@ -50,7 +51,10 @@ pub async fn export_all(s: &Setup, project: ProjectId) -> Exported {
     let Ok(mut reader) = s.store.begin_export(&s.owner, &project).await else {
         panic!("owner export of an existing project starts");
     };
-    let mut exported = Exported::default();
+    let mut exported = Exported {
+        project: Some(reader.project().clone()),
+        ..Exported::default()
+    };
     drain(&mut reader, &mut exported).await;
     exported
 }
@@ -148,13 +152,13 @@ async fn export_includes_archived_records_and_historical_actors() {
 
     assert_eq!(exported.goals.len(), 2);
     assert_eq!(exported.epics.len(), 2);
-    assert_eq!(exported.tasks.len(), 4);
+    assert_eq!(exported.tasks.len(), 5);
     let levels: Vec<_> = exported.dependencies.iter().map(|dep| dep.level).collect();
     assert_eq!(levels, [DependencyLevel::Epic, DependencyLevel::Task]);
-    assert_eq!(exported.documents.len(), 5);
-    assert_eq!(exported.revisions.len(), 7);
-    assert_eq!(exported.sessions.len(), 4);
-    assert_eq!(exported.submissions.len(), 4);
+    assert_eq!(exported.documents.len(), 6);
+    assert_eq!(exported.revisions.len(), 8);
+    assert_eq!(exported.sessions.len(), 5);
+    assert_eq!(exported.submissions.len(), 5);
     assert_eq!(exported.reviews.len(), 3);
     assert!(
         !exported.task_types.is_empty(),

@@ -9,8 +9,8 @@ use crate::fixtures::*;
 
 /// One project touching every exported table: archived and blocked work,
 /// both dependency levels, multi-revision documents, a rejected then
-/// accepted plan, agent-approved work, a pending submission, an active claim
-/// and a revoked historical reviewer.
+/// accepted plan, agent-approved work, pending plan and work submissions, an
+/// active claim and a revoked historical reviewer.
 pub struct Rich {
     pub project: ProjectId,
     pub archived_goal: GoalId,
@@ -19,6 +19,7 @@ pub struct Rich {
     pub pending_task: TaskId,
     pub active_task: TaskId,
     pub cancelled_task: TaskId,
+    pub plan_review_task: TaskId,
     pub worker: Actor,
     pub reviewer: Actor,
     pub bystander: Actor,
@@ -110,6 +111,17 @@ pub async fn rich_project(s: &Setup) -> Rich {
         "Dropped",
         false,
         ReviewPolicy::None,
+        ReviewPolicy::None,
+    )
+    .await
+    .id;
+    let plan_review_task = create_task_full(
+        s,
+        project,
+        epic.id,
+        "Plan pending",
+        true,
+        ReviewPolicy::Human,
         ReviewPolicy::None,
     )
     .await
@@ -223,6 +235,29 @@ pub async fn rich_project(s: &Setup) -> Rich {
         .await,
     );
 
+    let draft = create_document(
+        s,
+        project,
+        DocumentOwner::Task(plan_review_task),
+        DocumentKind::Plan,
+        "draft plan",
+    )
+    .await
+    .latest_revision_id
+    .as_uuid();
+    select_plan(s, project, plan_review_task, draft).await;
+    reported_claims.push(
+        report_success(
+            s,
+            &worker,
+            project,
+            plan_review_task,
+            ClaimPhase::Plan,
+            draft,
+        )
+        .await,
+    );
+
     let active_claim = claim(s, &worker, project, active_task, ClaimPhase::Execute).await;
 
     s.clock.advance(TimeDelta::milliseconds(2));
@@ -277,6 +312,7 @@ pub async fn rich_project(s: &Setup) -> Rich {
         pending_task,
         active_task,
         cancelled_task,
+        plan_review_task,
         worker,
         reviewer,
         bystander,

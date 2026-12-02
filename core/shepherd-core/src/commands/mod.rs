@@ -204,15 +204,7 @@ impl Store {
             key: &ctx.idempotency_key,
             request_hash,
         };
-        if let Some(record) =
-            rows::get_idempotency(&mut **tx, &ctx.actor.id, &ctx.idempotency_key, now).await?
-        {
-            if record.request_hash != request_hash {
-                return Err(DomainError::IdempotencyConflict);
-            }
-            let plaintext = self.codec().open(&aad, &record.sealed)?;
-            let value: T = serde_json::from_slice(&plaintext)
-                .map_err(|err| StorageError::Corrupt(format!("idempotency response: {err}")))?;
+        if let Some(value) = self.stored_response(tx, ctx, request_hash, now).await? {
             return Ok(Replay::Replayed(value));
         }
         let value = command(tx, now).await?;
@@ -234,6 +226,34 @@ impl Store {
         )
         .await?;
         Ok(Replay::Fresh(value))
+    }
+
+    /// The response sealed under the caller's key; a key reused for a
+    /// different request is a conflict (plan/07).
+    pub(crate) async fn stored_response<T: serde::de::DeserializeOwned>(
+        &self,
+        conn: &mut SqliteConnection,
+        ctx: &CommandContext,
+        request_hash: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Option<T>, DomainError> {
+        let Some(record) =
+            rows::get_idempotency(&mut *conn, &ctx.actor.id, &ctx.idempotency_key, now).await?
+        else {
+            return Ok(None);
+        };
+        if record.request_hash != request_hash {
+            return Err(DomainError::IdempotencyConflict);
+        }
+        let aad = IdempotencyAad {
+            actor_id: &ctx.actor.id,
+            key: &ctx.idempotency_key,
+            request_hash,
+        };
+        let plaintext = self.codec().open(&aad, &record.sealed)?;
+        serde_json::from_slice(&plaintext)
+            .map(Some)
+            .map_err(|err| StorageError::Corrupt(format!("idempotency response: {err}")).into())
     }
 }
 

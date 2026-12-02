@@ -3,4 +3,7 @@ mod export;
 #[allow(dead_code)] // Shared with the step-013 suite; this crate uses part of it.
 #[path = "../v1_context_and_history/fixtures.rs"]
 mod fixtures;
+mod import_invalid;
+mod import_transform;
+mod importing;
 mod rich;

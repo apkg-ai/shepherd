@@ -289,6 +289,13 @@ CREATE TABLE security_audit (
   command_id TEXT NOT NULL, created_at TEXT NOT NULL
 ) STRICT;
 
+CREATE TABLE import_id_map (
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  old_id TEXT NOT NULL,
+  new_id TEXT NOT NULL,
+  PRIMARY KEY (project_id, old_id)
+) STRICT;
+
 CREATE UNIQUE INDEX one_active_claim_per_task ON claims(task_id) WHERE status='active';
 
 CREATE UNIQUE INDEX one_pending_submission_per_task ON submissions(task_id) WHERE status='pending';

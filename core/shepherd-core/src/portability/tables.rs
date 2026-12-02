@@ -50,8 +50,9 @@ static ACTOR_SCOPE: LazyLock<String> = LazyLock::new(|| {
 });
 
 impl Table {
-    #[cfg(test)]
+    /// Ordered so each table's immediate foreign keys point backwards.
     pub(crate) const ALL: [Table; 13] = [
+        Table::Actors,
         Table::Projects,
         Table::Goals,
         Table::Epics,
@@ -64,7 +65,6 @@ impl Table {
         Table::Sessions,
         Table::Submissions,
         Table::Reviews,
-        Table::Actors,
     ];
 
     pub(crate) fn name(self) -> &'static str {

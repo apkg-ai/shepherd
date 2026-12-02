@@ -1,0 +1,98 @@
+use chrono::{DateTime, Utc};
+use sqlx::{AssertSqlSafe, SqliteConnection};
+
+use super::IMPORT_REASON;
+use super::references::id_columns;
+use crate::error::DomainError;
+use crate::model::new_v7;
+use crate::storage::StorageError;
+use crate::storage::rows::format_ts;
+
+const PAGE: i64 = 512;
+
+/// Mints fresh ids, rewrites every id column, then resets what plan/13 does
+/// not carry over: live identities and pending reviews.
+pub(super) async fn run(
+    conn: &mut SqliteConnection,
+    now: DateTime<Utc>,
+) -> Result<(), DomainError> {
+    mint(conn, now).await?;
+    for (table, column, array) in id_columns() {
+        let table = table.name();
+        let sql = if array {
+            format!(
+                "UPDATE {table} SET {column} = (SELECT json_group_array(m.new_id ORDER BY j.key) \
+                 FROM json_each({table}.{column}) j JOIN id_map m ON m.old_id = j.value)"
+            )
+        } else {
+            format!(
+                "UPDATE {table} SET {column} = \
+                 (SELECT new_id FROM id_map WHERE old_id = {table}.{column}) \
+                 WHERE {column} IS NOT NULL"
+            )
+        };
+        execute(conn, sql).await?;
+    }
+    normalize(conn, &format_ts(&now)).await
+}
+
+// Input order: new ids sort, and their events land, as the records arrived.
+async fn mint(conn: &mut SqliteConnection, now: DateTime<Utc>) -> Result<(), DomainError> {
+    let mut after = 0_i64;
+    loop {
+        let page: Vec<i64> =
+            sqlx::query_scalar("SELECT rowid FROM id_map WHERE rowid > ?1 ORDER BY rowid LIMIT ?2")
+                .bind(after)
+                .bind(PAGE)
+                .fetch_all(&mut *conn)
+                .await
+                .map_err(StorageError::from)?;
+        let Some(&last) = page.last() else {
+            return Ok(());
+        };
+        after = last;
+        for rowid in page {
+            sqlx::query("UPDATE id_map SET new_id = ?1 WHERE rowid = ?2")
+                .bind(new_v7(now).to_string())
+                .bind(rowid)
+                .execute(&mut *conn)
+                .await
+                .map_err(StorageError::from)?;
+        }
+    }
+}
+
+async fn normalize(conn: &mut SqliteConnection, now: &str) -> Result<(), DomainError> {
+    sqlx::query("UPDATE actors SET revoked = 1, created_at = ?1")
+        .bind(now)
+        .execute(&mut *conn)
+        .await
+        .map_err(StorageError::from)?;
+    sqlx::query(
+        "UPDATE submissions SET status = 'withdrawn', withdraw_reason = ?2, \
+         revision = revision + 1, updated_at = ?1 WHERE status = 'pending'",
+    )
+    .bind(now)
+    .bind(IMPORT_REASON)
+    .execute(&mut *conn)
+    .await
+    .map_err(StorageError::from)?;
+    sqlx::query(
+        "UPDATE tasks SET phase = CASE phase WHEN 'plan_review' THEN 'planning' \
+         ELSE 'execution' END, revision = revision + 1, updated_at = ?1 \
+         WHERE phase IN ('plan_review', 'work_review')",
+    )
+    .bind(now)
+    .execute(&mut *conn)
+    .await
+    .map_err(StorageError::from)?;
+    Ok(())
+}
+
+async fn execute(conn: &mut SqliteConnection, sql: String) -> Result<(), DomainError> {
+    sqlx::query(AssertSqlSafe(sql))
+        .execute(conn)
+        .await
+        .map_err(StorageError::from)?;
+    Ok(())
+}
