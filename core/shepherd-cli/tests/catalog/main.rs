@@ -6,6 +6,7 @@ mod contract;
 mod hierarchy;
 mod identity;
 mod parity;
+mod portability;
 mod work;
 
 use common::World;
@@ -16,6 +17,7 @@ async fn live_sweep_runs_every_served_operation() {
     let agent = identity::open(&w).await;
     let seed = hierarchy::sweep(&w, &agent.token).await;
     work::sweep(&w, &seed).await;
+    portability::sweep(&w, &seed.project).await;
     identity::close(&w, &agent).await;
-    assert_eq!(w.called(), contract::cli_operations());
+    assert_eq!(w.called(), contract::served());
 }

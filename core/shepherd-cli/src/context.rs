@@ -1,15 +1,16 @@
 use serde::Serialize;
 use serde_json::Value;
-use shepherd_client::{Client, EventStream};
+use shepherd_client::{ByteStream, Client, EventStream};
 
 use crate::cli::Global;
 use crate::exit::Failure;
 use crate::secrets::Reserved;
 
-/// What a command needs: the authenticated client and the reserved --output file.
+/// What a command needs: the authenticated client, the reserved --output file and the output mode.
 pub struct Context {
     pub client: Client,
     output: Option<Reserved>,
+    json: bool,
 }
 
 /// A successful response, routed by `output::emit`.
@@ -19,6 +20,10 @@ pub enum Reply {
     /// What remains after the secret went to its protected file; always stdout.
     Remainder(Value),
     Events(Box<EventStream>),
+    /// exportProject's document, streamed to --output or, with --json, to stdout.
+    Export(Box<ByteStream>),
+    /// importProject's result, streamed like an export; human mode then prints its project_id.
+    Import(Box<ByteStream>),
 }
 
 impl Reply {
@@ -43,7 +48,25 @@ impl Context {
         })?;
         let client = Client::from_token_file(&global.url, token_file)?;
         let output = global.output.as_deref().map(Reserved::create).transpose()?;
-        Ok(Self { client, output })
+        Ok(Self {
+            client,
+            output,
+            json: global.json,
+        })
+    }
+
+    pub fn json(&self) -> bool {
+        self.json
+    }
+
+    /// A streamed result is too large for the terminal, so it needs a file or --json before the request.
+    pub fn require_stream_target(&self, operation: &str) -> Result<(), Failure> {
+        if self.output.is_some() || self.json {
+            return Ok(());
+        }
+        Err(Failure::Usage(format!(
+            "{operation} streams its result: name a new file with --output PATH, or pass --json for stdout"
+        )))
     }
 
     /// Credential operations write their secret only to --output.

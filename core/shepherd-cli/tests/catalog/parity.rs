@@ -4,7 +4,7 @@ use clap::CommandFactory;
 use serde_json::Value;
 use shepherd_cli::Cli;
 
-use crate::contract::{self, CLI_PENDING};
+use crate::contract;
 
 fn api() -> clap::Command {
     let mut cli = Cli::command();
@@ -22,21 +22,16 @@ fn subcommands() -> BTreeSet<String> {
 
 #[test]
 fn api_subcommands_are_the_served_operations() {
-    assert_eq!(subcommands(), contract::cli_operations());
+    assert_eq!(subcommands(), contract::served());
 }
 
 #[test]
-fn adapter_map_cli_entries_are_the_api_subcommands_but_the_pending_pair() {
-    let served = contract::served();
+fn adapter_map_cli_entries_are_the_api_subcommands() {
     let mut mapped = BTreeSet::new();
     for entry in contract::adapter_map().as_array().unwrap() {
         let op = entry["operation_id"].as_str().unwrap();
         assert_eq!(entry["cli"], format!("shepherd api {op}"));
         mapped.insert(op.to_string());
-    }
-    for op in CLI_PENDING {
-        assert!(mapped.remove(op), "{op} left the adapter map");
-        assert!(served.contains(op), "{op} is no longer served");
     }
     assert_eq!(mapped, subcommands());
 }
@@ -47,9 +42,6 @@ fn api_flags_are_the_contract_parameters() {
     let spec = contract::spec();
     for op in contract::operations(&spec) {
         let name = op["operationId"].as_str().unwrap();
-        if CLI_PENDING.contains(&name) {
-            continue;
-        }
         let command = api.find_subcommand(name).unwrap();
         let actual: BTreeMap<String, bool> = command
             .get_arguments()

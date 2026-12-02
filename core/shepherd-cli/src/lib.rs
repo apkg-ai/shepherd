@@ -9,6 +9,7 @@ mod ops;
 mod output;
 mod render;
 mod secrets;
+mod streamed;
 
 use std::io;
 
@@ -40,5 +41,5 @@ async fn execute(cli: Cli) -> Result<(), Failure> {
         Command::Document { command } => command.run(&mut cx).await,
         Command::Submission { command } => command.run(&mut cx).await,
     }?;
-    output::emit(reply, &mut cx, cli.global.json).await
+    output::emit(reply, &mut cx).await
 }
