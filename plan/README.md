@@ -58,6 +58,8 @@ flowchart TD
   D --> E[016–020 Browser workflows]
   D --> F[021 Shared REST client]
   F --> G[022 CLI]
+  G --> N[029 Project export and import]
+  N --> E
   F --> H[023 MCP]
   G --> I[024 Agent guide]
   H --> I

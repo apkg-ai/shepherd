@@ -88,6 +88,6 @@ Delivered:
 
 Limitations and temporary interfaces:
 
-- `exportProject`/`importProject` remain absent from `openapi/shepherd.yaml` (deferred to #97 with steps 014/015), so the client ships 68 operations and no export/import byte-streaming methods; they land with #97 against the restored contract. No other temporary interfaces.
+- `exportProject`/`importProject` remain absent from `openapi/shepherd.yaml` (deferred to #97 with steps 014/015), so the client ships 68 operations and no export/import byte-streaming methods; they land with #97 against the restored contract. No other temporary interfaces. Resolved by step [029](029-project-export-import.md) ([#114](https://github.com/apkg-ai/shepherd/issues/114)): `export_project` and `import_project` return a `ByteStream`.
 
 Next eligible steps: 022 (CLI), 023 (MCP); both consume this crate's typed methods.

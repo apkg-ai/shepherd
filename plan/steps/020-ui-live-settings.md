@@ -4,7 +4,7 @@ Status: not started. Requirements: UI-01 AUTH-01 DATA-01.
 
 ## Objective and prerequisites
 
-Deliver settings, identities and real-time integration. Required completed steps: [018](018-ui-graphs.md), [019](019-ui-documents-and-reviews.md)
+Deliver settings, identities and real-time integration. Required completed steps: [018](018-ui-graphs.md), [019](019-ui-documents-and-reviews.md), [029](029-project-export-import.md)
 
 Read [execution rules](README.md) first, then:
 

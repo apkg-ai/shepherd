@@ -1,6 +1,6 @@
 # 014 — Snapshot export and full backup/restore
 
-Status: not started. Requirements: OPS-01 DATA-01.
+Status: backup/restore delivered in [#98](https://github.com/apkg-ai/shepherd/pull/98); snapshot export/import delivered by step [029](029-project-export-import.md) ([#114](https://github.com/apkg-ai/shepherd/issues/114)) in `core/shepherd-core/src/portability/` instead of the `export.rs` listed below. Requirements: OPS-01 DATA-01.
 
 ## Objective and prerequisites
 

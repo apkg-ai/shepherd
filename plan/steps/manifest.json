@@ -261,7 +261,8 @@
     "title": "Settings, identities and real-time integration",
     "requires": [
       18,
-      19
+      19,
+      29
     ],
     "requirements": [
       "UI-01",
@@ -374,5 +375,21 @@
       "OPS-01"
     ],
     "area": "docs"
+  },
+  {
+    "id": 29,
+    "file": "029-project-export-import.md",
+    "title": "Project export and import",
+    "requires": [
+      14,
+      15,
+      22
+    ],
+    "requirements": [
+      "OPS-01",
+      "DATA-01",
+      "API-01"
+    ],
+    "area": "backend"
   }
 ]
