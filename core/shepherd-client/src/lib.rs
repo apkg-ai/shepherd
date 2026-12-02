@@ -32,7 +32,7 @@ pub use query::{
     ListHistoryQuery, ListProjectsQuery, ListSubmissionsQuery, ListTaskTypesQuery, ListTasksQuery,
     ListWorkQuery, PageQuery,
 };
-pub use streaming::{EventStream, EventStreamItem};
+pub use streaming::{ByteStream, EventStream, EventStreamItem};
 pub use transport::{CallOptions, DEFAULT_BASE_URL, Secret, load_token_file, read_private_file};
 
 use query::Pair;
@@ -42,8 +42,7 @@ use transport::{OpKind, Transport};
 ///
 /// One method per operationId. The client never generates Idempotency-Key,
 /// If-Match or lease values — callers supply them via [`CallOptions`], and
-/// retries reuse them verbatim. exportProject/importProject are absent from
-/// the implemented contract (issue #97) and therefore from this client.
+/// retries reuse them verbatim.
 #[derive(Debug, Clone)]
 pub struct Client {
     transport: Transport,
