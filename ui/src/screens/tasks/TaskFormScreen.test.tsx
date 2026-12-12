@@ -352,18 +352,22 @@ describe("TaskFormScreen — edit mode", () => {
     expect(await screen.findByText("Discard changes?")).toBeInTheDocument();
   });
 
-  it("shows a recoverable error for a missing task", async () => {
+  it("explains a missing task and links back to the project", async () => {
     renderRoute("/projects/p1/tasks/t1/edit", {
       handlers: [
         http.get("/api/v1/projects/:projectId/tasks/t1", () =>
-          problemResponse(404, "not_found", { title: "Task not found" }),
+          problemResponse(404, "not_found", { detail: "Task not found" }),
         ),
         ...baseHandlers,
       ],
     });
 
     expect(await screen.findByText("Task not found")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to project" })).toHaveAttribute(
+      "href",
+      "/projects/p1",
+    );
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
   it("shows a recoverable error when the task's epic fails", async () => {

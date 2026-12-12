@@ -282,18 +282,22 @@ describe("EpicFormScreen — edit mode", () => {
     taskListHandler([]),
   ];
 
-  it("shows a recoverable error for a missing epic", async () => {
+  it("explains a missing epic and links back to the project", async () => {
     renderRoute("/projects/p1/epics/e1/edit", {
       handlers: [
         http.get("/api/v1/projects/:projectId/epics/e1", () =>
-          problemResponse(404, "not_found", { title: "Epic not found" }),
+          problemResponse(404, "not_found", { detail: "Epic not found" }),
         ),
         ...baseHandlers,
       ],
     });
 
     expect(await screen.findByText("Epic not found")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to project" })).toHaveAttribute(
+      "href",
+      "/projects/p1",
+    );
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
   it("shows a recoverable error when the epic's goal fails", async () => {

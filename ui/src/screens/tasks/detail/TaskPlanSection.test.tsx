@@ -250,7 +250,7 @@ describe("TaskPlanSection", () => {
     renderRoute("/projects/p1/tasks/t1", {
       handlers: [
         http.get("*/api/v1/projects/:projectId/document-revisions/gone", () =>
-          problemResponse(404, "not_found", { title: "Revision not found" }),
+          problemResponse(404, "not_found", { detail: "Revision not found" }),
         ),
         ...handlers(task),
       ],

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { ShepherdError } from "../api/problem";
 import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -237,6 +238,103 @@ describe("states", () => {
   it("ErrorState falls back for unknown errors", () => {
     render(<ErrorState error={new Error("boom")} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+
+  it("ErrorState shows the request id of a server fault", () => {
+    render(
+      <ErrorState
+        error={
+          new ShepherdError({
+            type: "urn:shepherd:error:storage_busy",
+            title: "Storage busy",
+            status: 503,
+            request_id: "0199aa00-0000-7000-8000-0000000000aa",
+          })
+        }
+        onRetry={() => {}}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Request ID: 0199aa00-0000-7000-8000-0000000000aa",
+    );
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("ErrorState explains a missing capability without offering a retry", () => {
+    render(
+      <ErrorState
+        error={
+          new ShepherdError({
+            type: "urn:shepherd:error:forbidden",
+            title: "Forbidden",
+            status: 403,
+          })
+        }
+        onRetry={() => {}}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("You don't have permission for this");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("ErrorState says the daemon is unreachable on a transport failure", () => {
+    render(<ErrorState error={new TypeError("Failed to fetch")} onRetry={() => {}} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Can't reach the Shepherd daemon");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("ErrorState links a missing record back to its project", () => {
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/projects/:projectId/tasks/:taskId",
+          element: (
+            <ErrorState
+              error={
+                new ShepherdError({
+                  type: "urn:shepherd:error:not_found",
+                  title: "Not Found",
+                  status: 404,
+                })
+              }
+              onRetry={() => {}}
+            />
+          ),
+        },
+      ],
+      { initialEntries: ["/projects/p1/tasks/t1"] },
+    );
+    render(<RouterProvider router={router} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Not found");
+    expect(screen.getByRole("link", { name: "Back to project" })).toHaveAttribute(
+      "href",
+      "/projects/p1",
+    );
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("ErrorState links a missing record outside a project back home", () => {
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/",
+          element: (
+            <ErrorState
+              error={
+                new ShepherdError({
+                  type: "urn:shepherd:error:not_found",
+                  title: "Not Found",
+                  status: 404,
+                })
+              }
+            />
+          ),
+        },
+      ],
+      { initialEntries: ["/"] },
+    );
+    render(<RouterProvider router={router} />);
+    expect(screen.getByRole("link", { name: "Back home" })).toHaveAttribute("href", "/");
   });
 });
 

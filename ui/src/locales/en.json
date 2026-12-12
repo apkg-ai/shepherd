@@ -29,11 +29,20 @@
       "dismiss": "Dismiss",
       "loadMore": "Load more",
       "retry": "Retry",
-      "skipToContent": "Skip to content"
+      "skipToContent": "Skip to content",
+      "backToProject": "Back to project"
     },
     "error": {
       "title": "Something went wrong",
-      "unexpected": "Unexpected error"
+      "unexpected": "Unexpected error",
+      "forbiddenTitle": "You don't have permission for this",
+      "forbiddenDetail": "Signing in again will not help: this action needs a capability your identity does not have.",
+      "notFoundTitle": "Not found",
+      "unreachableTitle": "Can't reach the Shepherd daemon",
+      "unreachableDetail": "Check that it is running, then retry.",
+      "requestId": "Request ID:",
+      "requestFailed": "Request failed",
+      "withRequestId": "{{message}} (request {{id}})"
     },
     "nav": {
       "breadcrumb": "Breadcrumb",

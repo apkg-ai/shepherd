@@ -460,7 +460,7 @@ describe("SubmissionDetailScreen", () => {
     renderRoute("/projects/p1/submissions/s1", {
       handlers: [
         http.get("*/api/v1/projects/:projectId/submissions/s1", () =>
-          problemResponse(404, "not_found", { title: "Submission not found" }),
+          problemResponse(404, "not_found", { detail: "Submission not found" }),
         ),
         ...handlers(),
       ],

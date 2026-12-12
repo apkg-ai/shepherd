@@ -152,7 +152,7 @@ describe("KnowledgeScreen", () => {
     renderRoute("/projects/p1/knowledge", {
       handlers: [
         http.get("/api/v1/projects/p1", () =>
-          problemResponse(404, "not_found", { title: "Project not found" }),
+          problemResponse(404, "not_found", { detail: "Project not found" }),
         ),
         ...handlers,
       ],

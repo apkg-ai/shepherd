@@ -5,15 +5,15 @@ import { zodFieldErrors } from "./forms";
 describe("zodFieldErrors", () => {
   const schema = zod.object({
     title: zod.string().min(1),
-    settings: zod.object({ review_gate: zod.boolean() }),
+    settings: zod.object({ planning_required: zod.boolean() }),
   });
 
   it("maps issue paths to dotted field names", () => {
-    const result = schema.safeParse({ title: "", settings: { review_gate: 1 } });
+    const result = schema.safeParse({ title: "", settings: { planning_required: 1 } });
     expect(result.success).toBe(false);
     if (result.success) return;
     const errors = zodFieldErrors(result.error);
-    expect(Object.keys(errors).sort()).toEqual(["settings.review_gate", "title"]);
+    expect(Object.keys(errors).sort()).toEqual(["settings.planning_required", "title"]);
   });
 
   it("collects pathless issues under _form", () => {

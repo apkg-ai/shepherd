@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { isShepherdError } from "../api/problem";
+import { isShepherdError, mutationErrorMessage } from "../api/problem";
 import { setCsrfToken } from "../api/client";
 import { useToast } from "../components/Toast";
 
@@ -34,9 +34,7 @@ export function createQueryClient(options?: QueryClientOptions): QueryClient {
           return;
         }
         if (mutation.meta?.silent === true) return;
-        options?.onMutationError?.(
-          isShepherdError(error) ? (error.detail ?? error.title) : "Request failed",
-        );
+        options?.onMutationError?.(mutationErrorMessage(error));
       },
     }),
   });

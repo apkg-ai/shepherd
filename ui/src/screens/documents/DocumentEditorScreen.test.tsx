@@ -244,7 +244,7 @@ describe("DocumentEditorScreen — create", () => {
       handlers: [
         ...baseHandlers,
         http.get("*/api/v1/projects/:projectId/epics/e404", () =>
-          problemResponse(404, "not_found", { title: "Epic not found" }),
+          problemResponse(404, "not_found", { detail: "Epic not found" }),
         ),
       ],
     });
@@ -563,7 +563,7 @@ describe("DocumentEditorScreen — revise", () => {
       handlers: [
         ...baseHandlers,
         http.get("*/api/v1/projects/:projectId/documents/d404", () =>
-          problemResponse(404, "not_found", { title: "Document not found" }),
+          problemResponse(404, "not_found", { detail: "Document not found" }),
         ),
       ],
     });

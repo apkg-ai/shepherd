@@ -3,11 +3,24 @@ import {
   errorSlug,
   fieldErrors,
   isShepherdError,
+  mutationErrorMessage,
   ShepherdError,
   validationErrors,
 } from "./problem";
 
 describe("ShepherdError", () => {
+  it("keeps the problem code and request id", () => {
+    const err = new ShepherdError({
+      type: "urn:shepherd:error:storage_busy",
+      title: "Storage busy",
+      status: 503,
+      code: "storage_busy",
+      request_id: "0199aa00-0000-7000-8000-000000000001",
+    });
+    expect(err.code).toBe("storage_busy");
+    expect(err.requestId).toBe("0199aa00-0000-7000-8000-000000000001");
+  });
+
   it("uses detail as the message when present", () => {
     const err = new ShepherdError({
       type: "urn:shepherd:error:edit-conflict",
@@ -66,12 +79,12 @@ describe("fieldErrors", () => {
       errors: [
         { field: "/title", message: "must not be empty" },
         { field: "/title", message: "second message ignored" },
-        { field: "/settings/review_gate", message: "must be a boolean" },
+        { field: "/settings/plan_review", message: "must be a review policy" },
       ],
     });
     expect(fieldErrors(err)).toEqual({
       title: "must not be empty",
-      "settings.review_gate": "must be a boolean",
+      "settings.plan_review": "must be a review policy",
     });
   });
 
@@ -111,5 +124,21 @@ describe("validationErrors", () => {
   it("adds no form error when a field error exists", () => {
     const err = problem({ detail: "d", errors: [{ field: "/name", message: "required" }] });
     expect(validationErrors(err)).toEqual({ name: "required" });
+  });
+});
+
+describe("mutationErrorMessage", () => {
+  it("adds the request id to a server fault's message", () => {
+    const fault = new ShepherdError({
+      type: "urn:shepherd:error:internal_error",
+      title: "Internal error",
+      status: 500,
+      detail: "Unknown outcome",
+      request_id: "0199aa00-0000-7000-8000-0000000000bb",
+    });
+    expect(mutationErrorMessage(fault)).toBe(
+      "Unknown outcome (request 0199aa00-0000-7000-8000-0000000000bb)",
+    );
+    expect(mutationErrorMessage(new Error("plain"))).toBe("Request failed");
   });
 });
