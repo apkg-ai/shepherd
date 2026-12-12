@@ -6,8 +6,7 @@ import { useListProjectsInfinite } from "../../api/generated/projects/projects";
 import { ArchivedBadge } from "../../components/ArchivedBadge";
 import { Button } from "../../components/Button";
 import { Card, CardGrid } from "../../components/CardGrid";
-import { FormField } from "../../components/FormField";
-import inputStyles from "../../components/Input.module.css";
+import { CheckboxField } from "../../components/CheckboxField";
 import { LoadMore } from "../../components/LoadMore";
 import { PageHeader } from "../../components/PageHeader";
 import { ProgressCounts } from "../../components/ProgressCounts";
@@ -56,17 +55,11 @@ export function ProjectListScreen() {
         }
       />
       <div className={styles.toolbar}>
-        <FormField label={t("project.list.showArchived")} inline>
-          {(props) => (
-            <input
-              {...props}
-              type="checkbox"
-              className={inputStyles.checkbox}
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
-            />
-          )}
-        </FormField>
+        <CheckboxField
+          label={t("project.list.showArchived")}
+          checked={showArchived}
+          onChange={setShowArchived}
+        />
       </div>
 
       {allItems.length === 0 ? (

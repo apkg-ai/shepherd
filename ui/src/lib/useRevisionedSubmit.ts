@@ -20,6 +20,8 @@ interface UseRevisionedSubmitOptions<TVars, TResult, TRemote> {
   loadRemote: () => Promise<RevisionConflict<TRemote>>;
   setErrors: (errors: Record<string, string>) => void;
   onSuccess?: (result: TResult) => void;
+  /** For a form that stays open after saving: the revision its next save must match. */
+  revisionOf?: (result: TResult) => number;
   /** Message for a failure that is neither a conflict nor a field error. */
   describeError?: (error: unknown) => string | undefined;
 }
@@ -46,6 +48,7 @@ export function useRevisionedSubmit<TVars, TResult, TRemote>(
     meta: { silent: true },
     onSuccess: (result) => {
       intents.complete("submit");
+      if (options.revisionOf) setRevision(options.revisionOf(result));
       options.onSuccess?.(result);
     },
     onError: async (error) => {

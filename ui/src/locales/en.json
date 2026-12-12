@@ -371,7 +371,8 @@
       "goalCount_other": "{{count}} goals",
       "newGoal": "New goal",
       "knowledge": "Knowledge",
-      "review": "Review"
+      "review": "Review",
+      "settings": "Settings"
     },
     "import": {
       "title": "Import a project",
@@ -600,6 +601,62 @@
   "connection": {
     "state": {
       "reconnecting": "Reconnecting… Changes made elsewhere will appear once the connection is back."
+    }
+  },
+  "settings": {
+    "page": {
+      "title": "Project settings",
+      "description": "Defaults, task types, export and archive.",
+      "archived": "This project is archived: its settings are read-only, and it can still be exported."
+    },
+    "defaults": {
+      "title": "Details and defaults",
+      "newOnly": "Defaults apply to epics and tasks created from now on. Existing ones keep their own settings.",
+      "proposalGate": "New epics and tasks start as proposals",
+      "save": "Save changes",
+      "saved": "Changes saved.",
+      "on": "On",
+      "off": "Off",
+      "conflict": "Someone changed this project after you opened it. Compare, then save yours over theirs or keep theirs.",
+      "discardTitle": "Discard your changes?",
+      "discardConfirm": "Discard changes",
+      "discardDescription": "Your edits to the project settings have not been saved."
+    },
+    "types": {
+      "title": "Task types",
+      "description": "Every task has a type. Archiving a type is permanent: new tasks can no longer use it, and existing tasks keep it.",
+      "builtin": "Built-in",
+      "rename": "Rename",
+      "renameLabel": "Rename {{label}}",
+      "renameField": "New label for {{key}}",
+      "save": "Save",
+      "archive": "Archive",
+      "archiveLabel": "Archive {{label}}",
+      "archiveTitle": "Archive the {{label}} type?",
+      "archiveDescription": "This cannot be undone. New tasks can no longer use this type; existing tasks keep it.",
+      "changed": "This type changed in the meantime. Check it and try again.",
+      "createLabel": "New task type",
+      "keyLabel": "Key",
+      "labelLabel": "Label",
+      "create": "Add type",
+      "keyFormat": "Start with a lowercase letter, then use lowercase letters, digits or underscores (40 at most).",
+      "labelLength": "Enter a label of 1 to 100 characters."
+    },
+    "export": {
+      "title": "Export",
+      "description": "Download the whole project as one JSON file: goals, epics, tasks, task types, dependencies, documents with their revisions, work sessions, submissions and reviews. Import it into any Shepherd to make a copy with new ids.",
+      "download": "Download export"
+    },
+    "archive": {
+      "title": "Archive project",
+      "description": "Archiving is permanent. The project becomes read-only and leaves the registry, where Show archived projects still lists it. Every epic and task must be done or cancelled first.",
+      "open": "Archive project…",
+      "dialogTitle": "Archive {{name}}?",
+      "dialogDescription": "This cannot be undone. Explain why, for the project's history.",
+      "confirm": "Archive",
+      "openWork": "Every epic and task must be done or cancelled before the project can be archived.",
+      "activeWork": "A task still has an active claim or a pending submission. Wait for it to finish, then try again.",
+      "changed": "The project changed in the meantime. Check it and try again."
     }
   }
 }

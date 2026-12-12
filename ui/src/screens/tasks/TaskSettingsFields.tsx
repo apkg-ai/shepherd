@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
 import type { ReviewPolicy } from "../../api/generated/model/reviewPolicy";
+import { CheckboxField } from "../../components/CheckboxField";
 import { FormField } from "../../components/FormField";
 import inputStyles from "../../components/Input.module.css";
+import { ReviewPolicyField } from "../../components/ReviewPolicyField";
 import styles from "./TaskFormScreen.module.css";
 
 export interface TaskSettings {
@@ -10,8 +12,6 @@ export interface TaskSettings {
   plan_review: ReviewPolicy;
   work_review: ReviewPolicy;
 }
-
-const REVIEW_POLICIES: ReviewPolicy[] = ["human", "agent", "none"];
 
 interface TaskSettingsFieldsProps {
   value: TaskSettings;
@@ -27,25 +27,6 @@ export function TaskSettingsFields({
   errors,
 }: TaskSettingsFieldsProps) {
   const { t } = useTranslation();
-
-  const reviewSelect = (field: "plan_review" | "work_review", label: string) => (
-    <FormField label={label} error={errors[field]}>
-      {(props) => (
-        <select
-          {...props}
-          className={inputStyles.select}
-          value={value[field]}
-          onChange={(e) => onChange(field, e.target.value as ReviewPolicy)}
-        >
-          {REVIEW_POLICIES.map((policy) => (
-            <option key={policy} value={policy}>
-              {t(`common.review.${policy}`)}
-            </option>
-          ))}
-        </select>
-      )}
-    </FormField>
-  );
 
   return (
     <fieldset className={styles.fieldset}>
@@ -68,21 +49,25 @@ export function TaskSettingsFields({
             </select>
           )}
         </FormField>
-        {reviewSelect("plan_review", t("task.form.planReviewLabel"))}
-        {reviewSelect("work_review", t("task.form.workReviewLabel"))}
+        <ReviewPolicyField
+          label={t("task.form.planReviewLabel")}
+          value={value.plan_review}
+          error={errors.plan_review}
+          onChange={(policy) => onChange("plan_review", policy)}
+        />
+        <ReviewPolicyField
+          label={t("task.form.workReviewLabel")}
+          value={value.work_review}
+          error={errors.work_review}
+          onChange={(policy) => onChange("work_review", policy)}
+        />
       </div>
 
-      <FormField label={t("task.form.planningRequiredLabel")} inline>
-        {(props) => (
-          <input
-            {...props}
-            type="checkbox"
-            className={inputStyles.checkbox}
-            checked={value.planning_required}
-            onChange={(e) => onChange("planning_required", e.target.checked)}
-          />
-        )}
-      </FormField>
+      <CheckboxField
+        label={t("task.form.planningRequiredLabel")}
+        checked={value.planning_required}
+        onChange={(checked) => onChange("planning_required", checked)}
+      />
     </fieldset>
   );
 }

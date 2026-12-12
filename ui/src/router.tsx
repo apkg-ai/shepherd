@@ -16,6 +16,7 @@ import { DocumentEditorScreen } from "./screens/documents/DocumentEditorScreen";
 import { KnowledgeScreen } from "./screens/documents/KnowledgeScreen";
 import { ReviewQueueScreen } from "./screens/review/ReviewQueueScreen";
 import { SubmissionDetailScreen } from "./screens/review/SubmissionDetailScreen";
+import { ProjectSettingsScreen } from "./screens/settings/ProjectSettingsScreen";
 import { NotFound } from "./screens/NotFound";
 import { RouteError } from "./screens/RouteError";
 
@@ -54,6 +55,7 @@ export const routes: RouteObject[] = [
               { path: "knowledge", element: <KnowledgeScreen /> },
               { path: "review", element: <ReviewQueueScreen /> },
               { path: "submissions/:submissionId", element: <SubmissionDetailScreen /> },
+              { path: "settings", element: <ProjectSettingsScreen /> },
             ],
           },
         ],
