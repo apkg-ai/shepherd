@@ -8,11 +8,11 @@ use crate::convert::errors::{
 use crate::convert::{command_context, hierarchy, list_params, page, request_hash};
 use crate::generated::server::api::ProjectsApi;
 use crate::generated::server::errors::{
-    ArchiveProjectResponse, CreateProjectResponse, GetProjectResponse, ListProjectsResponse,
-    UpdateProjectResponse,
+    ArchiveProjectResponse, CreateProjectResponse, GetProjectResponse, GetProjectResponseOkHeaders,
+    ListProjectsResponse, UpdateProjectResponse,
 };
 use crate::generated::types as wire;
-use crate::middleware::set_etag;
+use crate::middleware::etag;
 
 #[async_trait::async_trait]
 impl ProjectsApi for AppState {
@@ -62,8 +62,11 @@ impl ProjectsApi for AppState {
         let id = parse_path_uuid!(GetProjectResponse, project_id, "project_id");
         match store.get_project(&ProjectId::from_uuid(id)).await {
             Ok(found) => {
-                set_etag(found.revision.value());
-                GetProjectResponse::Ok(hierarchy::project(found))
+                let e_tag = Some(etag(found.revision.value()));
+                GetProjectResponse::Ok(
+                    hierarchy::project(found),
+                    GetProjectResponseOkHeaders { e_tag },
+                )
             }
             Err(err) => domain_problem!(GetProjectResponse, err),
         }

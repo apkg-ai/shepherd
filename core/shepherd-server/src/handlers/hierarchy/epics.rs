@@ -13,10 +13,10 @@ use crate::generated::server::api::EpicsApi;
 use crate::generated::server::errors::{
     AcceptEpicResponse, ArchiveEpicResponse, BlockEpicResponse, CancelEpicResponse,
     CompleteEpicResponse, CreateEpicResponse, GetEpicGraphResponse, GetEpicResponse,
-    ListEpicsResponse, UnblockEpicResponse, UpdateEpicResponse,
+    GetEpicResponseOkHeaders, ListEpicsResponse, UnblockEpicResponse, UpdateEpicResponse,
 };
 use crate::generated::types as wire;
-use crate::middleware::set_etag;
+use crate::middleware::etag;
 
 /// Wire body for one epic: the post-commit view carrying eligibility.
 async fn epic_body(
@@ -118,8 +118,8 @@ impl EpicsApi for AppState {
         .await
         {
             Ok(body) => {
-                set_etag(i64::from(body.revision));
-                GetEpicResponse::Ok(body)
+                let e_tag = Some(etag(i64::from(body.revision)));
+                GetEpicResponse::Ok(body, GetEpicResponseOkHeaders { e_tag })
             }
             Err(err) => domain_problem!(GetEpicResponse, err),
         }

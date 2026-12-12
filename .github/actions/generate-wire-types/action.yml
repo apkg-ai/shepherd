@@ -3,7 +3,7 @@ description: Install the pinned openapi-to-rust and regenerate src/generated for
 inputs:
   version:
     description: openapi-to-rust version
-    default: "0.17.0"
+    default: "0.26.0"
 
 runs:
   using: composite

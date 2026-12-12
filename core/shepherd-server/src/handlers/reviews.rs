@@ -9,11 +9,11 @@ use crate::convert::errors::{
 use crate::convert::{command_context, content, list_params, page, request_hash};
 use crate::generated::server::api::{ListSubmissionsKind, ListSubmissionsStatus, ReviewsApi};
 use crate::generated::server::errors::{
-    GetSubmissionResponse, ListSubmissionReviewsResponse, ListSubmissionsResponse,
-    ReviewSubmissionResponse, WithdrawSubmissionResponse,
+    GetSubmissionResponse, GetSubmissionResponseOkHeaders, ListSubmissionReviewsResponse,
+    ListSubmissionsResponse, ReviewSubmissionResponse, WithdrawSubmissionResponse,
 };
 use crate::generated::types as wire;
-use crate::middleware::set_etag;
+use crate::middleware::etag;
 
 #[async_trait::async_trait]
 impl ReviewsApi for AppState {
@@ -86,8 +86,11 @@ impl ReviewsApi for AppState {
             .await
         {
             Ok(found) => {
-                set_etag(found.revision.value());
-                GetSubmissionResponse::Ok(content::submission(found))
+                let e_tag = Some(etag(found.revision.value()));
+                GetSubmissionResponse::Ok(
+                    content::submission(found),
+                    GetSubmissionResponseOkHeaders { e_tag },
+                )
             }
             Err(err) => domain_problem!(GetSubmissionResponse, err),
         }

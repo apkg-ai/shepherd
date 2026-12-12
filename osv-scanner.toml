@@ -14,8 +14,9 @@ id = "RUSTSEC-2024-0449"
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"
 # chrono is unmaintained: informational advisory, no CVSS, no fixed version.
-# The pinned openapi-to-rust 0.17.0 generator emits chrono wire timestamps
+# The pinned openapi-to-rust 0.26.0 generator emits chrono wire timestamps
 # (date_time = "chrono" in both openapi-to-rust.toml files), so core, server
 # and client share it. No date-calculation defect is known.
-# Revisit: migrate when the generator supports a maintained date-time crate,
-# preserving RFC 3339 wire and fixed-width stored timestamp semantics.
+# Revisit: 0.26.0 can emit the maintained `time` crate instead; migrate core,
+# server and client together, preserving RFC 3339 wire and fixed-width stored
+# timestamp semantics.

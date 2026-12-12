@@ -240,13 +240,6 @@ async fn api_gate(
     let ctx = RequestContext::new(request_id, principal, session);
     let mut response = with_context(ctx.clone(), next.run(req)).await;
 
-    if let Some(etag) = ctx.0.etag.lock().unwrap().take() {
-        response.headers_mut().insert(
-            header::ETAG,
-            HeaderValue::from_str(&etag).expect("etag is a valid header value"),
-        );
-    }
-
     if let Some(action) = ctx.0.cookie_action.lock().unwrap().take() {
         let value = match action {
             // Local HTTP: no Secure attribute (plan/12). Max-Age tracks the

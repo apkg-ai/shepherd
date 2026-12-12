@@ -12,11 +12,11 @@ use crate::convert::{command_context, hierarchy, list_params, request_hash};
 use crate::generated::server::api::TasksApi;
 use crate::generated::server::errors::{
     AcceptTaskResponse, ArchiveTaskResponse, BlockTaskResponse, CancelTaskResponse,
-    CreateTaskResponse, GetTaskResponse, ListTasksResponse, UnblockTaskResponse,
-    UpdateTaskResponse, WaiveTaskResponse,
+    CreateTaskResponse, GetTaskResponse, GetTaskResponseOkHeaders, ListTasksResponse,
+    UnblockTaskResponse, UpdateTaskResponse, WaiveTaskResponse,
 };
 use crate::generated::types as wire;
-use crate::middleware::set_etag;
+use crate::middleware::etag;
 
 /// Wire body for one task: the post-commit view carrying eligibility and the
 /// plan-pointer arrays.
@@ -123,8 +123,8 @@ impl TasksApi for AppState {
         .await
         {
             Ok(body) => {
-                set_etag(i64::from(body.revision));
-                GetTaskResponse::Ok(body)
+                let e_tag = Some(etag(i64::from(body.revision)));
+                GetTaskResponse::Ok(body, GetTaskResponseOkHeaders { e_tag })
             }
             Err(err) => domain_problem!(GetTaskResponse, err),
         }

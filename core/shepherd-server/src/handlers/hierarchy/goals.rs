@@ -9,10 +9,10 @@ use crate::convert::{command_context, hierarchy, list_params, page, request_hash
 use crate::generated::server::api::GoalsApi;
 use crate::generated::server::errors::{
     ArchiveGoalResponse, CreateGoalResponse, GetGoalGraphResponse, GetGoalResponse,
-    ListGoalsResponse, UpdateGoalResponse,
+    GetGoalResponseOkHeaders, ListGoalsResponse, UpdateGoalResponse,
 };
 use crate::generated::types as wire;
-use crate::middleware::set_etag;
+use crate::middleware::etag;
 
 #[async_trait::async_trait]
 impl GoalsApi for AppState {
@@ -77,8 +77,8 @@ impl GoalsApi for AppState {
             .await
         {
             Ok(found) => {
-                set_etag(found.revision.value());
-                GetGoalResponse::Ok(hierarchy::goal(found))
+                let e_tag = Some(etag(found.revision.value()));
+                GetGoalResponse::Ok(hierarchy::goal(found), GetGoalResponseOkHeaders { e_tag })
             }
             Err(err) => domain_problem!(GetGoalResponse, err),
         }
