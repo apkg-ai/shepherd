@@ -1,11 +1,18 @@
 import { useCallback, useMemo } from "react";
-import { useStore, type Edge, type ReactFlowState } from "@xyflow/react";
+import {
+  useNodesStore,
+  useViewportStore,
+  type Edge,
+  type NodesStore,
+  type ViewportStore,
+} from "@xyflow/react";
 import { DAG_END_ID, DAG_START_ID } from "./graphLayout";
 
 // React Flow keeps every edge whose bounding box crosses the view; on a wide graph that is nearly all.
 export const EDGE_CULL_LIMIT = 500;
 
-type ViewState = Pick<ReactFlowState, "nodeLookup" | "transform" | "width" | "height">;
+type ViewState = Pick<NodesStore, "nodeLookup"> &
+  Pick<ViewportStore, "transform" | "width" | "height">;
 
 /** Ids of the real nodes inside the view, joined so the store selector compares cheaply. */
 export function onScreenNodeIds({ nodeLookup, transform, width, height }: ViewState): string {
@@ -31,8 +38,12 @@ export function onScreenNodeIds({ nodeLookup, transform, width, height }: ViewSt
 /** Above the cull limit, only edges with a real endpoint on screen; synthetic hubs do not count. */
 export function useOnScreenEdges<E extends Edge>(edges: E[]): E[] {
   const cull = edges.length > EDGE_CULL_LIMIT;
-  const onScreen = useStore(
-    useCallback((state: ReactFlowState) => (cull ? onScreenNodeIds(state) : ""), [cull]),
+  const nodeLookup = useNodesStore((state) => state.nodeLookup);
+  const onScreen = useViewportStore(
+    useCallback(
+      (view: ViewportStore) => (cull ? onScreenNodeIds({ ...view, nodeLookup }) : ""),
+      [cull, nodeLookup],
+    ),
   );
   return useMemo(() => {
     if (!cull) return edges;

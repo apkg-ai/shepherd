@@ -7,10 +7,9 @@ import {
   useReactFlow,
   type OnMoveEnd,
   type Viewport,
-  type NodeChange,
-  type NodeSelectionChange,
-  type EdgeChange,
-  type EdgeSelectionChange,
+  type Edge,
+  type EdgeChangeset,
+  type NodeChangeset,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -188,10 +187,8 @@ function GraphScreenInner({
   // the same select changes; nodes are fully controlled, so selection is
   // tracked here rather than in React Flow's store.
   const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      const picked = changes.find(
-        (c): c is NodeSelectionChange => c.type === "select" && c.selected,
-      );
+    (changes: NodeChangeset<GraphNodeType>) => {
+      const picked = changes.getByType("select").find((c) => c.selected);
       if (!picked) return;
       if (laidOutNodes.find((n) => n.id === picked.id)?.type === "dagEndpoint") return;
       if (selectedNodeId === null) {
@@ -204,11 +201,8 @@ function GraphScreenInner({
   );
 
   const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => {
-      const picked = changes.find(
-        (c): c is EdgeSelectionChange =>
-          c.type === "select" && c.selected && !c.id.startsWith("__"),
-      );
+    (changes: EdgeChangeset<Edge>) => {
+      const picked = changes.getByType("select").find((c) => c.selected && !c.id.startsWith("__"));
       if (!picked) return;
       const edge = rfEdges.find((e) => e.id === picked.id);
       if (!edge) return;
