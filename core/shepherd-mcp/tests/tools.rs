@@ -438,7 +438,7 @@ async fn every_tool_reaches_the_daemon() {
                     .unwrap_or_else(|| sample(property));
             }
         }
-        let validator = jsonschema_056::options()
+        let validator = jsonschema_066::options()
             .should_validate_formats(true)
             .build(schema)
             .unwrap();

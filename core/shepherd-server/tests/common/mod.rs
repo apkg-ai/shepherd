@@ -260,7 +260,7 @@ pub fn validate_against(spec: &Value, schema_ref: &str, value: &Value) {
 
 pub fn validate_schema_value(spec: &Value, raw_schema: &Value, value: &Value, label: &str) {
     let resolved = resolve_schema(spec, raw_schema);
-    let validator = jsonschema_056::Validator::new(&resolved).expect("failed to compile schema");
+    let validator = jsonschema_066::Validator::new(&resolved).expect("failed to compile schema");
     if let Err(err) = validator.validate(value) {
         panic!(
             "Schema validation failed for {label}:\n  {err}\nValue: {}",
