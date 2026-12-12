@@ -2,6 +2,8 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { useState, type ReactNode } from "react";
 import { isShepherdError, mutationErrorMessage } from "../api/problem";
 import { setCsrfToken } from "../api/client";
+import { keyProject } from "../api/queryKeys";
+import { isProjectLive } from "./events";
 import { useToast } from "../components/Toast";
 
 interface QueryClientOptions {
@@ -9,13 +11,19 @@ interface QueryClientOptions {
   onAuthExpired?: () => void;
 }
 
+const FRESH_MS = 5_000;
+
 export function createQueryClient(options?: QueryClientOptions): QueryClient {
-  return new QueryClient({
+  const client: QueryClient = new QueryClient({
     defaultOptions: {
       queries: {
         // client.ts owns retries (network failures, storage_busy); a second layer multiplies them.
         retry: false,
-        staleTime: 5_000,
+        // A live project feed invalidates what changes, so its queries never age out on their own.
+        staleTime: (query) => {
+          const project = keyProject(query.queryKey);
+          return project !== null && isProjectLive(client, project) ? Infinity : FRESH_MS;
+        },
         refetchOnWindowFocus: true,
       },
       mutations: { retry: false },
@@ -38,6 +46,7 @@ export function createQueryClient(options?: QueryClientOptions): QueryClient {
       },
     }),
   });
+  return client;
 }
 
 export function AppQueryProvider({ children }: { children: ReactNode }) {

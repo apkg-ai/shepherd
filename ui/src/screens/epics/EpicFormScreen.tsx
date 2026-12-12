@@ -42,13 +42,13 @@ export function EpicFormScreen() {
   });
 
   // Failures first, in dependency order: a failed parent leaves its dependents disabled.
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
-  if (isEdit && epic.isError) {
+  if (isEdit && epic.isLoadingError) {
     return <ErrorState error={epic.error} onRetry={() => void epic.refetch()} />;
   }
-  if (goal.isError) {
+  if (goal.isLoadingError) {
     return <ErrorState error={goal.error} onRetry={() => void goal.refetch()} />;
   }
   if (project.isPending || (isEdit && epic.isPending) || goal.isPending) {

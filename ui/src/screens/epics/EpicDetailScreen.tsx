@@ -39,19 +39,19 @@ export function EpicDetailScreen() {
   const graphQuery = useGetEpicGraph(projectId!, epicId!);
   const [filter, setFilter] = useState<FilterValue>("active");
 
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
-  if (epic.isError) {
+  if (epic.isLoadingError) {
     return <ErrorState error={epic.error} onRetry={() => void epic.refetch()} />;
   }
   if (project.isPending || epic.isPending || goal.isPending || tasks.isPending) {
     return <LoadingState />;
   }
-  if (goal.isError) {
+  if (goal.isLoadingError) {
     return <ErrorState error={goal.error} onRetry={() => void goal.refetch()} />;
   }
-  if (tasks.isError) {
+  if (tasks.isLoadingError) {
     return <ErrorState error={tasks.error} onRetry={() => void tasks.refetch()} />;
   }
 

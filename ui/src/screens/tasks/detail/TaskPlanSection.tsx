@@ -38,9 +38,9 @@ export function TaskPlanSection({ projectId, task }: { projectId: string; task: 
 
       {!selectedId ? (
         <p className={styles.muted}>{t("task.plan.noneSelected")}</p>
-      ) : revision.isError ? (
+      ) : revision.isLoadingError ? (
         <ErrorState error={revision.error} onRetry={() => void revision.refetch()} />
-      ) : document.isError ? (
+      ) : document.isLoadingError ? (
         <ErrorState error={document.error} onRetry={() => void document.refetch()} />
       ) : !revision.data || !document.data ? (
         <LoadingState />

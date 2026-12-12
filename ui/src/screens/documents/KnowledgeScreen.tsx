@@ -23,7 +23,7 @@ export function KnowledgeScreen() {
   const kind = isKind(kindParam) ? kindParam : undefined;
 
   if (project.isPending) return <LoadingState />;
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
 

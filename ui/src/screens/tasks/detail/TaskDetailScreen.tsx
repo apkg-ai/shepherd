@@ -40,10 +40,10 @@ export function TaskDetailScreen() {
   const taskTypes = useAllTaskTypes(projectId!);
 
   if (project.isPending || task.isPending) return <LoadingState />;
-  if (task.isError) {
+  if (task.isLoadingError) {
     return <ErrorState error={task.error} onRetry={() => void task.refetch()} />;
   }
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
 

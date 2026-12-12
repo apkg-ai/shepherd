@@ -28,7 +28,7 @@ export function ProjectListScreen() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   if (projects.isPending) return <LoadingState />;
-  if (projects.isError) {
+  if (projects.isLoadingError) {
     return <ErrorState error={projects.error} onRetry={() => void projects.refetch()} />;
   }
 

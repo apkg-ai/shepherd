@@ -22,10 +22,10 @@ export function PlanAttachment({ projectId, task }: { projectId: string; task: T
       </p>
     );
   }
-  if (revision.isError) {
+  if (revision.isLoadingError) {
     return <ErrorState error={revision.error} onRetry={() => void revision.refetch()} />;
   }
-  if (document.isError) {
+  if (document.isLoadingError) {
     return <ErrorState error={document.error} onRetry={() => void document.refetch()} />;
   }
   if (!revision.data || !document.data) return <LoadingState />;

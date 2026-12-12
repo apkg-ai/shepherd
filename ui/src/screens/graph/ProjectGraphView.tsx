@@ -230,7 +230,7 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
     return <LoadingState />;
   }
 
-  if (goalsQuery.isError && viewMode === "graph") {
+  if (goalsQuery.isLoadingError && viewMode === "graph") {
     return (
       <>
         <ErrorState error={goalsQuery.error} onRetry={() => void goalsQuery.refetch()} />
@@ -271,7 +271,7 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
         </>
       ) : (
         <>
-          {expandedGoalId && expandedGoalGraphQuery.isError ? (
+          {expandedGoalId && expandedGoalGraphQuery.isLoadingError ? (
             <div className={styles.expansionError}>
               <ErrorState
                 error={expandedGoalGraphQuery.error}

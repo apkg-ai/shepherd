@@ -21,10 +21,10 @@ interface TabsViewProps {
 
 export function TabsView({ projectId, hideCompleted }: TabsViewProps) {
   const { t } = useTranslation();
-  const { data, isLoading, isError } = useAllGoals(projectId);
+  const { data, isLoading, isLoadingError } = useAllGoals(projectId);
 
   if (isLoading) return <LoadingState />;
-  if (isError) return <div role="alert">{t("tabs.view.error")}</div>;
+  if (isLoadingError) return <div role="alert">{t("tabs.view.error")}</div>;
 
   const goals = (data ?? []).filter((g) => !hideCompleted || !g.completed);
 
@@ -97,7 +97,7 @@ function EpicList({
   if (epicsQuery.isLoading) {
     return <div className={styles.loadingEpic}>{t("tabs.view.loading")}</div>;
   }
-  if (epicsQuery.isError) {
+  if (epicsQuery.isLoadingError) {
     return <div role="alert">{t("tabs.view.error")}</div>;
   }
 
@@ -178,7 +178,7 @@ function TaskList({
   if (tasksQuery.isLoading) {
     return <div className={styles.loadingTask}>{t("tabs.view.loading")}</div>;
   }
-  if (tasksQuery.isError) {
+  if (tasksQuery.isLoadingError) {
     return <div role="alert">{t("tabs.view.error")}</div>;
   }
 

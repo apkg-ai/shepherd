@@ -574,5 +574,10 @@
       "agent": "Agent review",
       "all": "All policies"
     }
+  },
+  "connection": {
+    "state": {
+      "reconnecting": "Reconnecting… Changes made elsewhere will appear once the connection is back."
+    }
   }
 }

@@ -3,7 +3,10 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { shepherdFetch } from "../api/client";
 import { ShepherdError } from "../api/problem";
+import { getGetProjectQueryKey, getListProjectsQueryKey } from "../api/generated/projects/projects";
 import { ToastProvider } from "../components/Toast";
+import { FakeEventSource } from "../test/fakeEventSource";
+import { subscribeProjectEvents } from "./events";
 import { AppQueryProvider, createQueryClient } from "./queryClient";
 
 function shepherd(status: number, type = "test-error"): ShepherdError {
@@ -95,6 +98,40 @@ describe("createQueryClient", () => {
       .catch(() => {});
     expect(onAuthExpired).toHaveBeenCalledTimes(1);
     expect(onMutationError).not.toHaveBeenCalled();
+  });
+});
+
+describe("live project caching", () => {
+  it("keeps a live project's queries fresh until its feed drops", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = createQueryClient();
+      const P = crypto.randomUUID();
+      const reads = { project: 0, registry: 0 };
+      const read = (key: readonly unknown[], name: keyof typeof reads) =>
+        client.fetchQuery({ queryKey: key, queryFn: () => ++reads[name] });
+      FakeEventSource.autoOpen = false;
+      const unsubscribe = subscribeProjectEvents({
+        projectId: P,
+        queryClient: client,
+        onState() {},
+      });
+      FakeEventSource.latest().open();
+      await read(getGetProjectQueryKey(P), "project");
+      await read(getListProjectsQueryKey(), "registry");
+
+      vi.advanceTimersByTime(60_000);
+      await read(getGetProjectQueryKey(P), "project");
+      await read(getListProjectsQueryKey(), "registry");
+      expect(reads).toEqual({ project: 1, registry: 2 });
+
+      FakeEventSource.latest().fail();
+      await read(getGetProjectQueryKey(P), "project");
+      expect(reads.project).toBe(2);
+      unsubscribe();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

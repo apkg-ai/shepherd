@@ -38,10 +38,10 @@ export function DocumentDetailScreen() {
   const owner = useDocumentOwner(projectId!, document.data?.owner_kind, document.data?.owner_id);
 
   if (project.isPending || document.isPending) return <LoadingState />;
-  if (document.isError) {
+  if (document.isLoadingError) {
     return <ErrorState error={document.error} onRetry={() => void document.refetch()} />;
   }
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
 
@@ -107,7 +107,7 @@ export function DocumentDetailScreen() {
 
       {revision.isPending ? (
         <LoadingState />
-      ) : revision.isError ? (
+      ) : revision.isLoadingError ? (
         <ErrorState error={revision.error} onRetry={() => void revision.refetch()} />
       ) : revision.data.document_id !== doc.id ? (
         <p className={styles.notice} role="alert">

@@ -68,13 +68,13 @@ export function PendingSubmissions({
       new Map(
         results.map((r, index) => [
           taskIds[index],
-          r.data?.title ?? (r.isError ? t("review.queue.taskUnavailable") : undefined),
+          r.data?.title ?? (r.isLoadingError ? t("review.queue.taskUnavailable") : undefined),
         ]),
       ),
   });
 
   if (queue.isPending) return <LoadingState />;
-  if (queue.isError) {
+  if (queue.isLoadingError) {
     return <ErrorState error={queue.error} onRetry={() => void queue.refetch()} />;
   }
   if (queue.data.items.length === 0) {

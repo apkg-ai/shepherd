@@ -117,7 +117,7 @@ export function ReportDialog({
           ) : phase === "plan" ? (
             task.data ? (
               <PlanAttachment projectId={projectId} task={task.data} />
-            ) : task.isError ? (
+            ) : task.isLoadingError ? (
               <ErrorState error={task.error} onRetry={() => void task.refetch()} />
             ) : (
               <LoadingState />

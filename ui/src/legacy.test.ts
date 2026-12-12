@@ -6,7 +6,7 @@ const sources = import.meta.glob<string>(
 );
 
 // MVP shapes replaced by stable v1: a project-wide review gate and epics as tasks of type "epic".
-const LEGACY = [/review_gate/, /\btype\s*(?:=|===|:)\s*["']?epic\b/];
+const LEGACY = [/review_gate/, /\btype\s*(?:=|===|:)\s*["']?epic(?![.\w])/];
 
 describe("stable v1 UI", () => {
   it("has no old review_gate or type=epic logic", () => {

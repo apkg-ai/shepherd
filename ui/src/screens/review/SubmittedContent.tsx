@@ -23,14 +23,14 @@ function CitedRevision({ projectId, revisionId }: { projectId: string; revisionI
     query: { enabled: Boolean(revision.data) },
   });
 
-  if (revision.isError) {
+  if (revision.isLoadingError) {
     return (
       <li>
         <ErrorState error={revision.error} onRetry={() => void revision.refetch()} />
       </li>
     );
   }
-  if (document.isError) {
+  if (document.isLoadingError) {
     return (
       <li>
         <ErrorState error={document.error} onRetry={() => void document.refetch()} />
@@ -69,7 +69,7 @@ function ReportSummary({ projectId, submission }: { projectId: string; submissio
   const session = sessions.data?.find((candidate) => candidate.id === submission.session_id);
 
   if (sessions.isPending) return <LoadingState />;
-  if (sessions.isError) {
+  if (sessions.isLoadingError) {
     return <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} />;
   }
   if (!session) return <p className={styles.muted}>{t("review.detail.noSummary")}</p>;

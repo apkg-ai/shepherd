@@ -28,10 +28,10 @@ export function ProjectOverviewScreen() {
   const [filter, setFilter] = useState<FilterValue>("active");
 
   if (project.isPending || goals.isPending) return <LoadingState />;
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
-  if (goals.isError) {
+  if (goals.isLoadingError) {
     return <ErrorState error={goals.error} onRetry={() => void goals.refetch()} />;
   }
 
