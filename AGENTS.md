@@ -37,7 +37,7 @@ Working conventions for AI coding agents in this repository. These encode review
 
 - Deduplicate repeated workflow steps into composite actions (`.github/actions/*`).
 - Use `node --run`, never `npm run` (Node 26 from `.nvmrc`; `node --run` skips npm pre/post hooks — we use none).
-- Shell scripts under `scripts/` run in CI: keep them shellcheck-clean (pinned 0.11.0 gate).
+- Shell scripts under `scripts/` run in CI: keep them shellcheck-clean (pinned 0.12.0 gate).
 - `plan/` and `*.test.tsx` are excluded from the semgrep scan by design; product code stays fully scanned.
 
 ## UI

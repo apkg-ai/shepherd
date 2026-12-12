@@ -6,8 +6,8 @@ runs:
     - name: Install cargo-llvm-cov
       shell: bash
       env:
-        LLVM_COV_VERSION: 0.9.1
-        LLVM_COV_SHA256: abf5f13c1520f8756d2192bfaaeadb0208f5b7eaa8cadc15bf847befa42b7360
+        LLVM_COV_VERSION: 0.9.4
+        LLVM_COV_SHA256: ec696360f94e7fca7ab941f4ac234edb5e6172c3132eff7fd6458b240f8d22b9
       run: |
         set -euo pipefail
         if ! cargo-llvm-cov --version 2>/dev/null | grep -q "cargo-llvm-cov ${LLVM_COV_VERSION}$"; then

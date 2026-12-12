@@ -28,8 +28,8 @@ jobs:
 
       - name: Semgrep scan
         env:
-          # semgrep/semgrep:1.177.0 (linux/arm64)
-          SEMGREP_IMAGE: semgrep/semgrep@sha256:6b46f252080393083d6b32fca1a710edde5fd8624de9af05f49250169df1cc70
+          # semgrep/semgrep:1.189.0 (linux/arm64)
+          SEMGREP_IMAGE: semgrep/semgrep@sha256:49b12cc4ad66239d6ee22ca8aebcd9ca1966e80fde8e95db3cc1cdd70f408a51
         run: |
           # SARIF exists on both pass and fail; uploaded as an artifact, not code scanning (paid GHAS).
           # Excluded: react-props-spreading (rest-prop wrapper pattern).
@@ -55,7 +55,7 @@ jobs:
 
       - name: Upload SARIF artifact
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: semgrep-sarif
           path: semgrep.sarif

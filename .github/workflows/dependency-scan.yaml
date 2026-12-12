@@ -28,8 +28,8 @@ jobs:
 
       - name: OSV Scan
         env:
-          OSV_VERSION: 2.6.0
-          OSV_SHA256: 2c71403eb443d05891c4f268c3ad771cf4f16e5443463fd7851ef8f454d3c7e4
+          OSV_VERSION: 2.7.1
+          OSV_SHA256: 983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 -o osv-scanner "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_arm64"
@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -69,8 +69,8 @@ jobs:
 
       - name: Audit
         env:
-          CARGO_AUDIT_VERSION: 0.22.2
-          CARGO_AUDIT_SHA256: c6603814ddaa45e51263dafd31c0ac98808f688d26f7395804f9670b0fd599dd
+          CARGO_AUDIT_VERSION: 0.23.0
+          CARGO_AUDIT_SHA256: 00eff3158429b9629abe8748e971f29f99ee53d4cff54a25072cbb15167bdda8
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 -o cargo-audit.tgz "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv${CARGO_AUDIT_VERSION}/cargo-audit-aarch64-unknown-linux-gnu-v${CARGO_AUDIT_VERSION}.tgz"

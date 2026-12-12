@@ -33,9 +33,9 @@ done
 [ -d "$ROOT/ui/node_modules" ] || fail "ui/node_modules missing — run: npm ci --prefix ui"
 
 # The generator pin's single source is the CI composite action.
-GENERATOR_VERSION="$(sed -n '/^  version:/,/default:/p' "$ROOT/.github/actions/generate-wire-types/action.yml" | grep -m1 'default:' | cut -d'"' -f2)"
+GENERATOR_VERSION="$(awk -F'"' '/^  version:/ { found = 1 } found && /default:/ { print $2; exit }' "$ROOT/.github/actions/generate-wire-types/action.yml")"
 [ -n "$GENERATOR_VERSION" ] || fail "could not parse the openapi-to-rust pin from .github/actions/generate-wire-types/action.yml"
-openapi-to-rust --version | grep -q "openapi-to-rust ${GENERATOR_VERSION}$" ||
+grep -q "openapi-to-rust ${GENERATOR_VERSION}$" <<< "$(openapi-to-rust --version)" ||
   fail "openapi-to-rust $(openapi-to-rust --version | cut -d' ' -f2) does not match the pin — run: cargo install openapi-to-rust --version ${GENERATOR_VERSION} --locked"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/shepherd-v1-contracts.XXXXXX")"
