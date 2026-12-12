@@ -68,7 +68,8 @@
       "cancelled": "Cancelled",
       "done": "Done",
       "open": "Open",
-      "proposed": "Proposed"
+      "proposed": "Proposed",
+      "archived": "Archived"
     },
     "review": {
       "agent": "Agent",
@@ -356,7 +357,10 @@
       "description": "All projects in this Shepherd instance.",
       "emptyCta": "Create your first project",
       "emptyTitle": "No projects yet",
-      "title": "Projects"
+      "title": "Projects",
+      "import": "Import project",
+      "showArchived": "Show archived projects",
+      "emptyText": "A project holds the goals, epics and tasks that humans and agents work through. Create one, or import a project exported from another Shepherd."
     },
     "overview": {
       "emptyGoalsCta": "Create your first goal",
@@ -368,6 +372,19 @@
       "newGoal": "New goal",
       "knowledge": "Knowledge",
       "review": "Review"
+    },
+    "import": {
+      "title": "Import a project",
+      "description": "Choose a file exported from Shepherd. The import creates a new project with fresh ids; nothing changes if it fails.",
+      "fileLabel": "Export file",
+      "submit": "Import",
+      "done": "The project was imported.",
+      "open": "Open the imported project",
+      "invalid": "This file is not a valid Shepherd export:",
+      "timeout": "The upload stalled, so nothing was imported. Try again.",
+      "conflict": "This upload was already sent with different content. Choose the file again to start a new import.",
+      "tooLarge": "A record in this file is larger than 2 MiB, so nothing was imported.",
+      "storageFull": "The daemon ran out of disk space while staging the import, so nothing was imported. Free some space and try again."
     }
   },
   "theme": {
