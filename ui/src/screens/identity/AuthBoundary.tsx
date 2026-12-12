@@ -4,6 +4,7 @@ import { useGetBrowserSession } from "../../api/generated/identity/identity";
 import { isShepherdError } from "../../api/problem";
 import { setCsrfToken } from "../../api/client";
 import { ErrorState, LoadingState } from "../../components/states";
+import { SignInDialog } from "./SignInDialog";
 
 export function AuthBoundary() {
   const session = useGetBrowserSession();
@@ -17,16 +18,17 @@ export function AuthBoundary() {
 
   if (session.isPending) return <LoadingState />;
 
-  // A failed refetch with cached data (e.g. a transient error on tab focus)
-  // must not unmount the app and lose in-progress form state.
-  if (session.isError) {
-    if (isShepherdError(session.error) && session.error.status === 401) {
-      return <Navigate to="/login" replace />;
-    }
-    if (!session.data) {
-      return <ErrorState error={session.error} onRetry={() => void session.refetch()} />;
-    }
+  const signedOut = isShepherdError(session.error) && session.error.status === 401;
+  if (session.isLoadingError) {
+    if (signedOut) return <Navigate to="/login" replace />;
+    return <ErrorState error={session.error} onRetry={() => void session.refetch()} />;
   }
 
-  return <Outlet />;
+  // A session that ends mid-visit asks to sign in over the page: unmounting it would lose drafts.
+  return (
+    <>
+      <Outlet />
+      {signedOut ? <SignInDialog /> : null}
+    </>
+  );
 }

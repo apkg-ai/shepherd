@@ -15,7 +15,3 @@
   border-radius: var(--radius-2);
   box-shadow: var(--shadow-1);
 }
-
-.form {
-  margin-top: var(--space-5);
-}

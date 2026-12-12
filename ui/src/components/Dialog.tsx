@@ -5,7 +5,8 @@ import styles from "./Dialog.module.css";
 interface DialogProps {
   open: boolean;
   title: string;
-  onClose: () => void;
+  /** Omitted, the dialog cannot be dismissed: no close button, Escape and outside clicks do nothing. */
+  onClose?: () => void;
   /** A mutation is committing: Escape, outside clicks and the close button do not dismiss. */
   busy?: boolean;
   children: ReactNode;
@@ -56,6 +57,7 @@ function restoreFocus(opener: HTMLElement | null) {
 export function Dialog({ open, title, onClose, busy = false, children }: DialogProps) {
   const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
+  const dismiss = busy ? undefined : onClose;
 
   // Depend on [open] only: re-running per render would re-capture the panel as the opener.
   useEffect(() => {
@@ -70,7 +72,7 @@ export function Dialog({ open, title, onClose, busy = false, children }: DialogP
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (!busy) onClose();
+        dismiss?.();
         return;
       }
       if (event.key !== "Tab") return;
@@ -99,7 +101,7 @@ export function Dialog({ open, title, onClose, busy = false, children }: DialogP
     };
 
     const onMouseDown = (event: MouseEvent) => {
-      if (!busy && !panelRef.current?.contains(event.target as Node)) onClose();
+      if (!panelRef.current?.contains(event.target as Node)) dismiss?.();
     };
 
     document.addEventListener("keydown", onKeyDown);
@@ -108,7 +110,7 @@ export function Dialog({ open, title, onClose, busy = false, children }: DialogP
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("mousedown", onMouseDown);
     };
-  }, [open, onClose, busy]);
+  }, [open, dismiss]);
 
   if (!open) return null;
 
@@ -125,15 +127,17 @@ export function Dialog({ open, title, onClose, busy = false, children }: DialogP
       >
         <header className={styles.header}>
           <h2 className={styles.title}>{title}</h2>
-          <button
-            type="button"
-            className={styles.close}
-            aria-label={t("common.action.close")}
-            disabled={busy}
-            onClick={onClose}
-          >
-            ×
-          </button>
+          {onClose ? (
+            <button
+              type="button"
+              className={styles.close}
+              aria-label={t("common.action.close")}
+              disabled={busy}
+              onClick={onClose}
+            >
+              ×
+            </button>
+          ) : null}
         </header>
         {children}
       </div>

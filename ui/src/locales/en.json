@@ -17,6 +17,11 @@
     },
     "session": {
       "logout": "Sign out"
+    },
+    "expired": {
+      "title": "Sign in to continue",
+      "description": "Your session has ended. Sign in again and this page stays as it is; resubmit anything that failed.",
+      "signInPage": "Go to the sign-in page instead"
     }
   },
   "common": {
