@@ -1,6 +1,6 @@
 # 029 — Project export and import
 
-Status: implemented on branch `v1/029-project-export-import` (PR pending). Requirements: OPS-01 DATA-01 API-01.
+Status: implemented on branch `v1/029-project-export-import` (PR #119). Requirements: OPS-01 DATA-01 API-01.
 
 ## Objective and prerequisites
 
