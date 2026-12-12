@@ -7,6 +7,7 @@ pub mod documents;
 mod epics;
 mod history;
 mod identity;
+mod portability;
 mod projects;
 pub mod reviews;
 mod task_types;
@@ -23,6 +24,8 @@ pub enum Op {
     Identity(identity::IdentityOps),
     #[command(flatten)]
     Projects(projects::ProjectOps),
+    #[command(flatten)]
+    Portability(portability::PortabilityOps),
     #[command(flatten)]
     Epics(epics::EpicOps),
     #[command(flatten)]
@@ -46,6 +49,7 @@ impl Op {
         match self {
             Self::Identity(op) => op.run(cx).await,
             Self::Projects(op) => op.run(cx).await,
+            Self::Portability(op) => op.run(cx).await,
             Self::Epics(op) => op.run(cx).await,
             Self::Tasks(op) => op.run(cx).await,
             Self::TaskTypes(op) => op.run(cx).await,

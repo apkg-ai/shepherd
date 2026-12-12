@@ -8,7 +8,7 @@ pub use config::{AuthConfig, cors_layer};
 pub use context::{CookieAction, current_context, set_cookie_action, set_etag};
 pub use gate::gate;
 pub(crate) use preconditions::parse_if_match;
-pub(crate) use problem::problem_body_response;
+pub(crate) use problem::{domain_response, problem_body_response, problem_response};
 pub use problem::{problem, problem_for, problem_shaper};
 
 pub const SESSION_COOKIE: &str = "shepherd_session";

@@ -2,7 +2,7 @@ use std::fmt;
 use std::path::Path;
 use std::time::Duration;
 
-use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderValue};
+use reqwest::header::{AUTHORIZATION, HeaderValue};
 use reqwest::{Method, StatusCode, Url};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -10,6 +10,10 @@ use uuid::Uuid;
 
 use crate::error::Error;
 use crate::generated::types::Problem;
+
+mod stream;
+
+pub(crate) use stream::{JSON, Streamed};
 
 pub const DEFAULT_BASE_URL: &str = "http://127.0.0.1:7437";
 
@@ -262,69 +266,6 @@ impl Transport {
             }
         }
     }
-
-    /// Opens the SSE response for getEvents; connection retry follows read semantics.
-    pub(crate) async fn start_events(
-        &self,
-        path: &str,
-        after: Option<&str>,
-        last_event_id: Option<&str>,
-    ) -> Result<reqwest::Response, Error> {
-        let after_query = after.map(|after| ("after", after.to_owned()));
-        let url = self.url(path, after_query.as_slice());
-        let mut attempt: u32 = 0;
-        loop {
-            attempt += 1;
-            let mut request = self
-                .http
-                .get(url.clone())
-                .header(AUTHORIZATION, self.auth.clone())
-                .header(ACCEPT, "text/event-stream");
-            if let Some(id) = last_event_id {
-                request = request.header("Last-Event-ID", id);
-            }
-
-            let can_retry = (attempt as usize) <= RETRY_DELAYS_MS.len();
-            match request.send().await {
-                Ok(response) if response.status().is_success() => {
-                    if !is_event_stream(&response) {
-                        return Err(Error::Decode {
-                            status: response.status().as_u16(),
-                            message: "event stream response is not text/event-stream".into(),
-                        });
-                    }
-                    tracing::debug!(path, attempt, "event stream connected");
-                    return Ok(response);
-                }
-                Ok(response) => {
-                    let status = response.status();
-                    let bytes = response.bytes().await.unwrap_or_default();
-                    let problem = parse_problem(status, &bytes)?;
-                    if problem.code == "storage_busy" && can_retry {
-                        backoff(attempt, path).await;
-                        continue;
-                    }
-                    return Err(Error::Api(Box::new(problem)));
-                }
-                Err(err) => {
-                    if can_retry {
-                        backoff(attempt, path).await;
-                        continue;
-                    }
-                    return Err(transport_failure(err, attempt));
-                }
-            }
-        }
-    }
-}
-
-fn is_event_stream(response: &reqwest::Response) -> bool {
-    response
-        .headers()
-        .get(CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-        .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("text/event-stream"))
 }
 
 fn usage(message: impl Into<String>) -> Error {
@@ -339,7 +280,7 @@ fn sensitive_header(value: &str) -> Result<HeaderValue, reqwest::header::Invalid
     Ok(header)
 }
 
-fn transport_failure(err: reqwest::Error, attempts: u32) -> Error {
+pub(crate) fn transport_failure(err: reqwest::Error, attempts: u32) -> Error {
     Error::Transport {
         // reqwest::Error never carries header values; the URL is loopback-only.
         message: err.to_string(),

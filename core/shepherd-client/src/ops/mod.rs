@@ -6,6 +6,7 @@ mod documents;
 mod epics;
 mod history;
 mod identity;
+mod portability;
 mod projects;
 mod reviews;
 mod task_types;

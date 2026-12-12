@@ -49,6 +49,10 @@ pub enum DomainError {
     ProducerCannotReview,
     #[error("submission is not the pending submission: {0}")]
     SubmissionSuperseded(String),
+    #[error("invalid import at {pointer}: {message}")]
+    InvalidImport { pointer: String, message: String },
+    #[error("not enough disk space to stage or commit the import")]
+    InsufficientStorage,
     #[error(transparent)]
     Storage(#[from] StorageError),
 }
@@ -88,14 +92,18 @@ impl DomainError {
             DomainError::ReviewerPolicy(_) => "reviewer_policy",
             DomainError::ProducerCannotReview => "producer_cannot_review",
             DomainError::SubmissionSuperseded(_) => "submission_superseded",
+            DomainError::InvalidImport { .. } => "invalid_import",
+            DomainError::InsufficientStorage => "insufficient_storage",
             DomainError::Storage(StorageError::Corrupt(_) | StorageError::Integrity(_)) => {
                 "integrity_failure"
             }
-            // SQLITE_BUSY arrives as the low byte of the sqlite extended code.
-            DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(db)))
-                if is_sqlite_busy(db.as_ref()) =>
-            {
-                "storage_busy"
+            // Primary result codes arrive as the low byte of the sqlite extended code.
+            DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(db))) => {
+                match primary_code(db.as_ref()) {
+                    Some(SQLITE_BUSY) => "storage_busy",
+                    Some(SQLITE_FULL) => "insufficient_storage",
+                    _ => "internal_error",
+                }
             }
             DomainError::Storage(_) => "internal_error",
         }
@@ -103,13 +111,14 @@ impl DomainError {
 }
 
 const SQLITE_BUSY: i64 = 5;
+const SQLITE_FULL: i64 = 13;
 
 // SqliteError::code() renders sqlite3_extended_errcode as a string (sqlx-sqlite 0.9).
-fn is_sqlite_busy(db: &dyn sqlx::error::DatabaseError) -> bool {
+fn primary_code(db: &dyn sqlx::error::DatabaseError) -> Option<i64> {
     db.code()
         .as_deref()
         .and_then(|code| code.parse::<i64>().ok())
-        .is_some_and(|extended| extended & 0xFF == SQLITE_BUSY)
+        .map(|extended| extended & 0xFF)
 }
 
 #[cfg(test)]

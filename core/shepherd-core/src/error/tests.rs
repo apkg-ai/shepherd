@@ -167,3 +167,27 @@ fn busy_sqlite_codes_map_to_storage_busy() {
     let non_database = DomainError::Storage(StorageError::Sqlx(sqlx::Error::RowNotFound));
     assert_eq!(non_database.code(), "internal_error");
 }
+
+#[test]
+fn import_failures_have_their_own_codes() {
+    let invalid = DomainError::InvalidImport {
+        pointer: "/tasks/3/epic_id".into(),
+        message: "references an unknown epic".into(),
+    };
+    assert_eq!(invalid.code(), "invalid_import");
+    assert_eq!(
+        DomainError::InsufficientStorage.code(),
+        "insufficient_storage"
+    );
+    // SQLITE_FULL (13) and its extended forms mean the disk filled mid-write.
+    for extended in ["13", "269"] {
+        let err = DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(Box::new(
+            FakeDatabaseError(extended),
+        ))));
+        assert_eq!(
+            err.code(),
+            "insufficient_storage",
+            "extended code {extended}"
+        );
+    }
+}

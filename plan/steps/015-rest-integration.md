@@ -1,6 +1,6 @@
 # 015 — REST integration and resumable SSE
 
-Status: in progress — REST and SSE delivered; portability wiring deferred to #97. Requirements: API-01 DATA-01.
+Status: complete — REST and SSE delivered here; portability wiring delivered by step [029](029-project-export-import.md). Requirements: API-01 DATA-01.
 
 ## Objective and prerequisites
 
@@ -62,12 +62,12 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Completion checklist
 
-- [ ] Referenced requirements and every acceptance sentence implemented.
-- [ ] Schemas, permissions, transitions and clients remain consistent.
-- [ ] Success and rejection behavior verified at the public boundary.
-- [ ] Required commands pass; material environmental limitation recorded accurately.
-- [ ] Temporary code and next-step dependencies documented.
-- [ ] Handoff below completed; next eligible step linked.
+- [x] Referenced requirements and every acceptance sentence implemented.
+- [x] Schemas, permissions, transitions and clients remain consistent.
+- [x] Success and rejection behavior verified at the public boundary.
+- [x] Required commands pass; material environmental limitation recorded accurately.
+- [x] Temporary code and next-step dependencies documented.
+- [x] Handoff below completed; next eligible step linked.
 
 ## Implementation handoff record
 
@@ -83,7 +83,7 @@ Delivered:
 
 Limitations and temporary interfaces:
 
-- Acceptance sentences about staged import (408 `import_timeout`, staging cleanup) are not dischargeable in this PR: no core export/import exists (see #97). The step stays incomplete until that PR lands and this record is finalized.
+- Acceptance sentences about staged import (408 `import_timeout`, staging cleanup) are not dischargeable in this PR: no core export/import exists (see #97). The step stays incomplete until that PR lands and this record is finalized. Discharged by step [029](029-project-export-import.md) ([#114](https://github.com/apkg-ai/shepherd/issues/114)): `rest_portability` covers the 408, the disconnect cleanup and the served spec's equality with the plan contract.
 - Hierarchy-family mutations replay like the rest of the command surface (review follow-up closing the #99 deferral): commands seal their `CommandResult` through `idempotent_command` with the wire request hash carried in `CommandContext`; same key + hash replays the sealed response, a reused key with a different request is 409 `idempotency_conflict` (covered by `hierarchy_commands_replay_and_conflict_on_hash_change` and `create_goal_retries_replay_and_reused_keys_conflict`).
 - `tokio-stream` 0.1.19 added to shepherd-server (already in Cargo.lock transitively) for the SSE channel adapter; owner-approved addition in the fs2→`std::fs::File::try_lock` precedent's spirit, recorded in plan/dependencies.md.
 - Replayed `claimTask` returns the original lease with a freshly assembled context bundle (the contract only guarantees the lease).

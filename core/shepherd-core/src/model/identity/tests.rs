@@ -42,24 +42,6 @@ fn token_digest_is_deterministic_sha256() {
     assert!(!digest_matches(&digest, "different"));
 }
 
-#[test]
-fn canonical_request_hash_ignores_json_key_order() {
-    let a: serde_json::Value = serde_json::from_str(r#"{"b":1,"a":{"y":2,"x":3}}"#).unwrap();
-    let b: serde_json::Value = serde_json::from_str(r#"{"a":{"x":3,"y":2},"b":1}"#).unwrap();
-    assert_eq!(
-        canonical_request_hash("POST", "/api/v1/agents", &a),
-        canonical_request_hash("POST", "/api/v1/agents", &b)
-    );
-    assert_ne!(
-        canonical_request_hash("POST", "/api/v1/agents", &a),
-        canonical_request_hash("POST", "/api/v1/agents/other", &a)
-    );
-    assert_ne!(
-        canonical_request_hash("POST", "/api/v1/agents", &a),
-        canonical_request_hash("DELETE", "/api/v1/agents", &a)
-    );
-}
-
 // One assertion per plan/12 table row: (owner column, agent column).
 #[test]
 fn capability_matrix_matches_plan12_table() {

@@ -2,9 +2,6 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-/// In the adapter map but not served until #97 restores portability.
-pub const DEFERRED: [&str; 2] = ["exportProject", "importProject"];
-
 /// The served contract; the `.yaml` file is written as JSON.
 pub fn spec() -> Value {
     read(concat!(

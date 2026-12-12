@@ -10,7 +10,7 @@ use crate::model::{
     ActorKind, Capability, Dependency, DependencyCreate, DependencyId, DependencyLevel, EpicId,
     ProjectId, Revision, require_capability,
 };
-use crate::queries::graph::{dependency_table, find_dependency};
+use crate::queries::graph::{dependency_table, find_dependency, scope_rule};
 use crate::queries::hierarchy::{epic_row, goal_row, project_archived, task_row};
 use crate::storage::rows::format_ts;
 use crate::storage::{StorageError, Store};
@@ -251,14 +251,7 @@ impl Store {
                     });
                 }
                 if dependent.scope != prerequisite.scope {
-                    return Err(DomainError::ScopeMismatch(match level {
-                        DependencyLevel::Epic => {
-                            "epic dependencies must stay inside one goal".into()
-                        }
-                        DependencyLevel::Task => {
-                            "task dependencies must stay inside one epic".into()
-                        }
-                    }));
+                    return Err(DomainError::ScopeMismatch(scope_rule(level).into()));
                 }
                 let table = dependency_table(level);
                 // Domain error ahead of UNIQUE(dependent_id, prerequisite_id).

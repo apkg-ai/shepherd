@@ -4,7 +4,7 @@ use clap::CommandFactory;
 use serde_json::Value;
 use shepherd_cli::Cli;
 
-use crate::contract::{self, DEFERRED};
+use crate::contract;
 
 fn api() -> clap::Command {
     let mut cli = Cli::command();
@@ -26,17 +26,12 @@ fn api_subcommands_are_the_served_operations() {
 }
 
 #[test]
-fn adapter_map_cli_entries_are_the_api_subcommands_but_the_deferred_pair() {
-    let served = contract::served();
+fn adapter_map_cli_entries_are_the_api_subcommands() {
     let mut mapped = BTreeSet::new();
     for entry in contract::adapter_map().as_array().unwrap() {
         let op = entry["operation_id"].as_str().unwrap();
         assert_eq!(entry["cli"], format!("shepherd api {op}"));
         mapped.insert(op.to_string());
-    }
-    for op in DEFERRED {
-        assert!(mapped.remove(op), "{op} left the adapter map");
-        assert!(!served.contains(op), "#97 serves {op} again: add it");
     }
     assert_eq!(mapped, subcommands());
 }

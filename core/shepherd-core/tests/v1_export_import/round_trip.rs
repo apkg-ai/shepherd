@@ -1,0 +1,264 @@
+use std::collections::{BTreeSet, HashMap};
+use std::fmt::Debug;
+
+use chrono::TimeDelta;
+use shepherd_core::commands::CommandContext;
+use shepherd_core::model::{
+    Clock, DependencyCreate, DependencyLevel, DocumentKind, DocumentOwner, ProjectId, ReviewPolicy,
+    TaskId, TaskStatus,
+};
+use uuid::Uuid;
+
+use crate::export::{Exported, export_all};
+use crate::fixtures::*;
+use crate::importing::{Body, id_map, imported};
+
+// xorshift64*: deterministic, so a failing seed reproduces exactly.
+struct Rng(u64);
+
+impl Rng {
+    fn new(seed: u64) -> Self {
+        Self(seed | 1)
+    }
+
+    fn below(&mut self, bound: u64) -> u64 {
+        let mut x = self.0;
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        self.0 = x;
+        x.wrapping_mul(0x2545_F491_4F6C_DD1D) % bound
+    }
+
+    fn chance(&mut self, percent: u64) -> bool {
+        self.below(100) < percent
+    }
+}
+
+async fn depend(s: &Setup, project: ProjectId, edge: DependencyCreate) {
+    s.clock.advance(TimeDelta::milliseconds(2));
+    s.store
+        .create_dependency(ctx(&s.owner, s.clock.now(), None), project, edge)
+        .await
+        .unwrap();
+}
+
+async fn document(s: &Setup, rng: &mut Rng, project: ProjectId, owner: DocumentOwner) {
+    let kind = [
+        DocumentKind::Brief,
+        DocumentKind::Note,
+        DocumentKind::Finding,
+    ][rng.below(3) as usize];
+    let created = create_document(s, project, owner, kind, "first").await;
+    for revision in 0..rng.below(3) {
+        let body = format!("revision {revision}");
+        add_revision(s, &s.owner, project, &created, revision as i64 + 1, &body).await;
+    }
+}
+
+async fn task_ctx(s: &Setup, task: TaskId) -> CommandContext {
+    s.clock.advance(TimeDelta::milliseconds(2));
+    let revision = task_revision(&s.store, task).await;
+    ctx(&s.owner, s.clock.now(), Some(revision))
+}
+
+/// Leaves a task open, blocked, cancelled, or cancelled then archived.
+async fn settle(s: &Setup, rng: &mut Rng, project: ProjectId, task: TaskId) {
+    let roll = rng.below(100);
+    let reason = || "settled by the generator".to_string();
+    if roll < 15 {
+        let ctx = task_ctx(s, task).await;
+        s.store
+            .block_task(ctx, project, task, reason())
+            .await
+            .unwrap();
+    } else if roll < 45 {
+        let ctx = task_ctx(s, task).await;
+        s.store
+            .cancel_task(ctx, project, task, reason())
+            .await
+            .unwrap();
+        if roll >= 30 {
+            let ctx = task_ctx(s, task).await;
+            s.store
+                .archive_task(ctx, project, task, reason())
+                .await
+                .unwrap();
+        }
+    }
+}
+
+/// Goals, epics and tasks with both dependency levels, documents with revisions and settled tasks.
+async fn generated_project(s: &Setup, rng: &mut Rng) -> ProjectId {
+    let project = create_project(s, "Generated").await.id;
+    for g in 0..1 + rng.below(3) {
+        let goal = create_goal(s, project, &format!("goal {g}")).await;
+        let mut epics = Vec::new();
+        for e in 0..rng.below(4) {
+            let epic = create_epic(s, project, goal, &format!("epic {g}.{e}")).await;
+            let mut tasks = Vec::new();
+            for t in 0..rng.below(5) {
+                let task = create_task_full(
+                    s,
+                    project,
+                    epic.id,
+                    &format!("task {g}.{e}.{t}"),
+                    rng.chance(30),
+                    ReviewPolicy::Human,
+                    ReviewPolicy::Agent,
+                )
+                .await;
+                for &prerequisite in &tasks {
+                    if rng.chance(30) {
+                        let edge = DependencyCreate::Task {
+                            dependent_id: task.id,
+                            prerequisite_id: prerequisite,
+                        };
+                        depend(s, project, edge).await;
+                    }
+                }
+                if rng.chance(25) {
+                    document(s, rng, project, DocumentOwner::Task(task.id)).await;
+                }
+                tasks.push(task.id);
+            }
+            for &prerequisite in &epics {
+                if rng.chance(30) {
+                    let edge = DependencyCreate::Epic {
+                        dependent_id: epic.id,
+                        prerequisite_id: prerequisite,
+                    };
+                    depend(s, project, edge).await;
+                }
+            }
+            if rng.chance(25) {
+                document(s, rng, project, DocumentOwner::Epic(epic.id)).await;
+            }
+            for task in tasks {
+                settle(s, rng, project, task).await;
+            }
+            epics.push(epic.id);
+        }
+    }
+    if rng.chance(50) {
+        document(s, rng, project, DocumentOwner::Project(project)).await;
+    }
+    project
+}
+
+/// Each record's Debug text with every mapped UUID replaced, as a sorted multiset.
+fn records<T: Debug>(items: &[T], map: &HashMap<Uuid, Uuid>) -> Vec<String> {
+    let mut lines: Vec<String> = items
+        .iter()
+        .map(|item| {
+            map.iter().fold(format!("{item:?}"), |text, (old, new)| {
+                text.replace(&old.to_string(), &new.to_string())
+            })
+        })
+        .collect();
+    lines.sort();
+    lines
+}
+
+/// Every section but actors, whose import revokes them (plan/13).
+fn sections(e: &Exported, map: &HashMap<Uuid, Uuid>) -> Vec<(&'static str, Vec<String>)> {
+    vec![
+        ("project", records(e.project.as_slice(), map)),
+        ("goals", records(&e.goals, map)),
+        ("epics", records(&e.epics, map)),
+        ("tasks", records(&e.tasks, map)),
+        ("task_types", records(&e.task_types, map)),
+        ("dependencies", records(&e.dependencies, map)),
+        ("documents", records(&e.documents, map)),
+        ("revisions", records(&e.revisions, map)),
+        ("sessions", records(&e.sessions, map)),
+        ("submissions", records(&e.submissions, map)),
+        ("reviews", records(&e.reviews, map)),
+    ]
+}
+
+fn identities(e: &Exported, map: &HashMap<Uuid, Uuid>) -> BTreeSet<(Uuid, String)> {
+    e.actors
+        .iter()
+        .map(|actor| {
+            let id = actor.id.as_uuid();
+            (
+                *map.get(&id).unwrap_or(&id),
+                format!("{:?} {}", actor.kind, actor.label),
+            )
+        })
+        .collect()
+}
+
+/// The shapes the seeds must reach between them, so a weakened generator fails loudly.
+fn shapes(e: &Exported) -> BTreeSet<&'static str> {
+    let mut seen = BTreeSet::new();
+    for view in &e.tasks {
+        let task = &view.task;
+        if task.block.is_some() {
+            seen.insert("blocked task");
+        }
+        if task.status == TaskStatus::Cancelled {
+            seen.insert("cancelled task");
+        }
+        if task.archived {
+            seen.insert("archived task");
+        }
+    }
+    for dependency in &e.dependencies {
+        seen.insert(match dependency.level {
+            DependencyLevel::Task => "task dependency",
+            DependencyLevel::Epic => "epic dependency",
+        });
+    }
+    if e.revisions.len() > e.documents.len() {
+        seen.insert("revised document");
+    }
+    seen
+}
+
+#[tokio::test]
+async fn export_import_export_round_trips_modulo_documented_resets() {
+    let mut seen = BTreeSet::new();
+    for seed in 1..=12_u64 {
+        let mut rng = Rng::new(0x5EED_0029 ^ seed);
+        let source = setup().await;
+        let project = generated_project(&source, &mut rng).await;
+        let first = export_all(&source, project).await;
+        seen.extend(shapes(&first));
+
+        let target = setup().await;
+        target.clock.advance(TimeDelta::days(1));
+        let copy = imported(&target, &Body::from(&first)).await;
+        let map = id_map(&target, copy).await;
+        let second = export_all(&target, copy).await;
+
+        let unchanged = HashMap::new();
+        for ((name, expected), (_, actual)) in sections(&first, &map)
+            .into_iter()
+            .zip(sections(&second, &unchanged))
+        {
+            assert_eq!(actual, expected, "seed {seed}: {name}");
+        }
+        assert_eq!(
+            identities(&second, &unchanged),
+            identities(&first, &map),
+            "seed {seed}: actors"
+        );
+        assert!(
+            second.actors.iter().all(|actor| actor.revoked),
+            "seed {seed}: imported actors are revoked"
+        );
+    }
+    assert_eq!(
+        seen,
+        BTreeSet::from([
+            "archived task",
+            "blocked task",
+            "cancelled task",
+            "epic dependency",
+            "revised document",
+            "task dependency",
+        ])
+    );
+}

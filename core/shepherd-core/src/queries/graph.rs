@@ -66,6 +66,13 @@ pub(crate) fn scope_parent(level: DependencyLevel) -> (&'static str, &'static st
     }
 }
 
+pub(crate) fn scope_rule(level: DependencyLevel) -> &'static str {
+    match level {
+        DependencyLevel::Epic => "epic dependencies must stay inside one goal",
+        DependencyLevel::Task => "task dependencies must stay inside one epic",
+    }
+}
+
 // `dependent_id IN (SELECT id FROM <parent> WHERE <column> = ?N)` fragment.
 pub(crate) fn scoped_dependent_clause(level: DependencyLevel, placeholder: &str) -> String {
     let (parent, column) = scope_parent(level);

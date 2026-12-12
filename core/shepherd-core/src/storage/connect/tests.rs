@@ -104,6 +104,7 @@ async fn fresh_database_initializes_identity_and_sqlite_settings() {
         "events",
         "goals",
         "idempotency",
+        "import_id_map",
         "projects",
         "reviews",
         "schema_meta",

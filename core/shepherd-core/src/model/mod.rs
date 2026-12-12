@@ -5,6 +5,7 @@ mod event;
 mod goal;
 mod identity;
 mod project;
+mod request_hash;
 mod review;
 mod session;
 mod task;
@@ -26,8 +27,7 @@ pub use goal::{Goal, GoalCreate, GoalId, TextPatch, goal_completed};
 pub use identity::{
     Ack, AgentCreate, AgentTokenGrant, BrowserSession, BrowserSessionGrant, Capability,
     IDEMPOTENCY_TTL_DAYS, OwnerBootstrap, SESSION_TTL_SECONDS, SecretString, TOKEN_BYTES,
-    base_allow, canonical_request_hash, digest_matches, generate_token, require_capability,
-    token_digest,
+    base_allow, digest_matches, generate_token, require_capability, token_digest,
 };
 pub use project::{
     BUILTIN_TASK_TYPES, Project, ProjectCreate, ProjectId, ProjectPatch, ProjectSettings,
@@ -36,6 +36,7 @@ pub use project::{
 pub(crate) use project::{
     DESCRIPTION_MAX_CHARS, NAME_MAX_CHARS, REASON_MAX_CHARS, validate_type_key, validate_type_label,
 };
+pub use request_hash::{StreamingRequestHash, canonical_request_hash};
 pub use review::{
     Review, ReviewDecision, ReviewInput, Submission, SubmissionKind, SubmissionStatus,
 };
@@ -283,6 +284,11 @@ impl Revision {
     pub const INITIAL: Revision = Revision(1);
     /// Contract revisions are int32 (openapi maximum 2147483647).
     pub const MAX: Revision = Revision(i32::MAX as i64);
+
+    /// A revision read from outside storage, such as an imported record.
+    pub fn new(value: i64) -> Option<Self> {
+        (1..=Self::MAX.0).contains(&value).then_some(Self(value))
+    }
 
     /// A stored value above MAX can only come from an increment inside the
     /// running command, which must then roll back.

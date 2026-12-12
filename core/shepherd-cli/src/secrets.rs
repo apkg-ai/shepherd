@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::json;
 use shepherd_client::types::ClaimGrant;
-use shepherd_client::{Secret, read_private_file};
+use shepherd_client::{ByteStream, Error, Secret, read_private_file};
 use uuid::Uuid;
 
 use crate::exit::Failure;
@@ -32,15 +32,28 @@ impl Reserved {
     }
 
     /// Runs after the request, so the error says what became of the file for the caller's report.
-    /// A complete file is kept even when its sync fails: it may hold the only copy of a secret.
     pub fn fill(mut self, bytes: &[u8]) -> Result<(), String> {
-        let file = self.file.as_mut().expect("a reservation is filled once");
-        if let Err(err) = file.write_all(bytes) {
-            return Err(format!(
-                "{}: {err}; the file was removed",
-                self.path.display()
-            ));
+        self.write(bytes)?;
+        self.keep()
+    }
+
+    /// Writes the body as it arrives; one that breaks off or cannot be written removes the file.
+    pub async fn stream_into(mut self, body: &mut ByteStream) -> Result<PathBuf, Interrupted> {
+        while let Some(chunk) = body.next_chunk().await.map_err(Interrupted::Source)? {
+            self.write(&chunk).map_err(Interrupted::Sink)?;
         }
+        self.keep().map_err(Interrupted::Sink)?;
+        Ok(self.path.clone())
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> Result<(), String> {
+        let file = self.file.as_mut().expect("a reservation is filled once");
+        file.write_all(bytes)
+            .map_err(|err| format!("{}: {err}; the file was removed", self.path.display()))
+    }
+
+    /// A complete file is kept even when its sync fails: it may hold the only copy of a secret.
+    fn keep(&mut self) -> Result<(), String> {
         let file = self.file.take().expect("a reservation is filled once");
         file.sync_all().map_err(|err| {
             format!(
@@ -54,6 +67,14 @@ impl Reserved {
     pub fn fill_secret(self, secret: &Secret) -> Result<(), String> {
         self.fill(format!("{}\n", secret.expose()).as_bytes())
     }
+}
+
+/// Why a streamed body did not reach its destination.
+pub enum Interrupted {
+    /// The body broke off in transit.
+    Source(Error),
+    /// It could not be written here.
+    Sink(String),
 }
 
 impl Drop for Reserved {

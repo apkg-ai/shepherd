@@ -65,6 +65,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "claims_project_scope",
         include_str!("../../migrations/20261129000003_claims_project_scope.sql"),
     ),
+    (
+        20_261_201_000_001,
+        "import_id_map",
+        include_str!("../../migrations/20261201000001_import_id_map.sql"),
+    ),
 ];
 const SQLITE_MAGIC: &[u8] = b"SQLite format 3\0";
 // SQLite file format: 100-byte header, application_id big-endian at offset 68.
@@ -122,7 +127,33 @@ pub async fn open(options: StoreOptions) -> Result<Store, StorageError> {
         }
         return Err(err);
     }
-    Ok(Store::new(pool, options.clock, options.codec))
+    let staging = staging_dir(path);
+    sweep_staging(&staging);
+    Ok(Store::new(pool, options.clock, options.codec, staging))
+}
+
+// Beside the database, so staging competes for the same disk (plan/13: 507).
+fn staging_dir(db_path: &Path) -> PathBuf {
+    db_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("staging")
+}
+
+// Only the lock holder opens the store, so leftovers are a crashed import's.
+fn sweep_staging(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(crate::portability::STAGING_PREFIX)
+        {
+            std::fs::remove_file(entry.path()).ok();
+        }
+    }
 }
 
 // Release targets are Unix only (plan/13), so dev+ino is a stable file identity.
@@ -344,7 +375,7 @@ fn migration(&(version, name, sql): &(i64, &'static str, &'static str)) -> Migra
     )
 }
 
-fn migrator() -> Migrator {
+pub(crate) fn migrator() -> Migrator {
     Migrator::with_migrations(MIGRATIONS.iter().map(migration).collect())
 }
 

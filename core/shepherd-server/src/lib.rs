@@ -10,17 +10,20 @@ mod handlers;
 pub mod logging;
 mod middleware;
 pub mod shutdown;
+mod streaming;
 pub mod sweeper;
 #[cfg(feature = "test-support")]
 pub mod testing;
+mod watchdog;
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Router;
 use axum::http::header;
 use axum::response::IntoResponse;
-use axum::routing::{any, get};
+use axum::routing::{any, get, post};
 use shepherd_core::error::DomainError;
 use shepherd_core::storage::Store;
 use tower_http::services::ServeDir;
@@ -49,6 +52,8 @@ pub struct AppState {
     pub auth: Arc<AuthConfig>,
     /// Ends long-lived event streams so shutdown can drain (plan/13).
     pub shutdown: Shutdown,
+    /// An import upload silent this long times out (plan/07).
+    import_idle: Duration,
 }
 
 impl AppState {
@@ -65,7 +70,13 @@ impl AppState {
             service: Arc::new(service),
             auth: Arc::new(auth),
             shutdown: Shutdown::default(),
+            import_idle: Duration::from_secs(30),
         }
+    }
+
+    pub fn with_import_idle(mut self, limit: Duration) -> Self {
+        self.import_idle = limit;
+        self
     }
 
     pub fn with_shutdown(mut self, shutdown: Shutdown) -> Self {
@@ -80,7 +91,7 @@ impl AppState {
         }
     }
 
-    /// Owned handle for tasks that outlive the request (the SSE producer).
+    /// Owned handle for tasks that outlive the request (the streamed routes).
     fn store_owned(&self) -> Result<Arc<Store>, DomainError> {
         match self.service.as_ref() {
             ServiceState::Normal(store) => Ok(Arc::clone(store)),
@@ -117,12 +128,22 @@ pub fn router(state: AppState, ui_dir: impl AsRef<Path>) -> Router {
         .merge(reviews_api_router(state.clone()))
         .merge(history_api_router(state.clone()))
         .route("/api/v1/openapi.yaml", get(openapi_spec))
-        // The SSE stream is the handwritten exception to the generated
-        // handlers (plan/07): same gate authentication, streamed body.
+        // The streamed routes are the handwritten exceptions to the
+        // generated handlers (plan/07): same gate, streamed bodies.
         .route("/api/v1/projects/{project_id}/events", {
             let state = state.clone();
             get(move |path, query, headers| {
                 handlers::events::get_events(state, path, query, headers)
+            })
+        })
+        .route("/api/v1/projects/{project_id}/export", {
+            let state = state.clone();
+            get(move |path| handlers::portability::export_project(state, path))
+        })
+        .route("/api/v1/imports", {
+            let state = state.clone();
+            post(move |request: axum::extract::Request| {
+                handlers::portability::import_project(state, request)
             })
         })
         // Unrouted API paths answer problem+json, never the static shell.

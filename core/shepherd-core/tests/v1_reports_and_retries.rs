@@ -330,7 +330,7 @@ async fn failure_after_lease_close_rolls_back_everything() {
     let task = reload_task(&s, project, task.id).await;
     let events_before = event_count(&s.store).await;
 
-    s.store.report_failpoint.store(
+    s.store.failpoint.store(
         failpoint::AFTER_LEASE_CLOSE,
         std::sync::atomic::Ordering::Relaxed,
     );
@@ -359,7 +359,7 @@ async fn failure_after_session_insert_rolls_back_everything() {
     let task = reload_task(&s, project, task.id).await;
     let events_before = event_count(&s.store).await;
 
-    s.store.report_failpoint.store(
+    s.store.failpoint.store(
         failpoint::AFTER_SESSION_INSERT,
         std::sync::atomic::Ordering::Relaxed,
     );
@@ -388,7 +388,7 @@ async fn failure_after_task_update_rolls_back_everything() {
     let task = reload_task(&s, project, task.id).await;
     let events_before = event_count(&s.store).await;
 
-    s.store.report_failpoint.store(
+    s.store.failpoint.store(
         failpoint::AFTER_TASK_UPDATE,
         std::sync::atomic::Ordering::Relaxed,
     );
@@ -417,7 +417,7 @@ async fn failure_after_event_insert_rolls_back_everything() {
     let task = reload_task(&s, project, task.id).await;
     let events_before = event_count(&s.store).await;
 
-    s.store.report_failpoint.store(
+    s.store.failpoint.store(
         failpoint::AFTER_EVENT_INSERT,
         std::sync::atomic::Ordering::Relaxed,
     );

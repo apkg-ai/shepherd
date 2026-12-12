@@ -276,7 +276,7 @@ async fn attach_project_counts(
     Ok(())
 }
 
-async fn attach_goal_counts(
+pub(crate) async fn attach_goal_counts(
     conn: &mut SqliteConnection,
     goals: &mut [Goal],
 ) -> Result<(), DomainError> {

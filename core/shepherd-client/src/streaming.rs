@@ -1,9 +1,32 @@
+use bytes::Bytes;
 use serde::Deserialize;
 
 use crate::error::Error;
 use crate::generated::types::Event;
 use crate::sse::{Frame, SseDecoder};
-use crate::transport::Transport;
+use crate::transport::{Streamed, Transport, transport_failure};
+
+const EVENT_STREAM: &str = "text/event-stream";
+
+/// A streamed JSON reply (exportProject, importProject), read chunk by chunk.
+#[derive(Debug)]
+pub struct ByteStream {
+    response: reqwest::Response,
+}
+
+impl ByteStream {
+    pub(crate) fn new(response: reqwest::Response) -> Self {
+        Self { response }
+    }
+
+    /// The next piece of the body; `None` once it is complete. An error leaves it truncated.
+    pub async fn next_chunk(&mut self) -> Result<Option<Bytes>, Error> {
+        self.response
+            .chunk()
+            .await
+            .map_err(|err| transport_failure(err, 1))
+    }
+}
 
 /// One item from the project event stream.
 #[derive(Debug)]
@@ -53,9 +76,7 @@ impl EventStream {
         path: String,
         after: Option<String>,
     ) -> Result<Self, Error> {
-        let response = transport
-            .start_events(&path, after.as_deref(), None)
-            .await?;
+        let response = open(&transport, &path, after.as_deref(), None).await?;
         Ok(Self {
             transport,
             path,
@@ -76,14 +97,13 @@ impl EventStream {
     /// when an event was already received (it takes precedence over `after`);
     /// otherwise falls back to the original `after` cursor.
     pub async fn resume(&mut self) -> Result<(), Error> {
-        self.response = self
-            .transport
-            .start_events(
-                &self.path,
-                self.initial_after.as_deref(),
-                self.last_event_id.as_deref(),
-            )
-            .await?;
+        self.response = open(
+            &self.transport,
+            &self.path,
+            self.initial_after.as_deref(),
+            self.last_event_id.as_deref(),
+        )
+        .await?;
         self.decoder = SseDecoder::default();
         self.ended = false;
         Ok(())
@@ -110,13 +130,7 @@ impl EventStream {
                     self.ended = true;
                     return None;
                 }
-                Err(err) => {
-                    return Some(Err(self.fail(Error::Transport {
-                        message: err.to_string(),
-                        attempts: 1,
-                        source: Some(err),
-                    })));
-                }
+                Err(err) => return Some(Err(self.fail(transport_failure(err, 1)))),
             }
         }
     }
@@ -156,4 +170,24 @@ impl EventStream {
             _ => Ok(None),
         }
     }
+}
+
+/// Connection retries follow read semantics; `Last-Event-ID` outranks `after` on the server.
+async fn open(
+    transport: &Transport,
+    path: &str,
+    after: Option<&str>,
+    last_event_id: Option<&str>,
+) -> Result<reqwest::Response, Error> {
+    let query: Vec<_> = after
+        .map(|after| ("after", after.to_owned()))
+        .into_iter()
+        .collect();
+    transport
+        .open_stream(Streamed {
+            query: &query,
+            last_event_id,
+            ..Streamed::get(path, EVENT_STREAM)
+        })
+        .await
 }

@@ -24,6 +24,11 @@ pub struct World {
 }
 
 pub async fn world() -> World {
+    world_with(|state| state).await
+}
+
+/// A world whose AppState is adjusted before the router is built.
+pub async fn world_with(configure: impl FnOnce(AppState) -> AppState) -> World {
     let dir = tempfile::tempdir().unwrap();
     let clock = testing::test_clock();
     let store = Arc::new(
@@ -40,7 +45,7 @@ pub async fn world() -> World {
         .await
         .unwrap();
     let owner_token = std::fs::read_to_string(dir.path().join("owner-token")).unwrap();
-    let state = AppState::new(store.clone(), AuthConfig::new(7437, false));
+    let state = configure(AppState::new(store.clone(), AuthConfig::new(7437, false)));
     let app = shepherd_server::router(state, "does-not-exist");
     World {
         _dir: dir,
@@ -115,6 +120,16 @@ impl TestRequest {
         self
     }
 
+    /// Any body, such as a stream, with whatever Content-Type was already set.
+    pub fn body(mut self, body: Body) -> Self {
+        self.body = body;
+        self
+    }
+
+    pub fn build(self) -> Request<Body> {
+        self.builder.body(self.body).unwrap()
+    }
+
     pub fn json(mut self, value: Value) -> Self {
         self.builder = self
             .builder
@@ -124,11 +139,7 @@ impl TestRequest {
     }
 
     pub async fn send_raw(self, app: &axum::Router) -> (StatusCode, axum::body::Bytes) {
-        let response = app
-            .clone()
-            .oneshot(self.builder.body(self.body).unwrap())
-            .await
-            .unwrap();
+        let response = app.clone().oneshot(self.build()).await.unwrap();
         let status = response.status();
         (
             status,
@@ -137,11 +148,7 @@ impl TestRequest {
     }
 
     pub async fn send(self, app: &axum::Router) -> (StatusCode, HeaderMap, Value) {
-        let response = app
-            .clone()
-            .oneshot(self.builder.body(self.body).unwrap())
-            .await
-            .unwrap();
+        let response = app.clone().oneshot(self.build()).await.unwrap();
         let status = response.status();
         let headers = response.headers().clone();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();

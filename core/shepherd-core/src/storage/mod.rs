@@ -7,6 +7,7 @@ pub mod rows;
 pub(crate) mod rows;
 mod transaction;
 
+pub(crate) use connect::migrator;
 pub use connect::{APPLICATION_ID, EXPORT_VERSION, SCHEMA_VERSION, StoreOptions, open};
 pub use transaction::{
     AesGcmCodec, DaemonLock, FileReplayKeyProvider, TxFuture, verify_secret_file_mode,
@@ -37,8 +38,9 @@ pub struct Store {
     clock: Arc<dyn Clock>,
     codec: Arc<dyn IdempotencyCodec>,
     events_tx: broadcast::Sender<EventNotice>,
+    staging_dir: PathBuf,
     #[cfg(any(test, feature = "test-support"))]
-    pub report_failpoint: std::sync::atomic::AtomicU8,
+    pub failpoint: std::sync::atomic::AtomicU8,
 }
 
 impl Store {
@@ -46,14 +48,16 @@ impl Store {
         pool: SqlitePool,
         clock: Arc<dyn Clock>,
         codec: Arc<dyn IdempotencyCodec>,
+        staging_dir: PathBuf,
     ) -> Self {
         Self {
             pool,
             clock,
             codec,
             events_tx: broadcast::channel(EVENT_CHANNEL_CAPACITY).0,
+            staging_dir,
             #[cfg(any(test, feature = "test-support"))]
-            report_failpoint: std::sync::atomic::AtomicU8::new(0),
+            failpoint: std::sync::atomic::AtomicU8::new(0),
         }
     }
 
@@ -90,6 +94,11 @@ impl Store {
     /// Waits for checked-out connections to return, then closes the pool.
     pub async fn close(&self) {
         self.pool.close().await;
+    }
+
+    /// Where imports stage before their merge (plan/13).
+    pub fn staging_dir(&self) -> &std::path::Path {
+        &self.staging_dir
     }
 
     pub fn clock(&self) -> &dyn Clock {
@@ -272,6 +281,10 @@ pub mod failpoint {
     pub const AFTER_SESSION_INSERT: u8 = 2;
     pub const AFTER_TASK_UPDATE: u8 = 3;
     pub const AFTER_EVENT_INSERT: u8 = 4;
+    /// Fails every export page after the first.
+    pub const EXPORT_PAGE: u8 = 5;
+    /// Fails an import after its rows are copied, before its events.
+    pub const IMPORT_MERGE: u8 = 6;
 
     pub fn check(active: u8, point: u8) -> Result<(), super::StorageError> {
         if active == point {

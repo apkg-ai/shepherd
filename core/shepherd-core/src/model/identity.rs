@@ -94,18 +94,6 @@ pub fn digest_matches(computed: &str, stored: &str) -> bool {
     computed.as_bytes().ct_eq(stored.as_bytes()).into()
 }
 
-/// Replay AAD component. serde_json's default map is key-ordered, so the body
-/// serialization is already canonical.
-pub fn canonical_request_hash(method: &str, path: &str, body: &serde_json::Value) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(method.as_bytes());
-    hasher.update(b"\n");
-    hasher.update(path.as_bytes());
-    hasher.update(b"\n");
-    hasher.update(body.to_string().as_bytes());
-    URL_SAFE_NO_PAD.encode(hasher.finalize())
-}
-
 /// One variant per row of the plan/12 capability matrix, in table order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Capability {

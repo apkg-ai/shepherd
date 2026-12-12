@@ -74,14 +74,25 @@ shepherd claim report --lease-file t.lease --body-file report.json --idempotency
 | Exit | Meaning |
 |---|---|
 | 0 | Success |
-| 2 | Usage or validation: 400, 413, 415, 422, 428 |
+| 2 | Usage or validation: 400, 408, 413, 415, 422, 428 |
 | 3 | Authentication or permission: 401, 403 |
 | 4 | Not found |
 | 5 | Conflict (409, 412) or an event stream that must resynchronize |
 | 6 | Outcome not seen here: a transport failure, or a reply or secret file that could not be read or written |
-| 7 | Daemon error: 500, 503 |
+| 7 | Daemon error: 500, 503, 507 |
 
 Errors leave stdout empty, apart from events `getEvents` printed before it failed and any part of a reply written before stdout itself failed (exit 6, `client_output`), so check the exit code before using stdout; with `--json`, stderr carries the daemon's Problem or a local `{code, detail, unknown_outcome}`. Exit 6 with `unknown_outcome: true` means the command may have run: reads are safe to repeat, and a keyed command is re-run with the same `--idempotency-key`. `createAgent` takes no key, so check `listAgents` before issuing again. Exit 6 with `unknown_outcome: false` means the command ran but its reply or secret could not be read or saved: read the state again instead of retrying, and follow the message when it names a claim whose lease or an agent whose token was lost.
+
+## Project export and import
+
+The owner moves one project between daemons as a single JSON document. The import becomes a new project the caller owns, with fresh ids; imported agents come back revoked, claims are not carried over, and pending reviews come back withdrawn.
+
+```sh
+shepherd api exportProject --project-id P --output project.json
+shepherd api importProject --body-file project.json --idempotency-key "$(uuidgen)" --output import.json   # prints the new project_id
+```
+
+Both stream, so they need `--output PATH` or `--json`, and the import reads a file, never `-`, so a retry can send it again. The import's result maps every old id to its new one; if it was lost, repeat the import with the same `--idempotency-key` to get it again.
 
 ## Agent MCP server
 

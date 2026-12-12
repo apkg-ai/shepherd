@@ -36,7 +36,7 @@ The dependency tree remains green at each boundary; do not add public NotImpleme
 | [017](017-ui-task-details.md) | Task and epic forms, phases and actions | 016 |
 | [018](018-ui-graphs.md) | Navigable scoped dependency graphs | 017 |
 | [019](019-ui-documents-and-reviews.md) | Document editor and review workflows | 017 |
-| [020](020-ui-live-settings.md) | Settings, identities and real-time integration | 018, 019 |
+| [020](020-ui-live-settings.md) | Settings, identities and real-time integration | 018, 019, 029 |
 | [021](021-shared-rest-client.md) | Shared Rust REST client | 015 |
 | [022](022-cli.md) | Complete CLI adapter | 021 |
 | [023](023-mcp.md) | MCP stdio adapter | 021 |
@@ -45,3 +45,4 @@ The dependency tree remains green at each boundary; do not add public NotImpleme
 | [026](026-release-packaging.md) | macOS and Linux packaging | 020, 022, 023, 025 |
 | [027](027-acceptance-and-performance.md) | Cross-interface and performance acceptance | 024, 026 |
 | [028](028-release-docs.md) | Documentation and release readiness | 027 |
+| [029](029-project-export-import.md) | Project export and import over REST, client and CLI | 014, 015, 022 |
