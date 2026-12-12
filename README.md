@@ -6,10 +6,10 @@ Current state: v1 steps 000–018 and 021–023 are complete. The daemon serves 
 
 ## Quickstart
 
-Toolchain pins: Rust from [rust-toolchain.toml](rust-toolchain.toml), Node from [.nvmrc](.nvmrc), and `openapi-to-rust` 0.17.0 for code generation.
+Toolchain pins: Rust from [rust-toolchain.toml](rust-toolchain.toml), Node from [.nvmrc](.nvmrc), and `openapi-to-rust` 0.26.0 for code generation.
 
 ```sh
-cargo install openapi-to-rust --version 0.17.0 --locked
+cargo install openapi-to-rust --version 0.26.0 --locked
 scripts/regen-generated.sh                  # Rust wire types (gitignored)
 npm ci && npm ci --prefix ui
 (cd ui && node --run generate:api)          # TS client + MSW mocks (gitignored)

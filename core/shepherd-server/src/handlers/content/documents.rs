@@ -12,12 +12,13 @@ use crate::convert::{command_context, content, list_params, page, request_hash};
 use crate::generated::server::api::{DocumentsApi, ListDocumentsKind, ListDocumentsOwnerKind};
 use crate::generated::server::errors::{
     CreateDocumentResponse, CreateDocumentRevisionResponse, GetDocumentResponse,
-    GetDocumentRevisionResponse, ListDocumentRevisionsResponse, ListDocumentsResponse,
+    GetDocumentResponseOkHeaders, GetDocumentRevisionResponse,
+    GetDocumentRevisionResponseOkHeaders, ListDocumentRevisionsResponse, ListDocumentsResponse,
     SelectTaskPlanResponse,
 };
 use crate::generated::types as wire;
 use crate::handlers::hierarchy::tasks::task_body;
-use crate::middleware::set_etag;
+use crate::middleware::etag;
 
 #[async_trait::async_trait]
 impl DocumentsApi for AppState {
@@ -109,8 +110,11 @@ impl DocumentsApi for AppState {
             .await
         {
             Ok(found) => {
-                set_etag(found.revision.value());
-                GetDocumentResponse::Ok(content::document(found))
+                let e_tag = Some(etag(found.revision.value()));
+                GetDocumentResponse::Ok(
+                    content::document(found),
+                    GetDocumentResponseOkHeaders { e_tag },
+                )
             }
             Err(err) => domain_problem!(GetDocumentResponse, err),
         }
@@ -200,8 +204,11 @@ impl DocumentsApi for AppState {
         {
             Ok(found) => {
                 // Revisions are immutable; the ETag is the revision number.
-                set_etag(found.number);
-                GetDocumentRevisionResponse::Ok(content::document_revision(found))
+                let e_tag = Some(etag(found.number));
+                GetDocumentRevisionResponse::Ok(
+                    content::document_revision(found),
+                    GetDocumentRevisionResponseOkHeaders { e_tag },
+                )
             }
             Err(err) => domain_problem!(GetDocumentRevisionResponse, err),
         }

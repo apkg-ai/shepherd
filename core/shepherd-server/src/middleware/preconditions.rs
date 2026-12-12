@@ -91,6 +91,11 @@ pub(crate) static PRECONDITIONS: LazyLock<PreconditionTable> = LazyLock::new(|| 
     PreconditionTable::from_spec(&spec)
 });
 
+/// GET resource responses carry ETag with the quoted decimal revision (plan/07).
+pub(crate) fn etag(revision: i64) -> String {
+    format!("\"{revision}\"")
+}
+
 /// If-Match is the quoted decimal revision of the route resource (plan/07);
 /// absence is a 428, any other shape a 400.
 pub(crate) fn parse_if_match(value: &str) -> Option<i64> {

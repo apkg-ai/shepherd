@@ -1,11 +1,17 @@
-import { useCallback, useMemo } from "react";
-import { useStore, type Edge, type ReactFlowState } from "@xyflow/react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+import {
+  useReactFlowStoreApi,
+  type Edge,
+  type NodesStore,
+  type ViewportStore,
+} from "@xyflow/react";
 import { DAG_END_ID, DAG_START_ID } from "./graphLayout";
 
 // React Flow keeps every edge whose bounding box crosses the view; on a wide graph that is nearly all.
 export const EDGE_CULL_LIMIT = 500;
 
-type ViewState = Pick<ReactFlowState, "nodeLookup" | "transform" | "width" | "height">;
+type ViewState = Pick<NodesStore, "nodeLookup"> &
+  Pick<ViewportStore, "transform" | "width" | "height">;
 
 /** Ids of the real nodes inside the view, joined so the store selector compares cheaply. */
 export function onScreenNodeIds({ nodeLookup, transform, width, height }: ViewState): string {
@@ -31,8 +37,31 @@ export function onScreenNodeIds({ nodeLookup, transform, width, height }: ViewSt
 /** Above the cull limit, only edges with a real endpoint on screen; synthetic hubs do not count. */
 export function useOnScreenEdges<E extends Edge>(edges: E[]): E[] {
   const cull = edges.length > EDGE_CULL_LIMIT;
-  const onScreen = useStore(
-    useCallback((state: ReactFlowState) => (cull ? onScreenNodeIds(state) : ""), [cull]),
+  const { nodesStore, viewportStore } = useReactFlowStoreApi();
+  // React Flow updates nodeLookup in place, so recompute on every notice from either store.
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      const stopNodes = nodesStore.subscribe(notify);
+      const stopViewport = viewportStore.subscribe(notify);
+      return () => {
+        stopNodes();
+        stopViewport();
+      };
+    },
+    [nodesStore, viewportStore],
+  );
+  const onScreen = useSyncExternalStore(
+    subscribe,
+    useCallback(
+      () =>
+        cull
+          ? onScreenNodeIds({
+              ...viewportStore.getState(),
+              nodeLookup: nodesStore.getState().nodeLookup,
+            })
+          : "",
+      [cull, nodesStore, viewportStore],
+    ),
   );
   return useMemo(() => {
     if (!cull) return edges;

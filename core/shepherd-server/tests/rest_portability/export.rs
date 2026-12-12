@@ -17,7 +17,7 @@ async fn the_export_matches_the_export_schema() {
         "../../../../plan/contracts/export.schema.json"
     ))
     .unwrap();
-    let validator = jsonschema_056::options()
+    let validator = jsonschema_066::options()
         .should_validate_formats(true)
         .build(&schema)
         .unwrap();

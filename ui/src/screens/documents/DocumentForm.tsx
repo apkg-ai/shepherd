@@ -74,7 +74,7 @@ export function DocumentForm({
     const problems = draftProblems({ ...current, title: isCreate ? current.title : undefined });
     if (problems.length > 0) {
       const next: Record<string, string> = {};
-      for (const problem of problems) next[problem.field] ??= t(problem.key, problem.values);
+      for (const problem of problems) next[problem.field] ??= t(problem.key, problem.values ?? {});
       setErrors(next);
       return;
     }

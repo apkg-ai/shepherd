@@ -3,12 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type {
-  NodeChange,
-  NodeSelectionChange,
-  EdgeChange,
-  EdgeSelectionChange,
-} from "@xyflow/react";
+import type { Edge, EdgeChangeset, Node, NodeChangeset } from "@xyflow/react";
 import { useGetGoalGraph } from "../../api/generated/goals/goals";
 import { useAllGoals } from "../../lib/paging";
 import type { Dependency } from "../../api/generated/model/dependency";
@@ -146,10 +141,8 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
   // the same select changes; nodes are fully controlled, so selection is
   // tracked here rather than in React Flow's store.
   const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      const picked = changes.find(
-        (c): c is NodeSelectionChange => c.type === "select" && c.selected,
-      );
+    (changes: NodeChangeset<Node>) => {
+      const picked = changes.getByType("select").find((c) => c.selected);
       if (!picked) return;
       const nodeType = layout.nodes.find((n) => n.id === picked.id)?.type;
       if (nodeType === "goalGroup" || nodeType === "dagEndpoint") return;
@@ -163,11 +156,8 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
   );
 
   const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => {
-      const picked = changes.find(
-        (c): c is EdgeSelectionChange =>
-          c.type === "select" && c.selected && !c.id.startsWith("__"),
-      );
+    (changes: EdgeChangeset<Edge>) => {
+      const picked = changes.getByType("select").find((c) => c.selected && !c.id.startsWith("__"));
       if (!picked) return;
       const edge = rfEdges.find((e) => e.id === picked.id);
       if (!edge) return;

@@ -105,7 +105,7 @@ async fn tool_schemas_accept_rest_samples() {
     let (tools, _) = listed().await;
     for ((name, operation_id), tool) in mapped().into_iter().zip(&tools) {
         let schema = &tool["inputSchema"];
-        let validator = jsonschema_056::options()
+        let validator = jsonschema_066::options()
             .should_validate_formats(true)
             .build(schema)
             .unwrap_or_else(|err| panic!("{name}: {err}"));
