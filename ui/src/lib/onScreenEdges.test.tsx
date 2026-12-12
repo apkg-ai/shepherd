@@ -76,4 +76,33 @@ describe("useOnScreenEdges", () => {
 
     expect(result.current.edges.map((e) => e.id)).toEqual(["in"]);
   });
+
+  it("recounts when React Flow moves a node in place under a still view", () => {
+    const filler = Array.from({ length: EDGE_CULL_LIMIT }, (_, i) =>
+      edge(`far${i}`, "far-a", "far-b"),
+    );
+    const edges = [edge("in", "mover", "far-a"), ...filler];
+    const { result } = renderHook(
+      () => ({ edges: useOnScreenEdges(edges), stores: useReactFlowStoreApi() }),
+      { wrapper },
+    );
+    const { nodeLookup, ...viewport } = view([
+      internal("mover", 5000, 0),
+      internal("far-a", 5000, 0),
+      internal("far-b", 5000, 900),
+    ]);
+    act(() => {
+      result.current.stores.nodesStore.setState({ nodeLookup });
+      result.current.stores.viewportStore.setState(viewport);
+    });
+    expect(result.current.edges).toEqual([]);
+
+    // Same Map, same view: only the node store notifies, as React Flow's setNodes does.
+    act(() => {
+      nodeLookup.set(...internal("mover", 300, 100));
+      result.current.stores.nodesStore.setState({});
+    });
+
+    expect(result.current.edges.map((e) => e.id)).toEqual(["in"]);
+  });
 });

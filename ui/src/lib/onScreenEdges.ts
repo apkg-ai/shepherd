@@ -1,7 +1,6 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
-  useNodesStore,
-  useViewportStore,
+  useReactFlowStoreApi,
   type Edge,
   type NodesStore,
   type ViewportStore,
@@ -38,11 +37,30 @@ export function onScreenNodeIds({ nodeLookup, transform, width, height }: ViewSt
 /** Above the cull limit, only edges with a real endpoint on screen; synthetic hubs do not count. */
 export function useOnScreenEdges<E extends Edge>(edges: E[]): E[] {
   const cull = edges.length > EDGE_CULL_LIMIT;
-  const nodeLookup = useNodesStore((state) => state.nodeLookup);
-  const onScreen = useViewportStore(
+  const { nodesStore, viewportStore } = useReactFlowStoreApi();
+  // React Flow updates nodeLookup in place, so recompute on every notice from either store.
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      const stopNodes = nodesStore.subscribe(notify);
+      const stopViewport = viewportStore.subscribe(notify);
+      return () => {
+        stopNodes();
+        stopViewport();
+      };
+    },
+    [nodesStore, viewportStore],
+  );
+  const onScreen = useSyncExternalStore(
+    subscribe,
     useCallback(
-      (view: ViewportStore) => (cull ? onScreenNodeIds({ ...view, nodeLookup }) : ""),
-      [cull, nodeLookup],
+      () =>
+        cull
+          ? onScreenNodeIds({
+              ...viewportStore.getState(),
+              nodeLookup: nodesStore.getState().nodeLookup,
+            })
+          : "",
+      [cull, nodesStore, viewportStore],
     ),
   );
   return useMemo(() => {
