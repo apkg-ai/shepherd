@@ -33,11 +33,11 @@ pub(super) async fn issues(
     for (table, query) in [
         (
             "task_dependencies",
-            "SELECT id, dependent_id, prerequisite_id FROM task_dependencies",
+            "SELECT id, dependent_id, prerequisite_id FROM task_dependencies ORDER BY id",
         ),
         (
             "epic_dependencies",
-            "SELECT id, dependent_id, prerequisite_id FROM epic_dependencies",
+            "SELECT id, dependent_id, prerequisite_id FROM epic_dependencies ORDER BY id",
         ),
     ] {
         let rows: Vec<(String, String, String)> =

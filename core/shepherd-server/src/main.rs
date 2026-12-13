@@ -1,7 +1,9 @@
 mod data_dir;
+mod doctor;
 mod serve;
 
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
@@ -52,10 +54,16 @@ enum Command {
         #[arg(long)]
         from: PathBuf,
     },
+    /// Check a stopped daemon's data directory without changing it; exits 1 on any issue.
+    Doctor {
+        /// Print the report as one JSON object.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn main() -> anyhow::Result<ExitCode> {
     let cli = Cli::parse();
     // Logs go to stderr so stdout stays the CLI's own output.
     tracing::subscriber::set_global_default(JsonLogger::new(
@@ -69,6 +77,10 @@ async fn main() -> anyhow::Result<()> {
             data_dir::default_data_dir(std::env::var_os("HOME"), std::env::var_os("XDG_DATA_HOME"))?
         }
     };
+    // Doctor reports a missing or loose directory instead of creating or refusing it.
+    if let Command::Doctor { json } = cli.command {
+        return doctor::run(&data_dir, json).await;
+    }
     let data_dir = data_dir::ensure_private_dir(data_dir)?;
 
     match cli.command {
@@ -85,11 +97,13 @@ async fn main() -> anyhow::Result<()> {
                 dev,
                 reissue_owner_token,
             })
-            .await
+            .await?;
         }
-        Command::Backup { output } => run_backup(data_dir, output).await,
-        Command::Restore { from } => run_restore(data_dir, from).await,
+        Command::Backup { output } => run_backup(data_dir, output).await?,
+        Command::Restore { from } => run_restore(data_dir, from).await?,
+        Command::Doctor { .. } => unreachable!("doctor returned above"),
     }
+    Ok(ExitCode::SUCCESS)
 }
 
 async fn run_backup(data_dir: PathBuf, output: PathBuf) -> anyhow::Result<()> {

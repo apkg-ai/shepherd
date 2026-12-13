@@ -10,13 +10,16 @@ use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use serde_json::json;
-use shepherd_core::commands::CommandContext;
+use shepherd_core::commands::{CommandContext, IdentityPaths};
 use shepherd_core::model::{
-    Actor, ActorId, ActorKind, ClaimInput, ClaimPhase, Clock, CommandId, EpicCreate, GoalCreate,
+    Actor, ActorId, ClaimInput, ClaimPhase, Clock, CommandId, EpicCreate, GoalCreate,
     ProjectCreate, ProjectId, ReportInput, ReviewPolicy, SessionOutcome, TaskCreate, TaskId,
     TestClock,
 };
-use shepherd_core::storage::{DaemonLock, Store, failpoint, open, testing};
+use shepherd_core::storage::{
+    AesGcmCodec, DaemonLock, FileReplayKeyProvider, Store, StoreOptions, failpoint, maintenance,
+    open, testing,
+};
 use uuid::Uuid;
 
 const CHILD_DIR: &str = "SHEPHERD_CRASH_CHILD_DIR";
@@ -65,9 +68,17 @@ struct Before {
     events: i64,
 }
 
+// Production's codec and key file, so doctor can check the replies it sealed.
+fn options(dir: &Path, clock: Arc<TestClock>) -> StoreOptions {
+    let key = FileReplayKeyProvider::load(&IdentityPaths::new(dir).replay_key()).unwrap();
+    StoreOptions {
+        codec: Arc::new(AesGcmCodec::new(Arc::new(key))),
+        ..testing::store_options(dir, "shepherd.db", clock)
+    }
+}
+
 async fn open_at(dir: &Path, now: DateTime<Utc>) -> Store {
-    let clock = Arc::new(TestClock::new(now));
-    open(testing::store_options(dir, "shepherd.db", clock))
+    open(options(dir, Arc::new(TestClock::new(now))))
         .await
         .expect("the database reopens and passes its startup checks")
 }
@@ -95,10 +106,10 @@ fn failed_report() -> ReportInput {
 /// An owner holding an execute claim on one task, written to `dir`.
 async fn seed(dir: &Path) -> (Fixture, Before) {
     let clock = testing::test_clock();
-    let store = open(testing::store_options(dir, "shepherd.db", clock.clone()))
-        .await
-        .unwrap();
-    let owner = testing::seed_actor(&store, ActorKind::Human, "owner").await;
+    let paths = IdentityPaths::new(dir);
+    FileReplayKeyProvider::provision(&paths.replay_key()).unwrap();
+    let store = open(options(dir, clock.clone())).await.unwrap();
+    let owner = store.ensure_owner(&paths).await.unwrap().actor;
     let fresh = |clock: &TestClock| {
         clock.advance(TimeDelta::milliseconds(2));
         ctx(&owner, clock.now(), Uuid::now_v7(), None)
@@ -228,9 +239,19 @@ async fn crash_child() {
     panic!("the failpoint pauses forever, but the report returned {outcome:?}");
 }
 
+/// What a restart after the kill finds.
+struct Restart {
+    _dir: tempfile::TempDir,
+    f: Fixture,
+    before: Before,
+    store: Store,
+    /// Claims doctor sees past their lease a day later.
+    expired: Vec<String>,
+}
+
 /// Seeds, runs the report in a child process, kills it with SIGKILL once it
-/// pauses at `point`, and reopens the database.
-async fn kill_at(point: u8) -> (tempfile::TempDir, Fixture, Before, Store) {
+/// pauses at `point`, runs doctor, and reopens the database.
+async fn kill_at(point: u8) -> Restart {
     let dir = tempfile::tempdir().unwrap();
     let (fixture, before) = seed(dir.path()).await;
     let mut child = Command::new(std::env::current_exe().unwrap())
@@ -265,13 +286,26 @@ async fn kill_at(point: u8) -> (tempfile::TempDir, Fixture, Before, Store) {
 
     // The kernel drops a dead process's advisory lock, so the next daemon starts.
     drop(DaemonLock::acquire(&dir.path().join("daemon.lock")).expect("the lock is free"));
-    let store = open_at(dir.path(), fixture.now).await;
-    let pages: String = sqlx::query_scalar("PRAGMA integrity_check")
-        .fetch_one(store.pool())
+    // Before the reopen checkpoints it: doctor must read the dead process's WAL.
+    let report = maintenance::doctor(dir.path(), fixture.now + TimeDelta::days(1))
         .await
         .unwrap();
-    assert_eq!(pages, "ok");
-    (dir, fixture, before, store)
+    assert!(report.passed(), "{:?}", report.issues);
+    let expired = report
+        .expired_claims
+        .unwrap()
+        .claims
+        .into_iter()
+        .map(|claim| claim.id)
+        .collect();
+    let store = open_at(dir.path(), fixture.now).await;
+    Restart {
+        _dir: dir,
+        f: fixture,
+        before,
+        store,
+        expired,
+    }
 }
 
 async fn count(store: &Store, sql: &'static str) -> i64 {
@@ -324,8 +358,15 @@ async fn retry(store: &Store, f: &Fixture) -> (bool, Uuid) {
 }
 
 async fn assert_nothing_landed(point: u8) {
-    let (_dir, f, before, store) = kill_at(point).await;
+    let Restart {
+        f,
+        before,
+        store,
+        expired,
+        ..
+    } = kill_at(point).await;
     assert_eq!(claim_status(&store, f.claim).await, "active");
+    assert_eq!(expired, [f.claim.to_string()], "the sweeper will close it");
     assert_eq!(count(&store, "SELECT count(*) FROM sessions").await, 0);
     assert_eq!(stored_replies(&store, f.key).await, 0);
     assert_eq!(task_revision(&store, f.task).await, before.task_revision);
@@ -367,8 +408,18 @@ async fn killed_after_event_insert_restarts_with_no_report() {
 // The reply was lost with the process: the committed report replays.
 #[tokio::test]
 async fn killed_after_commit_restarts_with_the_whole_report() {
-    let (_dir, f, before, store) = kill_at(failpoint::AFTER_COMMIT).await;
+    let Restart {
+        f,
+        before,
+        store,
+        expired,
+        ..
+    } = kill_at(failpoint::AFTER_COMMIT).await;
     assert_eq!(claim_status(&store, f.claim).await, "reported");
+    assert!(
+        expired.is_empty(),
+        "doctor reads the committed WAL: {expired:?}"
+    );
     assert_eq!(stored_replies(&store, f.key).await, 1);
     assert_eq!(
         task_revision(&store, f.task).await,

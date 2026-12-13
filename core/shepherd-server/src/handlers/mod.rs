@@ -37,7 +37,7 @@ impl SystemApi for AppState {
         match self.service.as_ref() {
             ServiceState::Diagnostic { .. } => unavailable(
                 "integrity_failure",
-                "the daemon is in diagnostic-only mode; see its log",
+                "the daemon is in diagnostic-only mode; see its log, or stop it and run `shepherd-server doctor`",
             ),
             ServiceState::Normal(store) if store.ping().await.is_err() => {
                 unavailable("storage_busy", "the database did not answer")

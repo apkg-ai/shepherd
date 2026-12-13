@@ -11,7 +11,7 @@ pub(crate) use key::replay_key_issue;
 // Page and foreign-key checks list at most 100 findings each: enough to act
 // on without an unbounded report. A startup failure names the first few.
 const SUMMARIZED: usize = 5;
-const RESTORE: &str = "restore a backup with `shepherd-server restore --from <dir>`";
+pub(crate) const RESTORE: &str = "restore a backup with `shepherd-server restore --from <dir>`";
 
 /// One integrity finding, naming the resource when the check can.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -116,15 +116,17 @@ async fn foreign_key_issues(
     conn: &mut SqliteConnection,
 ) -> Result<Vec<IntegrityIssue>, StorageError> {
     // One pass: the window count reports the total beyond the listed rows.
-    let violations: Vec<(String, Option<i64>, String, i64)> = sqlx::query_as(
-        "SELECT \"table\", \"rowid\", parent, count(*) OVER () \
-         FROM pragma_foreign_key_check LIMIT 100",
+    let violations: Vec<(String, Option<i64>, String, String, i64)> = sqlx::query_as(
+        "SELECT fk.\"table\", fk.\"rowid\", fk.parent, \
+         (SELECT group_concat(\"from\", ', ') FROM pragma_foreign_key_list(fk.\"table\") \
+          WHERE id = fk.fkid), \
+         count(*) OVER () FROM pragma_foreign_key_check AS fk LIMIT 100",
     )
     .fetch_all(&mut *conn)
     .await?;
-    let total = violations.first().map_or(0, |row| row.3);
+    let total = violations.first().map_or(0, |row| row.4);
     let mut issues = Vec::with_capacity(violations.len());
-    for (table, rowid, parent, _) in violations {
+    for (table, rowid, parent, columns, _) in violations {
         let id = match rowid {
             Some(rowid) => Some(resource_id(conn, &table, rowid).await?),
             None => None,
@@ -133,7 +135,7 @@ async fn foreign_key_issues(
             check: "foreign_key",
             table: Some(table),
             id,
-            detail: format!("references a missing {parent} row"),
+            detail: format!("{columns} references a missing {parent} row"),
             action: RESTORE,
         });
     }

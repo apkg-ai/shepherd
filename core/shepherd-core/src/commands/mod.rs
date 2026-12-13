@@ -11,6 +11,7 @@ mod reviews;
 pub use content::DocumentListFilters;
 pub(crate) use content::revision_row;
 pub use identity::IdentityPaths;
+pub(crate) use identity::live_owner_credential;
 
 use std::future::Future;
 use std::pin::Pin;

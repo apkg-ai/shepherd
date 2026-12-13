@@ -1,5 +1,5 @@
 mod connect;
-mod integrity;
+pub mod integrity;
 pub mod maintenance;
 #[cfg(any(test, feature = "test-support"))]
 pub mod rows;
@@ -7,8 +7,8 @@ pub mod rows;
 pub(crate) mod rows;
 mod transaction;
 
-pub(crate) use connect::migrator;
 pub use connect::{APPLICATION_ID, EXPORT_VERSION, SCHEMA_VERSION, StoreOptions, open};
+pub(crate) use connect::{HeaderProbe, migrator, probe_header};
 pub use transaction::{
     AesGcmCodec, DaemonLock, FileReplayKeyProvider, TxFuture, verify_secret_file_mode,
     write_secret_file,

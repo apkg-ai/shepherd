@@ -55,7 +55,7 @@ async fn a_dangling_reference_names_the_row_by_its_id() {
     assert_eq!(issues[0].id.as_deref(), Some("goal-7"));
     assert_eq!(
         issues[0].render(),
-        "foreign key: goals goal-7 references a missing projects row"
+        "foreign key: goals goal-7 project_id references a missing projects row"
     );
 }
 

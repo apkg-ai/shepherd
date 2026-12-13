@@ -263,14 +263,14 @@ fn is_mvp_path(db_path: &Path, configured: Option<&Path>) -> bool {
     }
 }
 
-enum HeaderProbe {
+pub(crate) enum HeaderProbe {
     Missing,
     Empty,
     NotSqlite,
     Sqlite { application_id: i64 },
 }
 
-fn probe_header(path: &Path) -> Result<HeaderProbe, StorageError> {
+pub(crate) fn probe_header(path: &Path) -> Result<HeaderProbe, StorageError> {
     let mut file = match std::fs::File::open(path) {
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             return Ok(HeaderProbe::Missing);
