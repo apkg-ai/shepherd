@@ -134,8 +134,8 @@ pub fn lease(grant: &Value) -> (&'static str, String) {
     )
 }
 
-/// A daemon process whose output is drained, so its per-request log lines
-/// never fill the pipe and stall it.
+/// A daemon process whose output is collected whole: an unread pipe would
+/// make the daemon drop log lines.
 pub struct Process {
     pub child: KillOnDrop,
     pub output: Arc<Mutex<String>>,

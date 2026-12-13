@@ -1,13 +1,15 @@
 mod common;
 
 use std::io::Write;
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::http::{Method, StatusCode, header};
 use serde_json::{Value, json};
-use shepherd_server::logging::JsonLogger;
+use shepherd_server::logging::{JsonLogger, LogQueue};
 
-use common::{capture_logs, world};
+use common::{Capture, capture_logs, world};
 
 const ORIGIN: &str = "http://127.0.0.1:7437";
 const DOCUMENT_TEXT: &str = "sentinel-document-text-4f1c";
@@ -211,4 +213,74 @@ fn each_event_reaches_the_stream_in_one_write() {
         tracing::warn!(code = "storage_busy", "claim sweep failed");
     });
     assert_eq!(writes.0.lock().unwrap().len(), 2);
+}
+
+/// Holds its first write until released, after saying it got there.
+struct Stalled {
+    entered: Option<Sender<()>>,
+    release: Receiver<()>,
+    out: Capture,
+}
+
+impl Write for Stalled {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if let Some(entered) = self.entered.take() {
+            entered.send(()).unwrap();
+            let _ = self.release.recv();
+        }
+        self.out.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_stalled_log_stream_drops_and_counts_lines_instead_of_blocking() {
+    let (entered, reached) = mpsc::channel();
+    let (release, released) = mpsc::channel();
+    let out = Capture::default();
+    let stream = Stalled {
+        entered: Some(entered),
+        release: released,
+        out: out.clone(),
+    };
+    let queue = LogQueue::spawn(stream, 2).unwrap();
+    let logger = JsonLogger::new(queue.clone(), tracing::Level::INFO);
+    let (logged, finished) = mpsc::channel();
+    std::thread::spawn(move || {
+        tracing::subscriber::with_default(logger, || {
+            tracing::info!(n = 0_u64, "queued");
+            reached.recv().unwrap();
+            for n in 1..10_u64 {
+                tracing::info!(n, "queued");
+            }
+        });
+        logged.send(()).unwrap();
+    });
+    finished
+        .recv_timeout(Duration::from_secs(5))
+        .expect("logging waited for the stalled stream");
+    assert!(!queue.flush_within(Duration::from_millis(100)));
+
+    release.send(()).unwrap();
+    assert!(queue.flush_within(Duration::from_secs(5)));
+    let written: Vec<(Value, Value)> = out
+        .lines()
+        .iter()
+        .map(|line| (line["n"].clone(), line["dropped"].clone()))
+        .collect();
+    // Line 0 is held by the writer, 1 and 2 fill the queue, 3 to 9 are dropped.
+    assert_eq!(
+        written,
+        [
+            (json!(0), Value::Null),
+            (Value::Null, json!(7)),
+            (json!(1), Value::Null),
+            (json!(2), Value::Null),
+        ]
+    );
+    assert_eq!(out.lines()[1]["level"], "WARN");
 }
