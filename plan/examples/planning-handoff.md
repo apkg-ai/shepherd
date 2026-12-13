@@ -11,4 +11,4 @@ Reference: Space Game / Playable combat prototype / Targeting / Implement target
 7. Owner/agents finish Combat foundation through required reviews. Cascade marks predecessor done. Targeting task appears in execute work list.
 8. Executor C claims execution; ClaimGrant.context.selected_plan[0].id equals V. Epic becomes active. A newer unselected note must not replace V. This is the cross-session handoff acceptance assertion.
 
-Every mutation uses a different key for a different intent, same key for a retry. The companion workflow.py captures response IDs and runs this scenario with real owner/planner/reviewer/executor token files after implementation.
+Every mutation uses a different key for a different intent, same key for a retry. [tests/v1-agent-workflow.ts](../../tests/v1-agent-workflow.ts) runs this scenario live with separate owner, planner, reviewer and executor token files.

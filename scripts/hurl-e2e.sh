@@ -60,7 +60,8 @@ while IFS= read -r f; do
     FAIL=$((FAIL + 1))
     echo "hurl-e2e: FAIL — $name"
   fi
-done < <(find "$ROOT/tests/hurl" -name '*.hurl' | sort)
+# 10-v1-agent-handoff.hurl needs agent tokens; scripts/v1-agent-handoff-e2e.sh runs it.
+done < <(find "$ROOT/tests/hurl" -name '*.hurl' ! -name '10-v1-agent-handoff.hurl' | sort)
 
 echo ""
 echo "hurl-e2e: $PASS passed, $FAIL failed"
