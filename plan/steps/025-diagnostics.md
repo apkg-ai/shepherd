@@ -66,7 +66,7 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Implementation handoff record
 
-Branch `v1-025-diagnostics`: `313a078` (bounded stop, stalled streams), `7d4da75` (health 503), `11e7f55` (request codes and storage causes in logs), `93834c7` (integrity findings by resource id, replay-key check), `c7543ab` (`doctor`), then the docs and this record.
+Branch `v1-025-diagnostics`: `313a078` (bounded stop, stalled streams), `7d4da75` (health 503), `11e7f55` (request codes and storage causes in logs), `93834c7` (integrity findings by resource id, replay-key check), `c7543ab` (`doctor`), `7c2b112` (docs and this record), `248b33f` (CI: the crash tests' data directory was dropped early), `beddeab` (core) and `a719d7b` (server) for CodeRabbit's review of #125 and the pre-push review, then this update.
 
 Defects found in review and fixed:
 
@@ -106,6 +106,23 @@ Mutation checks, each restored afterwards:
 | doctor always opening `immutable` | after-commit crash test (it skips the WAL) |
 | map-order `find_cycle` | determinism test |
 
+Review fixes (CodeRabbit on #125), each with a test that fails on the previous code:
+
+- Doctor reads in sections: a section that fails, other than on a busy database, becomes a finding, and table reads stop after page damage (`damaged_pages_still_get_a_report`; before, a malformed page discarded the whole report).
+- Expired claims take `project_id` from `tasks`, so a database awaiting migrations gets its report (`a_database_awaiting_migrations_still_gets_its_report`; before, "no such column").
+- An owner token that is not text, or a replay key that cannot be read, is a finding (`an_owner_token_that_is_not_text_is_reported_as_a_finding`, `replay_key_problems_are_each_named`).
+- A missing baseline table is a finding, so startup enters diagnostic mode instead of failing on "no such table" (`a_missing_table_is_a_finding_and_fails_the_startup_check`).
+- A stored reply whose actor or key is not a UUID is reported as that row, not as a wrong replay key (`a_malformed_stored_reply_is_not_blamed_on_the_key`).
+- A streamed body ends cleanly only after the writer's abort side settles, closing a race where an abort was lost between two polls (`the_end_of_the_chunks_waits_for_the_abort_side`).
+- A failed health ping logs its sanitized cause (`health_fails_once_the_database_stops_answering`).
+- The shutdown test's child is killed and reaped on any panic; a forced timeout left no process.
+
+Pre-push review of those fixes, same rule:
+
+- Startup checks the replay key before migrating, so a wrong key leaves the database as its release left it (`a_mismatched_replay_key_is_refused_before_any_migration`; before, all 10 migrations ran first).
+- `serve_until_stopped` owns `daemon.lock`: released once the store closes, held until exit when open work was abandoned, so no restore or second daemon opens the database under a live writer (`a_clean_stop_releases_the_lock_when_it_returns`, and `shutdown_child` asserts the lock is still held).
+- With unreadable tables, doctor still checks the credential files: replay-key presence, mode and length, owner-token mode and encoding (`damaged_pages_still_get_a_report`, `unreadable_credential_rows_still_get_their_files_checked`).
+
 Commands and results (`core/` unless noted):
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace --doc`: exit 0.
@@ -126,7 +143,8 @@ Commands and results (`core/` unless noted):
 Deviations and limitations:
 
 - Doctor's inspection lives in `shepherd-core/src/storage/maintenance/doctor/`, next to backup and restore whose lock and files it shares. The server's `diagnostics.rs` renders it and sets the exit code.
-- Doctor takes `daemon.lock`, so it creates that file in an existing directory; it writes nothing else. It opens the database `immutable` only when no WAL exists, so it leaves no sidecars and still reads committed WAL frames after a crash.
+- Doctor takes `daemon.lock`, so it creates that file in an existing directory, and never writes the database or its WAL. It opens the database `immutable` only when no WAL exists, leaving no other file; with a WAL it still reads the committed frames a crash left, and SQLite may create or update `shepherd.db-shm`.
+- A command still running when the 10 s drain ends is not cancelled: it may commit while the pool closes, within the 5 s bound. Only one still open at exit is rolled back.
 - Failpoints, including the pause mode the crash tests use, compile only under `test-support`; the release binary has none.
 
 Follow-ups, not in this step:
