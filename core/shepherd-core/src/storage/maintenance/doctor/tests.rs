@@ -3,11 +3,13 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use sqlx::migrate::Migrator;
+
 use super::*;
 use crate::commands::CommandContext;
 use crate::model::{Clock, CommandId, ProjectCreate};
 use crate::storage::testing::test_clock;
-use crate::storage::{AesGcmCodec, FileReplayKeyProvider, StoreOptions, open};
+use crate::storage::{AesGcmCodec, FileReplayKeyProvider, StoreOptions, migrator, open};
 
 /// A stopped daemon's data directory: provisioned key, owner token, and one
 /// sealed reply for the key check to open.
@@ -136,6 +138,16 @@ async fn replay_key_problems_are_each_named() {
 
     fs::remove_file(&key).unwrap();
     assert_eq!(checks(&run(&install.data).await), ["replay_key"]);
+
+    fs::create_dir(&key).unwrap();
+    fs::set_permissions(&key, fs::Permissions::from_mode(0o700)).unwrap();
+    let report = run(&install.data).await;
+    assert_eq!(checks(&report), ["replay_key"]);
+    assert!(
+        report.issues[0].detail.contains("cannot be read"),
+        "{:?}",
+        report.issues
+    );
 }
 
 #[tokio::test]
@@ -150,6 +162,116 @@ async fn a_foreign_owner_token_is_reported_without_its_contents() {
     assert!(report.issues[0].action.contains("--reissue-owner-token"));
     let rendered = serde_json::to_string(&report).unwrap();
     assert!(!rendered.contains(foreign), "{rendered}");
+}
+
+#[tokio::test]
+async fn an_owner_token_that_is_not_text_is_reported_as_a_finding() {
+    let install = install().await;
+    let token = IdentityPaths::new(&install.data).owner_token();
+    crate::storage::write_secret_file(&token, &[0xff, 0xfe, 0x00]).unwrap();
+
+    let report = run(&install.data).await;
+    assert_eq!(checks(&report), ["owner_token"]);
+    assert!(report.issues[0].detail.ends_with("is not text"));
+}
+
+// An upgraded binary meets a database whose columns predate later migrations.
+#[tokio::test]
+async fn a_database_awaiting_migrations_still_gets_its_report() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir(&data).unwrap();
+    fs::set_permissions(&data, fs::Permissions::from_mode(0o700)).unwrap();
+    FileReplayKeyProvider::provision(&IdentityPaths::new(&data).replay_key()).unwrap();
+    let all = migrator();
+    let before_claims_scope = all
+        .iter()
+        .position(|migration| migration.description == "claims_project_scope")
+        .unwrap();
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            SqliteConnectOptions::new()
+                .filename(data.join(DB_FILE))
+                .create_if_missing(true),
+        )
+        .await
+        .unwrap();
+    Migrator::with_migrations(all.iter().take(before_claims_scope).cloned().collect())
+        .run(&pool)
+        .await
+        .unwrap();
+    pool.close().await;
+
+    let report = run(&data).await;
+    assert!(report.passed(), "{:?}", report.issues);
+    let pending = &report.schema.as_ref().unwrap().migrations_pending;
+    assert_eq!(pending.len(), all.iter().count() - before_claims_scope);
+    assert_eq!(report.expired_claims.as_ref().unwrap().count, 0);
+}
+
+// Reading a table through a damaged page fails: the report must survive it.
+#[tokio::test]
+async fn damaged_pages_still_get_a_report() {
+    let install = install().await;
+    let db = install.data.join(DB_FILE);
+    let mut conn =
+        sqlx::ConnectOptions::connect(&SqliteConnectOptions::new().filename(&db).read_only(true))
+            .await
+            .unwrap();
+    let root: i64 = sqlx::query_scalar("SELECT rootpage FROM sqlite_master WHERE name = 'actors'")
+        .fetch_one(&mut conn)
+        .await
+        .unwrap();
+    let page_size: i64 = sqlx::query_scalar("PRAGMA page_size")
+        .fetch_one(&mut conn)
+        .await
+        .unwrap();
+    sqlx::Connection::close(conn).await.unwrap();
+    let mut bytes = fs::read(&db).unwrap();
+    let page = usize::try_from((root - 1) * page_size).unwrap();
+    assert_eq!(bytes[page], 0x0d, "actors fits one table leaf page");
+    // The first cell pointer follows the 8-byte leaf header; aim it off the page.
+    bytes[page + 8..page + 10].copy_from_slice(&[0xff, 0xf0]);
+    fs::write(&db, bytes).unwrap();
+    let key = IdentityPaths::new(&install.data).replay_key();
+    fs::set_permissions(&key, fs::Permissions::from_mode(0o644)).unwrap();
+
+    let report = run(&install.data).await;
+    assert_eq!(report.status, "fail");
+    let (pages, files): (Vec<_>, Vec<_>) = report
+        .issues
+        .iter()
+        .partition(|issue| issue.check == "page_check");
+    assert!(!pages.is_empty(), "{:?}", report.issues);
+    let files: Vec<_> = files.iter().map(|issue| issue.check).collect();
+    assert_eq!(files, ["replay_key"], "the files are still checked");
+    assert!(report.schema.is_none(), "no table is read through damage");
+}
+
+#[tokio::test]
+async fn unreadable_credential_rows_still_get_their_files_checked() {
+    let install = install().await;
+    let mut conn = sqlx::ConnectOptions::connect(
+        &SqliteConnectOptions::new().filename(install.data.join(DB_FILE)),
+    )
+    .await
+    .unwrap();
+    sqlx::query("DROP TABLE credentials")
+        .execute(&mut conn)
+        .await
+        .unwrap();
+    sqlx::Connection::close(conn).await.unwrap();
+    let key = IdentityPaths::new(&install.data).replay_key();
+    fs::set_permissions(&key, fs::Permissions::from_mode(0o644)).unwrap();
+
+    let report = run(&install.data).await;
+    assert_eq!(
+        checks(&report),
+        ["missing_table", "credentials", "replay_key"],
+        "{:?}",
+        report.issues
+    );
 }
 
 #[tokio::test]

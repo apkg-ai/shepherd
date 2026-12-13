@@ -172,3 +172,52 @@ async fn the_replay_key_must_open_the_newest_stored_reply() {
         .expect("a foreign key cannot open the reply");
     assert_eq!(issue.check, "replay_key");
 }
+
+// A dropped table leaves page and foreign-key checks clean: startup must
+// still refuse it as damage, not fail later on "no such table".
+#[tokio::test]
+async fn a_missing_table_is_a_finding_and_fails_the_startup_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir).await;
+    let mut conn = unchecked(&store).await;
+    run(&mut conn, "DROP TABLE command_lock").await;
+
+    let issues = inspect(&mut conn, PageCheck::Quick).await.unwrap();
+    let rendered: Vec<String> = issues.iter().map(IntegrityIssue::render).collect();
+    assert_eq!(
+        rendered,
+        ["missing table: command_lock is absent; every v1 database has it"]
+    );
+    let Err(StorageError::Integrity(reason)) = check_database(&mut conn, PageCheck::Quick).await
+    else {
+        panic!("a missing table fails the startup check");
+    };
+    assert!(reason.contains("missing table: command_lock"), "{reason}");
+}
+
+#[tokio::test]
+async fn a_malformed_stored_reply_is_not_blamed_on_the_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store(&dir).await;
+    let actor = seed_actor(&store, ActorKind::Human, "owner").await;
+    sqlx::query(
+        "INSERT INTO idempotency (actor_id, key, command_id, request_hash, response_status, \
+         response_ciphertext, nonce, created_at, expires_at) \
+         VALUES (?1, 'not-a-uuid', 'c', 'hash', 201, x'00', x'00', 'x', 'y')",
+    )
+    .bind(actor.id.to_string())
+    .execute(store.pool())
+    .await
+    .unwrap();
+
+    let mut conn = store.pool().acquire().await.unwrap();
+    let issue = replay_key_issue(&mut conn, &codec(3))
+        .await
+        .unwrap()
+        .expect("the damaged row is reported");
+    assert_eq!(
+        (issue.check, issue.table.as_deref(), issue.action),
+        ("stored_reply", Some("idempotency"), RESTORE)
+    );
+    assert!(issue.id.unwrap().starts_with("rowid "));
+}

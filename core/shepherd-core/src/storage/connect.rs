@@ -199,19 +199,19 @@ async fn initialize(
     if fresh {
         ensure_empty_schema(pool, path).await?;
     } else {
-        // Never migrate a damaged database (plan/13 startup checks).
-        check_database(&mut *pool.acquire().await?, PageCheck::Quick).await?;
+        // Never migrate a damaged database (plan/13 startup checks), nor one
+        // whose records this key cannot open (plan/12); both read baseline tables.
+        let mut conn = pool.acquire().await?;
+        check_database(&mut conn, PageCheck::Quick).await?;
+        if let Some(issue) = replay_key_issue(&mut conn, codec).await? {
+            return Err(StorageError::Integrity(summarize(&[issue])));
+        }
     }
     migrator().run(pool).await?;
     if fresh {
         checkpoint_identity(pool, path).await?;
     }
-    verify_identity(pool).await?;
-    // plan/12: a key that cannot open this database's records is never used.
-    match replay_key_issue(&mut *pool.acquire().await?, codec).await? {
-        Some(issue) => Err(StorageError::Integrity(summarize(&[issue]))),
-        None => Ok(()),
-    }
+    verify_identity(pool).await
 }
 
 // A file appearing between the header probe and this write must not receive the baseline.

@@ -43,8 +43,8 @@ pub struct Schema {
 
 pub(super) async fn schema(
     pool: &SqlitePool,
-    issues: &mut Vec<IntegrityIssue>,
-) -> Result<Schema, StorageError> {
+) -> Result<(Schema, Vec<IntegrityIssue>), StorageError> {
+    let mut issues = Vec::new();
     let application_id: i64 = sqlx::query_scalar("PRAGMA application_id")
         .fetch_one(pool)
         .await?;
@@ -83,14 +83,15 @@ pub(super) async fn schema(
         .map(|known| known.version)
         .filter(|version| !applied.iter().any(|(applied, ..)| applied == version))
         .collect();
-    Ok(Schema {
+    let schema = Schema {
         application_id,
         version: meta.as_ref().map(|(version, _)| *version),
         export_version: meta.map(|(_, export)| export),
         migrations_applied: applied.len(),
         migrations_known: migrator.iter().count(),
         migrations_pending: pending,
-    })
+    };
+    Ok((schema, issues))
 }
 
 #[derive(Debug, Serialize)]
@@ -124,35 +125,51 @@ pub(super) async fn sizes(pool: &SqlitePool, db_path: &Path) -> Result<Sizes, St
 pub(super) async fn credentials(
     pool: &SqlitePool,
     identity: &IdentityPaths,
-    issues: &mut Vec<IntegrityIssue>,
-) -> Result<(), StorageError> {
+) -> Result<Vec<IntegrityIssue>, StorageError> {
+    let mut issues = Vec::new();
     if let Some(problem) = owner_token_problem(pool, &identity.owner_token()).await? {
         issues.push(issue("owner_token", problem, REISSUE));
     }
-    let key_path = identity.replay_key();
-    if !key_path.exists() {
-        issues.push(issue(
-            "replay_key",
-            format!("{} is missing", key_path.display()),
-            RESTORE_KEY,
-        ));
-        return Ok(());
-    }
-    if let Err(StorageError::CredentialFile(problem)) = verify_secret_file_mode(&key_path) {
-        issues.push(issue("replay_key", problem, CHMOD_KEY));
-        return Ok(());
-    }
-    let provider = match FileReplayKeyProvider::load(&key_path) {
-        Ok(provider) => provider,
-        Err(StorageError::CredentialFile(problem)) => {
-            issues.push(issue("replay_key", problem, RESTORE_KEY));
-            return Ok(());
+    match replay_key_file(&identity.replay_key()) {
+        Ok(provider) => {
+            let codec = AesGcmCodec::new(Arc::new(provider));
+            issues.extend(replay_key_issue(&mut *pool.acquire().await?, &codec).await?);
         }
-        Err(err) => return Err(err),
-    };
-    let codec = AesGcmCodec::new(Arc::new(provider));
-    issues.extend(replay_key_issue(&mut *pool.acquire().await?, &codec).await?);
-    Ok(())
+        Err(problem) => issues.push(problem),
+    }
+    Ok(issues)
+}
+
+/// What the files alone show, for when the tables cannot be read: whether a
+/// missing owner token matters, and whether the key opens, need the tables.
+pub(super) fn credential_files(identity: &IdentityPaths) -> Vec<IntegrityIssue> {
+    let mut issues = Vec::new();
+    let token_path = identity.owner_token();
+    if token_path.exists()
+        && let Err(problem) = read_owner_token(&token_path)
+    {
+        issues.push(issue("owner_token", problem, REISSUE));
+    }
+    issues.extend(replay_key_file(&identity.replay_key()).err());
+    issues
+}
+
+fn replay_key_file(key_path: &Path) -> Result<FileReplayKeyProvider, IntegrityIssue> {
+    if !key_path.exists() {
+        let missing = format!("{} is missing", key_path.display());
+        return Err(issue("replay_key", missing, RESTORE_KEY));
+    }
+    if let Err(StorageError::CredentialFile(problem)) = verify_secret_file_mode(key_path) {
+        return Err(issue("replay_key", problem, CHMOD_KEY));
+    }
+    FileReplayKeyProvider::load(key_path).map_err(|err| {
+        let problem = match err {
+            StorageError::CredentialFile(problem) => problem,
+            StorageError::Io(err) => unreadable(key_path, &err),
+            other => other.to_string(),
+        };
+        issue("replay_key", problem, RESTORE_KEY)
+    })
 }
 
 async fn owner_token_problem(
@@ -176,11 +193,10 @@ async fn owner_token_problem(
             token_path.display()
         )));
     }
-    if let Err(StorageError::CredentialFile(problem)) = verify_secret_file_mode(token_path) {
-        return Ok(Some(problem));
-    }
-    let contents = std::fs::read_to_string(token_path)?;
-    let token = SecretString::new(contents.trim_end().to_string());
+    let token = match read_owner_token(token_path) {
+        Ok(token) => token,
+        Err(problem) => return Ok(Some(problem)),
+    };
     if digest_matches(&token_digest(&token), &stored_hash) {
         return Ok(None);
     }
@@ -188,6 +204,21 @@ async fn owner_token_problem(
         "{} does not match the stored owner credential",
         token_path.display()
     )))
+}
+
+fn read_owner_token(token_path: &Path) -> Result<SecretString, String> {
+    if let Err(StorageError::CredentialFile(problem)) = verify_secret_file_mode(token_path) {
+        return Err(problem);
+    }
+    match std::fs::read(token_path).map(String::from_utf8) {
+        Ok(Ok(contents)) => Ok(SecretString::new(contents.trim_end().to_string())),
+        Ok(Err(_)) => Err(format!("{} is not text", token_path.display())),
+        Err(err) => Err(unreadable(token_path, &err)),
+    }
+}
+
+fn unreadable(path: &Path, err: &std::io::Error) -> String {
+    format!("{} cannot be read ({:?})", path.display(), err.kind())
 }
 
 #[derive(Debug, Serialize)]
@@ -209,9 +240,11 @@ pub(super) async fn expired_claims(
     pool: &SqlitePool,
     now: DateTime<Utc>,
 ) -> Result<ExpiredClaims, StorageError> {
+    // Project from the task: claims.project_id arrives in a later migration.
     let rows: Vec<(String, String, String, String, i64)> = sqlx::query_as(
-        "SELECT id, task_id, project_id, expires_at, count(*) OVER () FROM claims \
-         WHERE status = 'active' AND expires_at <= ?1 ORDER BY expires_at LIMIT 100",
+        "SELECT c.id, c.task_id, t.project_id, c.expires_at, count(*) OVER () \
+         FROM claims c JOIN tasks t ON t.id = c.task_id \
+         WHERE c.status = 'active' AND c.expires_at <= ?1 ORDER BY c.expires_at LIMIT 100",
     )
     .bind(format_ts(&now))
     .fetch_all(pool)

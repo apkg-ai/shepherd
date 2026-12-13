@@ -8,11 +8,13 @@ use std::path::Path;
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
 use super::{DB_FILE, LOCK_FILE, journal};
 use crate::commands::IdentityPaths;
-use crate::storage::integrity::{IntegrityIssue, PageCheck, inspect};
+use crate::error::DomainError;
+use crate::storage::integrity::{IntegrityIssue, PageCheck, RESTORE, inspect};
 use crate::storage::{APPLICATION_ID, DaemonLock, HeaderProbe, StorageError, probe_header};
 
 #[derive(Debug, Serialize)]
@@ -126,20 +128,70 @@ pub async fn doctor(data_dir: &Path, now: DateTime<Utc>) -> Result<DoctorReport,
                 .immutable(!Path::new(&wal).exists()),
         )
         .await?;
-    let inspected = async {
-        report.schema = Some(checks::schema(&pool, &mut report.issues).await?);
-        report.storage = Some(checks::sizes(&pool, &db_path).await?);
-        report
-            .issues
-            .extend(inspect(&mut *pool.acquire().await?, PageCheck::Full).await?);
-        checks::credentials(&pool, &identity, &mut report.issues).await?;
-        report.expired_claims = Some(checks::expired_claims(&pool, now).await?);
-        Ok::<_, StorageError>(())
-    }
-    .await;
+    let inspected = inspect_database(&pool, &db_path, &identity, now, &mut report).await;
     pool.close().await;
     inspected?;
     Ok(report.finish())
+}
+
+/// Pages first: tables cannot be read reliably through damaged ones, so then
+/// only the credential files are checked.
+async fn inspect_database(
+    pool: &SqlitePool,
+    db_path: &Path,
+    identity: &IdentityPaths,
+    now: DateTime<Utc>,
+    report: &mut DoctorReport,
+) -> Result<(), StorageError> {
+    let issues = &mut report.issues;
+    report.storage = readable(issues, "storage", checks::sizes(pool, db_path)).await?;
+    if !pages_intact(pool, issues).await? {
+        issues.extend(checks::credential_files(identity));
+        return Ok(());
+    }
+    if let Some((schema, found)) = readable(issues, "schema", checks::schema(pool)).await? {
+        report.schema = Some(schema);
+        issues.extend(found);
+    }
+    let credentials = checks::credentials(pool, identity);
+    match readable(issues, "credentials", credentials).await? {
+        Some(found) => issues.extend(found),
+        None => issues.extend(checks::credential_files(identity)),
+    }
+    report.expired_claims = readable(issues, "claims", checks::expired_claims(pool, now)).await?;
+    Ok(())
+}
+
+async fn pages_intact(
+    pool: &SqlitePool,
+    issues: &mut Vec<IntegrityIssue>,
+) -> Result<bool, StorageError> {
+    let integrity = async { inspect(&mut *pool.acquire().await?, PageCheck::Full).await };
+    let Some(found) = readable(issues, "integrity", integrity).await? else {
+        return Ok(false);
+    };
+    let intact = !found.iter().any(|issue| issue.check == "page_check");
+    issues.extend(found);
+    Ok(intact)
+}
+
+/// A part that cannot be read becomes a finding, so a damaged database still
+/// gets its report. A busy database aborts instead: a rerun can succeed.
+async fn readable<T>(
+    issues: &mut Vec<IntegrityIssue>,
+    check: &'static str,
+    read: impl Future<Output = Result<T, StorageError>>,
+) -> Result<Option<T>, StorageError> {
+    match read.await {
+        Ok(value) => Ok(Some(value)),
+        Err(err) if err.is_busy() => Err(err),
+        Err(err) => {
+            let cause = DomainError::Storage(err).log_cause().unwrap_or_default();
+            let detail = format!("could not be read: {cause}");
+            issues.push(checks::issue(check, detail, RESTORE));
+            Ok(None)
+        }
+    }
 }
 
 #[cfg(test)]
