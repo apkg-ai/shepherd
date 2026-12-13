@@ -5,6 +5,7 @@ mod calls;
 mod fixtures;
 mod invariants;
 mod model;
+mod races;
 mod soak;
 
 use std::collections::BTreeMap;
