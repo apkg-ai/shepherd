@@ -138,6 +138,13 @@ impl TestRequest {
         self
     }
 
+    /// Replaces the preset Host header.
+    pub fn host(mut self, host: &str) -> Self {
+        let headers = self.builder.headers_mut().unwrap();
+        headers.insert(header::HOST, host.parse().unwrap());
+        self
+    }
+
     pub fn bearer(self, token: &str) -> Self {
         let value = format!("Bearer {token}");
         self.header(header::AUTHORIZATION.as_str(), &value)
