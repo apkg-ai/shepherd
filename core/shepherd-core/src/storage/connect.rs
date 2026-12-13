@@ -132,6 +132,66 @@ pub async fn open(options: StoreOptions) -> Result<Store, StorageError> {
     Ok(Store::new(pool, options.clock, options.codec, staging))
 }
 
+/// Diagnostic-only mode (plan/13): the same file refusals as [`open`], then a
+/// read-only connection with no migration, checkpoint or staging sweep, so
+/// whatever the startup checks found is served as it is and never written.
+pub async fn open_diagnostic(options: StoreOptions) -> Result<Store, StorageError> {
+    let path = &options.db_path;
+    if is_mvp_path(path, options.mvp_db_path.as_deref()) {
+        return Err(StorageError::MvpDatabase { path: path.clone() });
+    }
+    let foreign = || StorageError::ForeignDatabase { path: path.clone() };
+    match probe_header(path)? {
+        HeaderProbe::Sqlite { application_id } if application_id == APPLICATION_ID => {}
+        HeaderProbe::Missing | HeaderProbe::Empty => {
+            return Err(StorageError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("no database at {}", path.display()),
+            )));
+        }
+        HeaderProbe::NotSqlite | HeaderProbe::Sqlite { .. } => return Err(foreign()),
+    }
+    match probe_schema_meta(path).await {
+        SchemaProbe::V1 | SchemaProbe::Unreadable => {}
+        SchemaProbe::Mismatch {
+            version,
+            export_version,
+        } => {
+            return Err(StorageError::SchemaMismatch {
+                version,
+                export_version,
+            });
+        }
+        SchemaProbe::MissingMeta | SchemaProbe::Malformed => return Err(foreign()),
+    }
+    let pool = read_only_pool(path, 8).await?;
+    Ok(Store::new(
+        pool,
+        options.clock,
+        options.codec,
+        staging_dir(path),
+    ))
+}
+
+/// Without a WAL the main file is the whole database and the daemon lock
+/// rules out a writer, so it opens immutable and leaves no sidecars behind.
+pub(crate) async fn read_only_pool(
+    path: &Path,
+    max_connections: u32,
+) -> Result<SqlitePool, StorageError> {
+    let mut wal = path.as_os_str().to_owned();
+    wal.push("-wal");
+    Ok(SqlitePoolOptions::new()
+        .max_connections(max_connections)
+        .connect_with(
+            SqliteConnectOptions::new()
+                .filename(path)
+                .read_only(true)
+                .immutable(!Path::new(&wal).exists()),
+        )
+        .await?)
+}
+
 // Beside the database, so staging competes for the same disk (plan/13: 507).
 fn staging_dir(db_path: &Path) -> PathBuf {
     db_path

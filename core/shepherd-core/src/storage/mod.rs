@@ -7,11 +7,13 @@ pub mod rows;
 pub(crate) mod rows;
 mod transaction;
 
-pub use connect::{APPLICATION_ID, EXPORT_VERSION, SCHEMA_VERSION, StoreOptions, open};
-pub(crate) use connect::{HeaderProbe, migrator, probe_header};
+pub use connect::{
+    APPLICATION_ID, EXPORT_VERSION, SCHEMA_VERSION, StoreOptions, open, open_diagnostic,
+};
+pub(crate) use connect::{HeaderProbe, migrator, probe_header, read_only_pool};
 pub use transaction::{
-    AesGcmCodec, DaemonLock, FileReplayKeyProvider, TxFuture, verify_secret_file_mode,
-    write_secret_file,
+    AesGcmCodec, DaemonLock, FileReplayKeyProvider, TxFuture, UnavailableCodec,
+    verify_secret_file_mode, write_secret_file,
 };
 
 use std::path::PathBuf;
@@ -391,6 +393,38 @@ pub mod testing {
             .await
             .unwrap()
             .into_inner()
+    }
+
+    /// Every row of every table, `quote()`d and sorted: two snapshots are equal
+    /// exactly when the stored content is, whatever the file bytes or WAL.
+    pub async fn table_contents(conn: &mut sqlx::SqliteConnection) -> Vec<(String, Vec<String>)> {
+        let tables: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+                .fetch_all(&mut *conn)
+                .await
+                .unwrap();
+        let mut contents = Vec::new();
+        for table in tables {
+            let columns: Vec<String> =
+                sqlx::query_scalar("SELECT name FROM pragma_table_info(?1) ORDER BY cid")
+                    .bind(&table)
+                    .fetch_all(&mut *conn)
+                    .await
+                    .unwrap();
+            let row = columns
+                .iter()
+                .map(|column| format!("quote(\"{column}\")"))
+                .collect::<Vec<_>>()
+                .join(" || '|' || ");
+            let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "SELECT {row} AS r FROM \"{table}\" ORDER BY r"
+            )))
+            .fetch_all(&mut *conn)
+            .await
+            .unwrap();
+            contents.push((table, rows));
+        }
+        contents
     }
 
     pub fn store_options(dir: &Path, db_name: &str, clock: Arc<TestClock>) -> StoreOptions {

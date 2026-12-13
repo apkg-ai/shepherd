@@ -9,13 +9,14 @@ use std::path::Path;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::SqlitePool;
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
 use super::{DB_FILE, LOCK_FILE, journal};
 use crate::commands::IdentityPaths;
 use crate::error::DomainError;
 use crate::storage::integrity::{IntegrityIssue, PageCheck, RESTORE, inspect};
-use crate::storage::{APPLICATION_ID, DaemonLock, HeaderProbe, StorageError, probe_header};
+use crate::storage::{
+    APPLICATION_ID, DaemonLock, HeaderProbe, StorageError, probe_header, read_only_pool,
+};
 
 #[derive(Debug, Serialize)]
 pub struct DoctorReport {
@@ -114,20 +115,8 @@ pub async fn doctor(data_dir: &Path, now: DateTime<Utc>) -> Result<DoctorReport,
         }
     }
 
-    // Read-only: no migration, checkpoint or repair. Without a WAL the main
-    // file is the whole database and the lock rules out a writer, so it
-    // opens immutable and leaves no -wal/-shm sidecars behind.
-    let mut wal = db_path.as_os_str().to_owned();
-    wal.push("-wal");
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect_with(
-            SqliteConnectOptions::new()
-                .filename(&db_path)
-                .read_only(true)
-                .immutable(!Path::new(&wal).exists()),
-        )
-        .await?;
+    // Read-only: no migration, checkpoint or repair.
+    let pool = read_only_pool(&db_path, 1).await?;
     let inspected = inspect_database(&pool, &db_path, &identity, now, &mut report).await;
     pool.close().await;
     inspected?;
