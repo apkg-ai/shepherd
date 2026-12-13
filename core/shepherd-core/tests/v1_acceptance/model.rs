@@ -25,7 +25,8 @@ pub struct Rng(u64);
 
 impl Rng {
     pub fn new(seed: u64) -> Self {
-        Self(seed | 1)
+        assert_ne!(seed, 0, "xorshift never leaves the zero state");
+        Self(seed)
     }
 
     pub fn next(&mut self) -> u64 {

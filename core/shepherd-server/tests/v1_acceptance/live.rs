@@ -64,7 +64,18 @@ impl Client {
             .nth(1)
             .and_then(|code| code.parse().ok())
             .ok_or_else(|| std::io::Error::other(format!("no status line: {raw:?}")))?;
-        let payload = raw.split_once("\r\n\r\n").map_or("", |(_, rest)| rest);
+        let (head, payload) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
+        let declared = head.lines().find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.eq_ignore_ascii_case("content-length")
+                .then(|| value.trim().parse::<usize>().ok())?
+        });
+        if declared.is_some_and(|length| payload.len() < length) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                format!("reply cut off: {raw:?}"),
+            ));
+        }
         Ok(Reply {
             status,
             body: serde_json::from_str(payload).unwrap_or(Value::Null),

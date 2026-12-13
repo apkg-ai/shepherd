@@ -3,7 +3,7 @@
 // absent, and a same-key retry finishes it exactly once.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -178,19 +178,27 @@ fn a_kill_during_reports_leaves_each_whole_or_absent_and_retries_apply_once() {
         pending.extend(prepared_reports(&live, &board.base, round, &agents));
     }
 
-    // Every agent reports its four tasks while the daemon is killed mid-stream.
+    // Every agent reports its four tasks while the daemon is killed mid-stream;
+    // reports not yet sent at the fifth answer wait for the kill.
     let answered = AtomicUsize::new(0);
+    let killed = AtomicBool::new(false);
     let client = live.client.clone();
     let mut outcomes: Vec<Option<Value>> = Vec::new();
     std::thread::scope(|scope| {
         let workers: Vec<_> = (0..agents.len())
             .map(|i| {
-                let (client, agents, pending, answered) = (&client, &agents, &pending, &answered);
+                let (client, agents, pending, answered, killed) =
+                    (&client, &agents, &pending, &answered, &killed);
                 scope.spawn(move || {
                     pending
                         .iter()
                         .filter(|p| p.agent == i)
                         .map(|p| {
+                            while answered.load(Ordering::SeqCst) >= 5
+                                && !killed.load(Ordering::SeqCst)
+                            {
+                                std::thread::yield_now();
+                            }
                             let reply = client.try_send(
                                 &agents[i].token,
                                 "POST",
@@ -217,6 +225,7 @@ fn a_kill_during_reports_leaves_each_whole_or_absent_and_retries_apply_once() {
             std::thread::yield_now();
         }
         live.kill();
+        killed.store(true, Ordering::SeqCst);
         let mut by_agent: Vec<_> = workers.into_iter().map(|w| w.join().unwrap()).collect();
         for p in &pending {
             outcomes.push(by_agent[p.agent].remove(0));

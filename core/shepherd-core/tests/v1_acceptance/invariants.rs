@@ -116,6 +116,12 @@ const VIOLATIONS: &[(&str, &str)] = &[
          WHERE r.actor_id = s.producer_id AND s.policy = 'agent'",
     ),
     (
+        "done epic with an unfinished required task",
+        "SELECT e.id FROM epics e WHERE e.status = 'done' \
+         AND EXISTS (SELECT 1 FROM tasks t WHERE t.epic_id = e.id \
+              AND t.waiver_actor_id IS NULL AND t.status != 'done')",
+    ),
+    (
         "unblocked accepted epic left open with all required tasks done",
         "SELECT e.id FROM epics e WHERE e.status IN ('open', 'active') \
          AND e.block_actor_id IS NULL AND e.archived = 0 \
@@ -141,18 +147,16 @@ pub async fn violations(
         }
     }
 
-    // A done epic finished its required tasks, or the owner completed it empty or all waived.
+    // Only the owner completes an epic with no required task, empty or all waived.
     for id in ids(
         store,
-        "SELECT e.id FROM epics e WHERE e.status = 'done' AND ( \
-           (SELECT COUNT(*) FROM tasks t WHERE t.epic_id = e.id AND t.waiver_actor_id IS NULL) = 0 \
-           OR EXISTS (SELECT 1 FROM tasks t WHERE t.epic_id = e.id \
-                      AND t.waiver_actor_id IS NULL AND t.status != 'done'))",
+        "SELECT e.id FROM epics e WHERE e.status = 'done' \
+         AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.epic_id = e.id AND t.waiver_actor_id IS NULL)",
     )
     .await
     {
         if !history.explicitly_completed.contains(&id) {
-            found.push(format!("epic done without its required tasks: {id}"));
+            found.push(format!("epic done with no required task: {id}"));
         }
     }
 
