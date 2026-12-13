@@ -8,9 +8,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::live::{
-    Agent, Board, Live, Reply, agent_reviewed_board, agents, execute, finish, if_match, review,
-};
+use crate::live::{Live, Reply, if_match};
+use crate::work::{Agent, Board, agent_reviewed_board, agents, execute, finish, review};
 
 fn items(value: Value) -> Vec<Value> {
     value["items"].as_array().unwrap().clone()

@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::daemon::run_cli;
-use crate::live::{Agent, Live, agent_reviewed_board, agents, exchange, if_match, lease, new_key};
+use crate::live::{Live, exchange, if_match, lease, new_key};
+use crate::work::{Agent, agent_reviewed_board, agents};
 
 fn maintenance(live: &Live, args: &[&str]) {
     let output = run_cli(live.data.path(), live.home.path(), live.home.path(), args);
