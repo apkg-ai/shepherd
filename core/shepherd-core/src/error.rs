@@ -103,6 +103,14 @@ impl DomainError {
             {
                 "insufficient_storage"
             }
+            DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(db)))
+                if matches!(
+                    primary_code(db.as_ref()),
+                    Some(SQLITE_CORRUPT | SQLITE_NOTADB)
+                ) =>
+            {
+                "integrity_failure"
+            }
             DomainError::Storage(_) => "internal_error",
         }
     }
@@ -123,7 +131,9 @@ impl StorageError {
 }
 
 const SQLITE_BUSY: i64 = 5;
+const SQLITE_CORRUPT: i64 = 11;
 const SQLITE_FULL: i64 = 13;
+const SQLITE_NOTADB: i64 = 26;
 
 // SqliteError::code() renders sqlite3_extended_errcode as a string (sqlx-sqlite 0.9);
 // the primary result code is its low byte.

@@ -578,10 +578,12 @@ async fn problems_carry_request_id_and_responses_carry_security_headers() {
 
 // ── Diagnostic-only mode ────────────────────────────────────────────────
 
+// A diagnostic daemon that cannot even read its database answers nothing else.
 #[tokio::test]
-async fn missing_replay_key_enters_diagnostic_only_mode() {
+async fn a_diagnostic_daemon_without_a_store_refuses_every_call() {
     let state = AppState::diagnostic(
-        "replay key /tmp/replay-key is missing".to_string(),
+        "replay key /tmp/replay-key is missing; the database cannot be read either".to_string(),
+        None,
         AuthConfig::new(7437, false),
     );
     let app = shepherd_server::router(state, "does-not-exist");

@@ -114,6 +114,20 @@ impl IdempotencyCodec for AesGcmCodec {
     }
 }
 
+/// Stands in for a missing replay key in diagnostic-only mode: nothing can be
+/// sealed, and no stored seal opens.
+pub struct UnavailableCodec;
+
+impl IdempotencyCodec for UnavailableCodec {
+    fn seal_bytes(&self, _aad: &[u8], _plaintext: &[u8]) -> Result<SealedResponse, StorageError> {
+        Err(StorageError::Codec("the replay key is missing".into()))
+    }
+
+    fn open_bytes(&self, _aad: &[u8], _sealed: &SealedResponse) -> Result<Vec<u8>, StorageError> {
+        Err(StorageError::Codec("the replay key is missing".into()))
+    }
+}
+
 /// Loads `<data-dir>/replay-key`. Missing key on an existing install is the
 /// caller's diagnostic-only signal; never regenerate one here (plan/12).
 pub struct FileReplayKeyProvider {

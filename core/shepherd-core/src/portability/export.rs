@@ -99,6 +99,16 @@ impl ExportReader {
         self
     }
 
+    /// Reads every page once and rewinds, so a damaged row in the snapshot
+    /// surfaces before a caller commits to a response status.
+    pub async fn verify(&mut self) -> Result<(), DomainError> {
+        for section in Section::ALL {
+            while self.next_page(section).await?.is_some() {}
+        }
+        self.cursors = [(0, 0); Section::ALL.len()];
+        Ok(())
+    }
+
     /// The next page of `section`, or `None` once the section is exhausted.
     pub async fn next_page(
         &mut self,

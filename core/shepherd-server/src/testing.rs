@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 use shepherd_core::commands::IdentityPaths;
 use shepherd_core::model::TestClock;
-use shepherd_core::storage::{Store, open, testing};
+use shepherd_core::storage::{Store, open, open_diagnostic, testing};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -43,6 +43,25 @@ impl LiveServer {
         (server, relay)
     }
 
+    /// This data directory served again in diagnostic-only mode, through the
+    /// read-only store `serve` opens when the startup checks fail.
+    pub async fn serve_diagnostic(&self, reason: &str) -> String {
+        let store = open_diagnostic(testing::store_options(
+            self.dir.path(),
+            "shepherd.db",
+            self.clock.clone(),
+        ))
+        .await
+        .expect("open the test store read-only");
+        let listener = bind().await;
+        let port = port(&listener);
+        let reason = reason.to_string();
+        serve(listener, port, |auth| {
+            AppState::diagnostic(reason, Some(Arc::new(store)), auth)
+        });
+        format!("http://127.0.0.1:{port}")
+    }
+
     /// Serves on `listener`, accepting requests addressed to `public_port`.
     async fn start(listener: TcpListener, public_port: u16) -> Self {
         let dir = tempfile::tempdir().expect("temporary data directory");
@@ -73,12 +92,13 @@ impl LiveServer {
     }
 }
 
-/// A daemon in diagnostic-only mode: health fails and every API call answers 503.
+/// A diagnostic daemon that cannot read its database: health fails and every
+/// API call answers 503.
 pub async fn spawn_diagnostic(reason: &str) -> String {
     let listener = bind().await;
     let port = port(&listener);
     serve(listener, port, |auth| {
-        AppState::diagnostic(reason.to_string(), auth)
+        AppState::diagnostic(reason.to_string(), None, auth)
     });
     format!("http://127.0.0.1:{port}")
 }

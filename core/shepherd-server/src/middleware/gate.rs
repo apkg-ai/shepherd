@@ -108,8 +108,12 @@ async fn api_gate(
         return reject(StatusCode::FORBIDDEN, "forbidden", "Origin is not allowed");
     }
 
+    // Without a readable store there is nothing to authenticate against.
     if path != SPEC_PATH
-        && let ServiceState::Diagnostic { reason } = state.service.as_ref()
+        && let ServiceState::Diagnostic {
+            reason,
+            store: None,
+        } = state.service.as_ref()
     {
         return reject(StatusCode::SERVICE_UNAVAILABLE, "integrity_failure", reason);
     }
@@ -123,8 +127,8 @@ async fn api_gate(
     // OPTIONS carries no credentials: preflights pass (the Host/Origin checks
     // above already screened them) and the inner cors layer answers.
     if !is_public && *method != Method::OPTIONS {
-        let ServiceState::Normal(store) = state.service.as_ref() else {
-            // Diagnostic mode already rejected above; nothing else reaches here.
+        let Some(store) = state.service.store() else {
+            // A storeless diagnostic state already rejected above.
             return reject(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "integrity_failure",
@@ -148,34 +152,6 @@ async fn api_gate(
             let now = store.clock().now();
             match store.browser_session(&cookie_token, now).await {
                 Ok(browser_session) => {
-                    let mutation = !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS);
-                    if mutation {
-                        // Cookie mutations need an allowlisted Origin present
-                        // and an exact CSRF token (plan/12; login is exempt).
-                        if origin.is_none() {
-                            return reject(
-                                StatusCode::FORBIDDEN,
-                                "forbidden",
-                                "cookie-authenticated mutations require an allowed Origin",
-                            );
-                        }
-                        let presented = req
-                            .headers()
-                            .get("X-CSRF-Token")
-                            .and_then(|value| value.to_str().ok())
-                            .unwrap_or("");
-                        let matches = digest_matches(
-                            &token_digest(&SecretString::new(presented.to_string())),
-                            &token_digest(&browser_session.csrf_token),
-                        );
-                        if presented.is_empty() || !matches {
-                            return reject(
-                                StatusCode::FORBIDDEN,
-                                "forbidden",
-                                "missing or invalid X-CSRF-Token",
-                            );
-                        }
-                    }
                     principal = Some(browser_session.actor.clone());
                     session = Some((cookie_token, browser_session));
                 }
@@ -186,6 +162,43 @@ async fn api_gate(
                 StatusCode::UNAUTHORIZED,
                 "unauthenticated",
                 "supply a bearer token or an owner session cookie",
+            );
+        }
+    }
+
+    // plan/13: diagnostic mode serves reads and refuses every write, login
+    // included, before the CSRF and header checks so callers see why.
+    let mutation = !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS);
+    if let ServiceState::Diagnostic { reason, .. } = state.service.as_ref()
+        && mutation
+    {
+        return reject(StatusCode::SERVICE_UNAVAILABLE, "integrity_failure", reason);
+    }
+
+    // Cookie mutations need an allowlisted Origin present and an exact CSRF
+    // token (plan/12; login is exempt).
+    if mutation && let Some((_, browser_session)) = &session {
+        if origin.is_none() {
+            return reject(
+                StatusCode::FORBIDDEN,
+                "forbidden",
+                "cookie-authenticated mutations require an allowed Origin",
+            );
+        }
+        let presented = req
+            .headers()
+            .get("X-CSRF-Token")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("");
+        let matches = digest_matches(
+            &token_digest(&SecretString::new(presented.to_string())),
+            &token_digest(&browser_session.csrf_token),
+        );
+        if presented.is_empty() || !matches {
+            return reject(
+                StatusCode::FORBIDDEN,
+                "forbidden",
+                "missing or invalid X-CSRF-Token",
             );
         }
     }

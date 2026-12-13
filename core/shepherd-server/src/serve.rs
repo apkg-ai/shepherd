@@ -6,8 +6,8 @@ use anyhow::{Context, bail};
 use shepherd_core::commands::IdentityPaths;
 use shepherd_core::model::SystemClock;
 use shepherd_core::storage::{
-    AesGcmCodec, DaemonLock, FileReplayKeyProvider, StorageError, Store, StoreOptions, maintenance,
-    open,
+    AesGcmCodec, DaemonLock, FileReplayKeyProvider, IdempotencyCodec, StorageError, Store,
+    StoreOptions, UnavailableCodec, maintenance, open, open_diagnostic,
 };
 use shepherd_server::shutdown::{self, Drain, Shutdown};
 use shepherd_server::{AppState, AuthConfig, sweeper};
@@ -23,7 +23,10 @@ pub struct ServeArgs {
 
 enum Bootstrapped {
     Normal(Arc<Store>),
-    Diagnostic(String),
+    Diagnostic {
+        reason: String,
+        store: Option<Arc<Store>>,
+    },
 }
 
 pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
@@ -66,9 +69,13 @@ pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
                 Some(sweeper),
             )
         }
-        Bootstrapped::Diagnostic(reason) => {
+        Bootstrapped::Diagnostic { reason, store } => {
             tracing::error!(reason = %reason, "diagnostic-only mode");
-            (AppState::diagnostic(reason, auth), None, None)
+            (
+                AppState::diagnostic(reason, store.clone(), auth),
+                store,
+                None,
+            )
         }
     };
     let app = shepherd_server::router(state.with_shutdown(shutdown.clone()), &args.ui_dir);
@@ -107,27 +114,27 @@ async fn bootstrap(
                  diagnostic-only mode",
                 replay_key.display()
             ),
+            db_path,
+            Arc::new(UnavailableCodec),
             reissue_owner_token,
-        );
+        )
+        .await;
     } else {
         FileReplayKeyProvider::provision(&replay_key).context("replay key")?
     };
 
-    let opened = open(StoreOptions {
-        db_path: db_path.to_path_buf(),
-        mvp_db_path: None,
-        clock: Arc::new(SystemClock),
-        codec: Arc::new(AesGcmCodec::new(Arc::new(provider))),
-    })
-    .await;
-    let store = match opened {
+    let codec: Arc<dyn IdempotencyCodec> = Arc::new(AesGcmCodec::new(Arc::new(provider)));
+    let store = match open(store_options(db_path, codec.clone())).await {
         Ok(store) => Arc::new(store),
-        // plan/13: a failed startup check serves health=fail and 503s.
+        // plan/13: a failed startup check serves health=fail, reads and no writes.
         Err(err @ StorageError::Integrity(_)) => {
             return diagnostic(
                 format!("{err}; restore a backup to leave diagnostic-only mode"),
+                db_path,
+                codec,
                 reissue_owner_token,
-            );
+            )
+            .await;
         }
         Err(err) => {
             return Err(err).with_context(|| format!("failed to open {}", db_path.display()));
@@ -149,11 +156,34 @@ async fn bootstrap(
     Ok(Bootstrapped::Normal(store))
 }
 
+fn store_options(db_path: &Path, codec: Arc<dyn IdempotencyCodec>) -> StoreOptions {
+    StoreOptions {
+        db_path: db_path.to_path_buf(),
+        mvp_db_path: None,
+        clock: Arc::new(SystemClock),
+        codec,
+    }
+}
+
 // Rotation needs a working store; ignoring the flag would let the owner
 // believe a compromised credential was replaced (plan/12).
-fn diagnostic(reason: String, reissue_owner_token: bool) -> anyhow::Result<Bootstrapped> {
+async fn diagnostic(
+    reason: String,
+    db_path: &Path,
+    codec: Arc<dyn IdempotencyCodec>,
+    reissue_owner_token: bool,
+) -> anyhow::Result<Bootstrapped> {
     if reissue_owner_token {
         bail!("cannot reissue the owner token: {reason}");
     }
-    Ok(Bootstrapped::Diagnostic(reason))
+    match open_diagnostic(store_options(db_path, codec)).await {
+        Ok(store) => Ok(Bootstrapped::Diagnostic {
+            reason,
+            store: Some(Arc::new(store)),
+        }),
+        Err(err) => Ok(Bootstrapped::Diagnostic {
+            reason: format!("{reason}; the database cannot be read either: {err}"),
+            store: None,
+        }),
+    }
 }

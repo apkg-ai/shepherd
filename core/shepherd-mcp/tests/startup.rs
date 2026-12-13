@@ -74,3 +74,12 @@ async fn a_daemon_in_diagnostic_mode_refuses_startup() {
     let exit = refused(&diagnostic, &agent.token).await;
     refusal(&exit, 7, "503");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_daemon_serving_diagnostic_reads_refuses_startup() {
+    let w = World::start().await;
+    let agent = w.agent("executor").await;
+    let diagnostic = w.server.serve_diagnostic("dangling reference").await;
+    let exit = refused(&diagnostic, &agent.token).await;
+    refusal(&exit, 7, "diagnostic-only mode");
+}

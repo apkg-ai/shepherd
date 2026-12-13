@@ -35,9 +35,16 @@ impl SystemApi for AppState {
             ))
         };
         match self.service.as_ref() {
-            ServiceState::Diagnostic { .. } => unavailable(
+            ServiceState::Diagnostic { store: Some(_), .. } => unavailable(
                 "integrity_failure",
-                "the daemon is in diagnostic-only mode; see its log, or stop it and run `shepherd-server doctor`",
+                "the daemon is in diagnostic-only mode: reads and project export work, writes are \
+                 refused; see its log, or stop it, run `shepherd-server doctor` and restore a backup",
+            ),
+            ServiceState::Diagnostic { store: None, .. } => unavailable(
+                "integrity_failure",
+                "the daemon is in diagnostic-only mode and cannot read its database, so every API \
+                 call is refused; see its log, or stop it, run `shepherd-server doctor` and restore \
+                 a backup",
             ),
             ServiceState::Normal(store) => match store.ping().await {
                 Ok(()) => GetHealthResponse::Ok(wire::Health {
