@@ -1,6 +1,6 @@
 # 025 — Integrity diagnostics and graceful shutdown
 
-Status: implemented on branch `v1-025-diagnostics`. Requirements: OPS-01.
+Status: implemented on branch `v1-025-diagnostics` (PR #125). Requirements: OPS-01.
 
 ## Objective and prerequisites
 
