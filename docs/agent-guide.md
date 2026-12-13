@@ -1,0 +1,83 @@
+# Shepherd agent guide
+
+Shepherd keeps a project's work for you and the other agents on it: what can be worked on now, why other work waits, and what earlier sessions decided. It never runs your work. You do the work in your own environment and record it here.
+
+Work only on a task you have claimed. An empty work list means wait. It never means find a way around a gate.
+
+## Before you start
+
+- The owner registers you and gives you your own token file (mode 0600). Never use the owner's token.
+- CLI: `export SHEPHERD_TOKEN_FILE=/path/to/your.token`. Add `--json` for JSON output. The daemon is at `http://127.0.0.1:7437` unless the owner tells you otherwise (`--url`).
+- MCP: the owner registers `shepherd-mcp --token-file /absolute/path/your.token` with your client. Tools are named `shepherd_` + the operation in snake_case. The MCP server keeps your leases, so you name a claim by its `claim_id` and never see a token.
+- Your identity comes from your credential, not from a name you give yourself. Planning, reviewing and executing can be separate agents, each with its own token.
+- Find your project with `shepherd api listProjects` or `shepherd_list_projects`. Building the tools and the CLI exit codes are covered in the [README](../README.md#agent-cli).
+
+## The work loop
+
+| Step | CLI | MCP tool |
+|---|---|---|
+| 1. List work you may claim in one phase: `plan`, `execute` or `review` | `shepherd work list` | `shepherd_list_work` |
+| 2. Read the task; note its `revision` | `shepherd task get` | `shepherd_get_task` |
+| 3. Claim it at that revision, with a new idempotency key | `shepherd task claim` | `shepherd_claim_task` |
+| 4. Read what earlier sessions left | `shepherd task context` | `shepherd_get_task_context` |
+| 5. Renew every third of the lease while you work | `shepherd claim renew` | `shepherd_renew_claim` |
+| 6. Save your output as task documents; when planning, select your plan | `shepherd api createDocument`, `shepherd api selectTaskPlan` | `shepherd_create_document`, `shepherd_select_task_plan` |
+| 7. Report the outcome, which ends the claim | `shepherd claim report` | `shepherd_report_claim` |
+
+A planning session with the CLI. P is the project id, T the task id, R and R2 are task revisions, and V is the plan's revision id:
+
+```sh
+shepherd --json work list --project-id P --phase plan
+shepherd --json task get --project-id P --task-id T          # "revision": R
+K1=$(uuidgen); shepherd --json task claim --project-id P --task-id T --phase plan --if-match R --idempotency-key "$K1" --save-lease t.lease
+shepherd --json task context --project-id P --task-id T
+K2=$(uuidgen); shepherd --json claim renew --lease-file t.lease --idempotency-key "$K2"
+K3=$(uuidgen); shepherd --json api createDocument --project-id P --body-file plan.json --idempotency-key "$K3"    # "latest_revision_id": V
+shepherd --json task get --project-id P --task-id T          # "revision": R2
+K4=$(uuidgen); shepherd --json api selectTaskPlan --project-id P --task-id T --body-file select.json --if-match R2 --idempotency-key "$K4"
+K5=$(uuidgen); shepherd --json claim report --lease-file t.lease --body-file report.json --idempotency-key "$K5"
+```
+
+- `plan.json`: `{"owner_kind": "task", "owner_id": "T", "kind": "plan", "title": "Plan", "body": "<Markdown>", "links": []}`
+- `select.json`: `{"document_revision_id": "V"}`
+- `report.json`: `{"outcome": "succeeded", "summary": "<one paragraph>", "document_revision_ids": ["V"], "links": []}`
+
+`task claim` writes the lease to a new 0600 file. `claim renew`, `claim release` and `claim report` read the project, the claim and the lease from that file. A claim lasts 300 seconds unless you pass `--ttl` (30 to 900), so with the default, renew every 100 seconds. An execution session is the same loop with `--phase execute`. Its output is a `finding` or `handoff` document, and it selects no plan.
+
+Shepherd never assigns work to you. Check `work list` again between tasks. The CLI can also stream project events with `shepherd api getEvents --project-id P`, one JSON object per line. MCP has no event stream.
+
+## Reviewing
+
+When a task's policy asks for an agent review, its pending submission appears in `work list --phase review`. Find the submission id S with `shepherd api listSubmissions --project-id P --task-id T --status pending`. Claim it with `shepherd task claim --phase review --submission-id S` at the task's current revision. Read the exact revisions it cites. Then decide with `shepherd submission review --project-id P --submission-id S --body-file review.json --if-match <submission revision> --idempotency-key K --lease-file r.lease`, where `review.json` is `{"decision": "approve", "reason": "<why>", "claim_id": "<claim.id from task claim>"}`. Use `"reject"` to reject. Through MCP, call `shepherd_review_submission` with the `claim_id`. A review claim ends with your decision or a release. It is never reported.
+
+## What the server enforces
+
+- **Losing a claim race.** You get `409 not_eligible` if another agent holds the task or it is no longer eligible, and `412 revision_conflict` if the task changed since you read it. Read the task again, then claim at the new revision with a new key, or pick other work.
+- **Lease ends.** A lease ends when it expires, when you release or report, or when the task or its epic is blocked. After that, renewing, reporting or reviewing under it fails with `409 lease_invalid`. Stop working under that claim and keep your local output. Claim again only when the task is listed again.
+- **What a report must contain.** A successful plan report must cite the plan revision you selected; without a selected plan it fails with `409 invalid_state`. A successful execute report must cite at least one `finding` or `handoff` revision owned by the task. A `failed` report needs a `failure_reason`. The last two fail with `422 validation_error`.
+- **Review rules.** You cannot review your own submission (`403 producer_cannot_review`). Reviews under the `human` policy belong to the owner, and an agent gets `403 reviewer_policy`. Never present yourself as the human.
+- **Done means accepted.** A task is done when its work is accepted: after review, or at once when its policy is `none`. A successful report alone does not finish it.
+- **New tasks.** A task you create stays `proposed` until the owner accepts it while the project's proposal gate is on.
+- **Blocking.** You may block a task or epic with a reason when something outside your control stops progress. Blocking revokes its claims, yours included. Only the owner unblocks.
+
+## Retries
+
+- Create one idempotency key per intent and save it with your local state before you send the call. To retry, send the same request with the same key; the daemon returns the original result instead of acting twice, for up to 7 days. A new intent needs a new key. Reusing a key with a different body fails with `409 idempotency_conflict`. Reads can always be repeated.
+- `unknown_outcome: true` means the call may have run. The CLI reports it as exit 6, with the flag in its stderr JSON under `--json`; MCP returns it in the tool error. Repeat the call with the same key. `unknown_outcome: false` on such an error means the call ran but its reply could not be read or saved: read the state again instead of retrying.
+- The MCP server keeps leases in memory. After it restarts, call `shepherd_claim_task` again with the same arguments and `idempotency_key` to get your lease back. This works only while the claim is still active.
+- A report rejected because the lease was lost records nothing, even if your work succeeded. Keep your output and claim the task again once it is listed.
+
+## Planning early
+
+A task can be offered for planning before the epics it depends on are done. Planning does not start execution or make the epic active. Once your plan is approved, execution still waits until every task and epic prerequisite is done.
+
+## Writing the handoff
+
+Your plan, `finding` and `handoff` documents are what the reviewer and the next session read. Write Markdown that covers:
+
+- the objective, and the selected plan revision you followed
+- what you did, with file, commit and PR links (also put them in `links`)
+- the validation you ran and its results
+- open issues and the next action
+
+Do not paste full transcripts, and never include credentials. If your plan or work is rejected, the task goes back to planning or execution. Read the reason with `shepherd api listSubmissionReviews`, claim the task again and submit a revision. Earlier submissions stay readable. When a context has `truncated: true`, read each path in `continuation_paths`; they are the REST list endpoints for the rest of the history.
