@@ -26,7 +26,7 @@ Health checks DB availability/schema compatibility; 503 on fail. doctor reports 
 
 ## Release artifacts
 
-Targets: aarch64-apple-darwin, x86_64-apple-darwin, x86_64-unknown-linux-gnu (Ubuntu 22.04/glibc 2.35 minimum). Each tar.gz contains bin/shepherd-server, bin/shepherd, bin/shepherd-mcp, share/shepherd/ui/, LICENSE, version.json and installation/backup guide. Server resolves default assets relative to executable ../share/shepherd/ui, never launch working directory. Explicit --ui-dir remains dev override.
+Targets: aarch64-apple-darwin, x86_64-apple-darwin, x86_64-unknown-linux-gnu (Ubuntu 24.04/glibc 2.39 minimum, D21). Each tar.gz contains bin/shepherd-server, bin/shepherd, bin/shepherd-mcp, share/shepherd/ui/, LICENSE, version.json and installation/backup guide. Server resolves default assets relative to executable ../share/shepherd/ui, never launch working directory. Explicit --ui-dir remains dev override.
 
 CI release builds use existing lockfiles and pinned compiler/Node, build matching UI once, verify all archive checksums, smoke start from unrelated temporary cwd, login, create project/goal/epic/task, query via CLI and MCP, stop, backup, restore, restart. Publish SHA256SUMS alongside archives. No automatic updater, package-manager formula, code signing or notarization in v1; explain platform launch instructions. Version metadata includes application version, export/schema versions and source commit. Do not claim signed distribution.
 
