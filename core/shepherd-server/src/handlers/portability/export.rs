@@ -27,7 +27,7 @@ pub(crate) async fn export_project(state: AppState, Path(project_id): Path<Strin
         Ok(reader) => reader,
         Err(err) => return domain_response(&err, request_id),
     };
-    let (mut writer, response) = JsonChunks::response(StatusCode::OK);
+    let (mut writer, response) = JsonChunks::response(StatusCode::OK, state.stream_limits());
     tokio::spawn(async move {
         let outcome = write_document(&mut reader, &mut writer).await;
         writer.end(outcome, request_id).await;

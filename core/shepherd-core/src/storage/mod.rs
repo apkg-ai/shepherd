@@ -285,6 +285,14 @@ pub mod failpoint {
     pub const EXPORT_PAGE: u8 = 5;
     /// Fails an import after its rows are copied, before its events.
     pub const IMPORT_MERGE: u8 = 6;
+    /// Fails a claim sweep before it touches a claim.
+    pub const SWEEP: u8 = 7;
+    /// After a keyed command commits, before it replies.
+    pub const AFTER_COMMIT: u8 = 8;
+    /// Added to a point reached through [`hit`]: print [`PAUSED`] and wait
+    /// there forever, so a test can stop or kill the process mid-command.
+    pub const PAUSE: u8 = 0x80;
+    pub const PAUSED: &str = "shepherd-failpoint-paused";
 
     pub fn check(active: u8, point: u8) -> Result<(), super::StorageError> {
         if active == point {
@@ -294,6 +302,22 @@ pub mod failpoint {
         } else {
             Ok(())
         }
+    }
+
+    pub async fn hit(active: u8, point: u8) -> Result<(), super::StorageError> {
+        if active == point | PAUSE {
+            announce_pause(point);
+            std::future::pending::<()>().await;
+        }
+        check(active, point)
+    }
+
+    // Straight to stdout, past libtest's capture: a parent process waits for this line.
+    fn announce_pause(point: u8) {
+        use std::io::Write;
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "{PAUSED} {point}");
+        let _ = out.flush();
     }
 }
 

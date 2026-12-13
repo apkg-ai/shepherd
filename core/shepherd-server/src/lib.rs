@@ -52,8 +52,9 @@ pub struct AppState {
     pub auth: Arc<AuthConfig>,
     /// Ends long-lived event streams so shutdown can drain (plan/13).
     pub shutdown: Shutdown,
-    /// An import upload silent this long times out (plan/07).
-    import_idle: Duration,
+    /// An import upload silent this long times out (plan/07); a streamed
+    /// response whose reader takes no chunk this long is abandoned.
+    stream_idle: Duration,
 }
 
 impl AppState {
@@ -70,18 +71,25 @@ impl AppState {
             service: Arc::new(service),
             auth: Arc::new(auth),
             shutdown: Shutdown::default(),
-            import_idle: Duration::from_secs(30),
+            stream_idle: Duration::from_secs(30),
         }
     }
 
-    pub fn with_import_idle(mut self, limit: Duration) -> Self {
-        self.import_idle = limit;
+    pub fn with_stream_idle(mut self, limit: Duration) -> Self {
+        self.stream_idle = limit;
         self
     }
 
     pub fn with_shutdown(mut self, shutdown: Shutdown) -> Self {
         self.shutdown = shutdown;
         self
+    }
+
+    fn stream_limits(&self) -> streaming::StreamLimits {
+        streaming::StreamLimits {
+            stall: self.stream_idle,
+            shutdown: self.shutdown.clone(),
+        }
     }
 
     fn store(&self) -> Result<&Store, DomainError> {

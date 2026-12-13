@@ -58,7 +58,7 @@ pub(crate) async fn import_project(state: AppState, request: Request) -> Respons
         Ok(staging) => staging,
         Err(err) => return domain_response(&err, request_id),
     };
-    let (staging, hash) = match receive(staging, request.into_body(), state.import_idle).await {
+    let (staging, hash) = match receive(staging, request.into_body(), state.stream_idle).await {
         Ok(received) => received,
         Err(failure) => return failure_response(failure, request_id),
     };
@@ -66,7 +66,8 @@ pub(crate) async fn import_project(state: AppState, request: Request) -> Respons
     match staging.commit(&store, &ctx, &hash).await {
         Ok(outcome) => {
             let project = outcome.into_inner().project_id;
-            let (writer, response) = JsonChunks::response(StatusCode::CREATED);
+            let (writer, response) =
+                JsonChunks::response(StatusCode::CREATED, state.stream_limits());
             tokio::spawn(write_result(writer, store, caller, project, request_id));
             response
         }

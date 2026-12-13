@@ -31,7 +31,7 @@ fn halves(text: &str) -> (Bytes, Bytes) {
 
 #[tokio::test]
 async fn a_stalled_upload_times_out_and_imports_nothing() {
-    let w = world_with(|state| state.with_import_idle(IDLE)).await;
+    let w = world_with(|state| state.with_stream_idle(IDLE)).await;
     let (_, export) = seeded_export(&w).await;
     let before = project_count(&w).await;
     let (head, _) = halves(&export.to_string());
@@ -50,7 +50,7 @@ async fn a_stalled_upload_times_out_and_imports_nothing() {
 
 #[tokio::test]
 async fn a_slow_but_steady_upload_succeeds() {
-    let w = world_with(|state| state.with_import_idle(IDLE)).await;
+    let w = world_with(|state| state.with_stream_idle(IDLE)).await;
     let (_, export) = seeded_export(&w).await;
     let text = export.to_string();
     let (tx, request) = streamed(&w);

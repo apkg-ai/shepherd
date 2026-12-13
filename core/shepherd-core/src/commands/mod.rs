@@ -123,7 +123,14 @@ impl Store {
         let outcome = self
             .idempotent_body(&mut tx, now, ctx, request_hash, response_status, command)
             .await;
-        self.finish_write(tx, before, outcome).await
+        let committed = self.finish_write(tx, before, outcome).await?;
+        #[cfg(any(test, feature = "test-support"))]
+        crate::storage::failpoint::hit(
+            self.failpoint.load(std::sync::atomic::Ordering::Relaxed),
+            crate::storage::failpoint::AFTER_COMMIT,
+        )
+        .await?;
+        Ok(committed)
     }
 
     async fn begin_write(
