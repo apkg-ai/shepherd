@@ -15,6 +15,8 @@ use tokio::sync::watch;
 
 use crate::{AppState, AuthConfig, router};
 
+pub mod parity;
+
 pub struct LiveServer {
     pub base_url: String,
     pub owner_token_path: PathBuf,

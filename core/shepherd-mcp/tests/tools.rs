@@ -6,6 +6,7 @@ use common::{Mcp, World, key, keyed, revision, to_json, typed, uuid};
 use serde_json::{Value, json};
 use shepherd_client::{Error, types::ClaimInput};
 use shepherd_server::testing::Reply;
+use shepherd_server::testing::parity::same_problem;
 
 /// A planning project whose plans are agent-reviewed and whose work is human-reviewed.
 fn planned() -> Value {
@@ -101,15 +102,6 @@ async fn both_ways(
         other => panic!("REST accepted what MCP refused: {other:?}"),
     };
     (through_mcp, rest)
-}
-
-fn same_problem(through_mcp: &Value, rest: &Value) {
-    assert_eq!(
-        (&through_mcp["status"], &through_mcp["code"]),
-        (&rest["status"], &rest["code"]),
-        "MCP {through_mcp} vs REST {rest}"
-    );
-    assert_ne!(through_mcp["request_id"], rest["request_id"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
