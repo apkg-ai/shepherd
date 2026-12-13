@@ -641,3 +641,41 @@ async fn a_second_sigterm_stops_at_once_and_commits_nothing() {
     assert!(projects.starts_with("HTTP/1.1 200"), "{projects}");
     assert!(projects.contains("\"items\":[]"), "{projects}");
 }
+
+// plan/12: a replay key from another install cannot open the stored replies,
+// so the daemon refuses to serve with it instead of failing every replay.
+#[test]
+fn a_mismatched_replay_key_enters_diagnostic_only_mode() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fake_home = tempfile::tempdir().unwrap();
+    let data_dir = private_dir();
+    let ui_dist = ui_dir();
+    let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
+    let token = std::fs::read_to_string(data_dir.path().join("owner-token")).unwrap();
+    let head = format!(
+        "POST /api/v1/projects HTTP/1.1\r\nAuthorization: Bearer {}\r\n\
+         Idempotency-Key: {}\r\nContent-Type: application/json\r\n",
+        token.trim(),
+        uuid::Uuid::now_v7(),
+    );
+    let created = http(&daemon.addr, &head, "{\"name\":\"P\"}");
+    assert!(created.starts_with("HTTP/1.1 201"), "{created}");
+    drop(daemon);
+
+    let key_path = data_dir.path().join("replay-key");
+    let foreign = [0x5a_u8; 32];
+    std::fs::write(&key_path, foreign).unwrap();
+    std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+
+    let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
+    let health = http(&daemon.addr, "GET /health HTTP/1.1\r\n", "");
+    assert!(health.starts_with("HTTP/1.1 503"), "{health}");
+    let api = http(&daemon.addr, "GET /api/v1/principal HTTP/1.1\r\n", "");
+    assert!(api.contains("replay key"), "{api}");
+    assert_eq!(
+        std::fs::read(&key_path).unwrap(),
+        foreign,
+        "never regenerated"
+    );
+}

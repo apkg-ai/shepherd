@@ -8,7 +8,7 @@ use sqlx::migrate::{Migration, MigrationType, Migrator};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{ConnectOptions, Connection, SqlSafeStr, SqlitePool};
 
-use super::integrity::{PageCheck, check_database};
+use super::integrity::{PageCheck, check_database, replay_key_issue, summarize};
 use super::rows::read_schema_meta;
 use super::{IdempotencyCodec, StorageError, Store};
 use crate::model::Clock;
@@ -119,7 +119,7 @@ pub async fn open(options: StoreOptions) -> Result<Store, StorageError> {
 
     let pool = build_pool(path).await?;
     let created = if fresh { file_identity(path) } else { None };
-    if let Err(err) = initialize(&pool, path, fresh).await {
+    if let Err(err) = initialize(&pool, path, fresh, options.codec.as_ref()).await {
         pool.close().await;
         // Clean up our failed init; a ForeignDatabase is a foreign file we must not delete.
         if fresh && !matches!(err, StorageError::ForeignDatabase { .. }) {
@@ -190,7 +190,12 @@ fn remove_unless_landed(path: &Path, created: Option<FileIdentity>) {
     }
 }
 
-async fn initialize(pool: &SqlitePool, path: &Path, fresh: bool) -> Result<(), StorageError> {
+async fn initialize(
+    pool: &SqlitePool,
+    path: &Path,
+    fresh: bool,
+    codec: &dyn IdempotencyCodec,
+) -> Result<(), StorageError> {
     if fresh {
         ensure_empty_schema(pool, path).await?;
     } else {
@@ -201,7 +206,12 @@ async fn initialize(pool: &SqlitePool, path: &Path, fresh: bool) -> Result<(), S
     if fresh {
         checkpoint_identity(pool, path).await?;
     }
-    verify_identity(pool).await
+    verify_identity(pool).await?;
+    // plan/12: a key that cannot open this database's records is never used.
+    match replay_key_issue(&mut *pool.acquire().await?, codec).await? {
+        Some(issue) => Err(StorageError::Integrity(summarize(&[issue]))),
+        None => Ok(()),
+    }
 }
 
 // A file appearing between the header probe and this write must not receive the baseline.
