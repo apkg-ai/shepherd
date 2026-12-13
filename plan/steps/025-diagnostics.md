@@ -66,7 +66,7 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Implementation handoff record
 
-Branch `v1-025-diagnostics`: `313a078` (bounded stop, stalled streams), `7d4da75` (health 503), `11e7f55` (request codes and storage causes in logs), `93834c7` (integrity findings by resource id, replay-key check), `c7543ab` (`doctor`), `7c2b112` (docs and this record), `248b33f` (CI: the crash tests' data directory was dropped early), `beddeab` (core) and `a719d7b` (server) for CodeRabbit's review of #125 and the pre-push review, then this update.
+Branch `v1-025-diagnostics`: `313a078` (bounded stop, stalled streams), `7d4da75` (health 503), `11e7f55` (request codes and storage causes in logs), `93834c7` (integrity findings by resource id, replay-key check), `c7543ab` (`doctor`), `7c2b112` (docs and this record), `248b33f` (CI: the crash tests' data directory was dropped early), `beddeab` (core) and `a719d7b` (server) for CodeRabbit's review of #125 and the pre-push review, `78310c2` (its follow-up), then this update.
 
 Defects found in review and fixed:
 
@@ -121,7 +121,8 @@ Pre-push review of those fixes, same rule:
 
 - Startup checks the replay key before migrating, so a wrong key leaves the database as its release left it (`a_mismatched_replay_key_is_refused_before_any_migration`; before, all 10 migrations ran first).
 - `serve_until_stopped` owns `daemon.lock`: released once the store closes, held until exit when open work was abandoned, so no restore or second daemon opens the database under a live writer (`a_clean_stop_releases_the_lock_when_it_returns`, and `shutdown_child` asserts the lock is still held).
-- With unreadable tables, doctor still checks the credential files: replay-key presence, mode and length, owner-token mode and encoding (`damaged_pages_still_get_a_report`, `unreadable_credential_rows_still_get_their_files_checked`).
+- With unreadable tables, doctor still checks the credential files: replay-key presence, mode and length, owner-token mode and encoding (`damaged_pages_still_get_a_report`, `unreadable_credential_rows_leave_the_token_file_and_the_key_checked`).
+- Owner-token and replay-key checks are separate doctor sections, so one that cannot be read keeps the other's finding (CodeRabbit's follow-up: `a_failed_replay_check_keeps_the_owner_token_finding`; before, a missing `idempotency` table discarded a token mismatch).
 
 Commands and results (`core/` unless noted):
 
