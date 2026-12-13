@@ -6,6 +6,7 @@ import type { Document } from "../api/generated/model/document";
 import type { DocumentRevision } from "../api/generated/model/documentRevision";
 import type { Eligibility } from "../api/generated/model/eligibility";
 import type { Epic } from "../api/generated/model/epic";
+import type { Event } from "../api/generated/model/event";
 import type { EntityStatus } from "../api/generated/model/entityStatus";
 import type { Goal } from "../api/generated/model/goal";
 import type { Graph } from "../api/generated/model/graph";
@@ -287,6 +288,24 @@ export function makeReview(overrides?: Partial<Review>): Review {
     decision: "approve",
     reason: "",
     created_at: now(),
+    ...overrides,
+  };
+}
+
+let eventSeq = 0;
+
+/** A committed change; ids must be UUIDs for the feed to accept it. */
+export function makeEvent(overrides: Partial<Event> & Pick<Event, "type" | "project_id">): Event {
+  return {
+    id: String(++eventSeq),
+    actor_id: crypto.randomUUID(),
+    command_id: crypto.randomUUID(),
+    resource_id: crypto.randomUUID(),
+    resource_revision: 1,
+    occurred_at: now(),
+    affected_ids: [],
+    action: "update",
+    reason: "",
     ...overrides,
   };
 }

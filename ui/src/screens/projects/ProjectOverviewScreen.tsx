@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useGetProject } from "../../api/generated/projects/projects";
 import { Breadcrumbs } from "../../components/Breadcrumbs";
+import { ArchivedBadge } from "../../components/ArchivedBadge";
 import { Card } from "../../components/CardGrid";
 import { FilteredCards } from "../../components/FilteredCards";
 import { LinkButton } from "../../components/LinkButton";
@@ -28,10 +29,10 @@ export function ProjectOverviewScreen() {
   const [filter, setFilter] = useState<FilterValue>("active");
 
   if (project.isPending || goals.isPending) return <LoadingState />;
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
-  if (goals.isError) {
+  if (goals.isLoadingError) {
     return <ErrorState error={goals.error} onRetry={() => void goals.refetch()} />;
   }
 
@@ -46,6 +47,12 @@ export function ProjectOverviewScreen() {
         title={
           <>
             {project.data.name}
+            {project.data.archived ? (
+              <>
+                {" "}
+                <ArchivedBadge />
+              </>
+            ) : null}
             {(allGoals.length > 0 || project.data.epic_counts.total > 0) && (
               <span className={styles.counts}>
                 {t("project.overview.goalCount", { count: allGoals.length })}
@@ -67,6 +74,12 @@ export function ProjectOverviewScreen() {
             </LinkButton>
             <LinkButton to={`/projects/${projectId}/knowledge`}>
               {t("project.overview.knowledge")}
+            </LinkButton>
+            <LinkButton to={`/projects/${projectId}/history`}>
+              {t("project.overview.history")}
+            </LinkButton>
+            <LinkButton to={`/projects/${projectId}/settings`}>
+              {t("project.overview.settings")}
             </LinkButton>
             <LinkButton to={`/projects/${projectId}/goals/new`} variant="primary">
               {t("project.overview.newGoal")}

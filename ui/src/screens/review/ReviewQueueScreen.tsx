@@ -37,7 +37,7 @@ export function ReviewQueueScreen() {
   };
 
   if (project.isPending) return <LoadingState />;
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
 

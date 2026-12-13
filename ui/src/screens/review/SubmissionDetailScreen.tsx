@@ -28,13 +28,13 @@ export function SubmissionDetailScreen() {
   });
   const reviews = useListSubmissionReviews(projectId!, submissionId!);
 
-  if (submission.isError) {
+  if (submission.isLoadingError) {
     return <ErrorState error={submission.error} onRetry={() => void submission.refetch()} />;
   }
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
-  if (task.isError) {
+  if (task.isLoadingError) {
     return <ErrorState error={task.error} onRetry={() => void task.refetch()} />;
   }
   if (project.isPending || submission.isPending || task.isPending) return <LoadingState />;
@@ -97,7 +97,7 @@ export function SubmissionDetailScreen() {
         <h3 id={reviewsId} className={styles.title}>
           {t("review.detail.reviews")}
         </h3>
-        {reviews.isError ? (
+        {reviews.isLoadingError ? (
           <ErrorState error={reviews.error} onRetry={() => void reviews.refetch()} />
         ) : reviews.data && reviews.data.items.length > 0 ? (
           reviews.data.items.map((review) => <ReviewEntry key={review.id} review={review} />)

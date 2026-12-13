@@ -44,7 +44,47 @@ describe("ProjectListScreen", () => {
     });
 
     expect(await screen.findByText("No projects yet")).toBeInTheDocument();
+    expect(screen.getByText(/A project holds the goals, epics and tasks/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create your first project" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Import project" })).toHaveLength(2);
+  });
+
+  it("shows each project's epic progress", async () => {
+    const counted = makeProject({
+      name: "Space Game",
+      epic_counts: { total: 3, done: 1, cancelled: 0, waived: 0 },
+    });
+    renderRoute("/", { handlers: [sessionHandler(), projectListHandler([counted])] });
+
+    const card = await screen.findByRole("link", { name: /Space Game/ });
+    expect(within(card).getByText("3 epics")).toBeInTheDocument();
+    expect(within(card).getByText("1 of 3")).toBeInTheDocument();
+  });
+
+  it("lists archived projects only when asked, marked as archived", async () => {
+    const user = userEvent.setup();
+    const archived = makeProject({ name: "Old Game", archived: true });
+    const queries: Array<string | null> = [];
+    renderRoute("/", {
+      handlers: [
+        sessionHandler(),
+        http.get("/api/v1/projects", ({ request }) => {
+          const includeArchived = new URL(request.url).searchParams.get("include_archived");
+          queries.push(includeArchived);
+          const items = includeArchived === "true" ? [project1, archived] : [project1];
+          return HttpResponse.json(makePage(items));
+        }),
+      ],
+    });
+    await screen.findByText("Space Game");
+    expect(screen.queryByText("Old Game")).not.toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Show archived projects"));
+
+    const card = await screen.findByRole("link", { name: /Old Game/ });
+    expect(within(card).getByText("Archived")).toBeInTheDocument();
+    expect(screen.getByText("Space Game")).toBeInTheDocument();
+    expect(queries).toEqual([null, "true"]);
   });
 
   it("project cards link to /projects/:id", async () => {

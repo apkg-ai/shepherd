@@ -32,10 +32,10 @@ export function GoalFormScreen() {
   const goal = useGetGoal(projectId!, goalId!, { query: { enabled: isEdit } });
 
   if (project.isPending || (isEdit && goal.isPending)) return <LoadingState />;
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
-  if (isEdit && goal.isError) {
+  if (isEdit && goal.isLoadingError) {
     return <ErrorState error={goal.error} onRetry={() => void goal.refetch()} />;
   }
 

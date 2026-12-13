@@ -196,7 +196,7 @@ describe("DocumentDetailScreen", () => {
       handlers: [
         ...handlers(),
         http.get("*/api/v1/projects/:projectId/documents/gone", () =>
-          problemResponse(404, "not_found", { title: "Document not found" }),
+          problemResponse(404, "not_found", { detail: "Document not found" }),
         ),
         http.get("*/api/v1/projects/:projectId/documents/gone/revisions", () =>
           problemResponse(404, "not_found"),
@@ -212,7 +212,7 @@ describe("DocumentDetailScreen", () => {
       handlers: [
         ...handlers(),
         http.get("*/api/v1/projects/:projectId/document-revisions/bad", () =>
-          problemResponse(404, "not_found", { title: "Revision not found" }),
+          problemResponse(404, "not_found", { detail: "Revision not found" }),
         ),
       ],
     });

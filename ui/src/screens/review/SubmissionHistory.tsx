@@ -52,7 +52,7 @@ function SubmissionItem({ projectId, submission }: { projectId: string; submissi
           date: formatDateTime(submission.created_at),
         })}
       </p>
-      {reviews.isError ? (
+      {reviews.isLoadingError ? (
         <ErrorState error={reviews.error} onRetry={() => void reviews.refetch()} />
       ) : (
         reviews.data?.items.map((review) => <ReviewEntry key={review.id} review={review} />)

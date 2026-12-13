@@ -4,7 +4,7 @@
 mod common;
 
 use axum::http::{Method, StatusCode, header};
-use common::{World, world};
+use common::{World, seed_hierarchy, world};
 use serde_json::json;
 
 async fn create_project(w: &World, name: &str) -> String {
@@ -16,6 +16,12 @@ async fn create_project(w: &World, name: &str) -> String {
         .await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
     body["id"].as_str().unwrap().to_string()
+}
+
+async fn get_ok(w: &World, path: &str) -> serde_json::Value {
+    let (status, _, body) = w.owner(Method::GET, path).send(&w.app).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    body
 }
 
 async fn create_goal(w: &World, project: &str, title: &str) -> (String, i64) {
@@ -437,4 +443,66 @@ async fn a_project_at_the_int32_revision_limit_refuses_further_writes() {
     let (_, _, current) = w.owner(Method::GET, &path).send(&w.app).await;
     assert_eq!(current["revision"], i32::MAX);
     assert_ne!(current["description"], "one more");
+}
+
+#[tokio::test]
+async fn project_default_edit_keeps_existing_task_policy() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let policy = |task: &serde_json::Value| {
+        json!({
+            "revision": task["revision"],
+            "status": task["status"],
+            "planning_required": task["planning_required"],
+            "plan_review": task["plan_review"],
+            "work_review": task["work_review"],
+        })
+    };
+    let task_path = format!("/api/v1/projects/{}/tasks/{}", h.project, h.task);
+    let history_path = format!("/api/v1/projects/{}/history", h.project);
+    let before = policy(&get_ok(&w, &task_path).await);
+    let history_before = get_ok(&w, &history_path).await["items"]
+        .as_array()
+        .unwrap()
+        .len();
+    let project = get_ok(&w, &format!("/api/v1/projects/{}", h.project)).await;
+    let current = &project["settings"];
+    let flipped = json!({
+        "proposal_gate": !current["proposal_gate"].as_bool().unwrap(),
+        "planning_required": !current["planning_required"].as_bool().unwrap(),
+        "plan_review": if current["plan_review"] == "none" { "human" } else { "none" },
+        "work_review": if current["work_review"] == "agent" { "human" } else { "agent" },
+    });
+
+    let (status, _, body) = w
+        .owner(Method::PATCH, &format!("/api/v1/projects/{}", h.project))
+        .idempotency()
+        .if_match(project["revision"].as_i64().unwrap())
+        .json(json!({ "settings": flipped }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["settings"], flipped);
+
+    assert_eq!(policy(&get_ok(&w, &task_path).await), before);
+    let history = get_ok(&w, &history_path).await;
+    let items = history["items"].as_array().unwrap();
+    assert_eq!(items.len(), history_before + 1);
+    assert_eq!(items[0]["type"], "project.changed");
+    assert_eq!(items[0]["resource_id"].as_str(), Some(h.project.as_str()));
+
+    // A task created after the edit starts from the new defaults.
+    let (status, _, created) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/tasks", h.project),
+        )
+        .idempotency()
+        .json(json!({ "epic_id": h.epic, "title": "After", "type_key": "code" }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    assert_eq!(created["planning_required"], flipped["planning_required"]);
+    assert_eq!(created["plan_review"], flipped["plan_review"]);
+    assert_eq!(created["work_review"], flipped["work_review"]);
 }

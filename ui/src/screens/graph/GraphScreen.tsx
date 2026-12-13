@@ -287,7 +287,7 @@ function GraphScreenInner({
     );
   }
 
-  if (graphQuery.isError && viewMode === "graph") {
+  if (graphQuery.isLoadingError && viewMode === "graph") {
     return (
       <>
         <ErrorState error={graphQuery.error} onRetry={() => void graphQuery.refetch()} />

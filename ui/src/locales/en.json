@@ -2,6 +2,10 @@
   "app": {
     "brand": {
       "name": "Shepherd"
+    },
+    "nav": {
+      "label": "Main",
+      "agents": "Agents"
     }
   },
   "auth": {
@@ -17,6 +21,11 @@
     },
     "session": {
       "logout": "Sign out"
+    },
+    "expired": {
+      "title": "Sign in to continue",
+      "description": "Your session has ended. Sign in again and this page stays as it is; resubmit anything that failed.",
+      "signInPage": "Go to the sign-in page instead"
     }
   },
   "common": {
@@ -29,11 +38,20 @@
       "dismiss": "Dismiss",
       "loadMore": "Load more",
       "retry": "Retry",
-      "skipToContent": "Skip to content"
+      "skipToContent": "Skip to content",
+      "backToProject": "Back to project"
     },
     "error": {
       "title": "Something went wrong",
-      "unexpected": "Unexpected error"
+      "unexpected": "Unexpected error",
+      "forbiddenTitle": "You don't have permission for this",
+      "forbiddenDetail": "Signing in again will not help: this action needs a capability your identity does not have.",
+      "notFoundTitle": "Not found",
+      "unreachableTitle": "Can't reach the Shepherd daemon",
+      "unreachableDetail": "Check that it is running, then retry.",
+      "requestId": "Request ID:",
+      "requestFailed": "Request failed",
+      "withRequestId": "{{message}} (request {{id}})"
     },
     "nav": {
       "breadcrumb": "Breadcrumb",
@@ -54,7 +72,8 @@
       "cancelled": "Cancelled",
       "done": "Done",
       "open": "Open",
-      "proposed": "Proposed"
+      "proposed": "Proposed",
+      "archived": "Archived"
     },
     "review": {
       "agent": "Agent",
@@ -328,6 +347,20 @@
       "isSelected": "Selected",
       "use": "Use revision {{number}}",
       "latestLabel": "{{title}} (latest: revision {{number}})"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "empty": "No sessions reported yet. An agent reports one each time it finishes planning or executing this task.",
+      "plan": "Planning",
+      "execute": "Execution",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "meta": "{{actor}} · started {{date}} · took {{duration}}",
+      "failureReason": "Why it failed: {{reason}}",
+      "cited_one": "{{count}} cited document revision",
+      "cited_other": "{{count}} cited document revisions",
+      "revision": "{{title}}, revision {{number}}",
+      "revisionUnavailable": "This revision could not be loaded."
     }
   },
   "project": {
@@ -342,7 +375,10 @@
       "description": "All projects in this Shepherd instance.",
       "emptyCta": "Create your first project",
       "emptyTitle": "No projects yet",
-      "title": "Projects"
+      "title": "Projects",
+      "import": "Import project",
+      "showArchived": "Show archived projects",
+      "emptyText": "A project holds the goals, epics and tasks that humans and agents work through. Create one, or import a project exported from another Shepherd."
     },
     "overview": {
       "emptyGoalsCta": "Create your first goal",
@@ -353,7 +389,22 @@
       "goalCount_other": "{{count}} goals",
       "newGoal": "New goal",
       "knowledge": "Knowledge",
-      "review": "Review"
+      "review": "Review",
+      "settings": "Settings",
+      "history": "History"
+    },
+    "import": {
+      "title": "Import a project",
+      "description": "Choose a file exported from Shepherd. The import creates a new project with fresh ids; nothing changes if it fails.",
+      "fileLabel": "Export file",
+      "submit": "Import",
+      "done": "The project was imported.",
+      "open": "Open the imported project",
+      "invalid": "This file is not a valid Shepherd export:",
+      "timeout": "The upload stalled, so nothing was imported. Try again.",
+      "conflict": "This upload was already sent with different content. Choose the file again to start a new import.",
+      "tooLarge": "A record in this file is larger than 2 MiB, so nothing was imported.",
+      "storageFull": "The daemon ran out of disk space while staging the import, so nothing was imported. Free some space and try again."
     }
   },
   "theme": {
@@ -564,6 +615,161 @@
       "human": "Human review",
       "agent": "Agent review",
       "all": "All policies"
+    }
+  },
+  "connection": {
+    "state": {
+      "reconnecting": "Reconnecting… Changes made elsewhere will appear once the connection is back."
+    }
+  },
+  "settings": {
+    "page": {
+      "title": "Project settings",
+      "description": "Defaults, task types, export and archive.",
+      "archived": "This project is archived: its settings are read-only, and it can still be exported."
+    },
+    "defaults": {
+      "title": "Details and defaults",
+      "newOnly": "Defaults apply to epics and tasks created from now on. Existing ones keep their own settings.",
+      "proposalGate": "New epics and tasks start as proposals",
+      "save": "Save changes",
+      "saved": "Changes saved.",
+      "on": "On",
+      "off": "Off",
+      "conflict": "Someone changed this project after you opened it. Compare, then save yours over theirs or keep theirs.",
+      "discardTitle": "Discard your changes?",
+      "discardConfirm": "Discard changes",
+      "discardDescription": "Your edits to the project settings have not been saved."
+    },
+    "types": {
+      "title": "Task types",
+      "description": "Every task has a type. Archiving a type is permanent: new tasks can no longer use it, and existing tasks keep it.",
+      "builtin": "Built-in",
+      "rename": "Rename",
+      "renameLabel": "Rename {{label}} ({{key}})",
+      "renameField": "New label for {{key}}",
+      "save": "Save",
+      "archive": "Archive",
+      "archiveLabel": "Archive {{label}} ({{key}})",
+      "archiveTitle": "Archive the {{label}} type?",
+      "archiveDescription": "This cannot be undone. New tasks can no longer use this type; existing tasks keep it.",
+      "changed": "This type changed in the meantime. Check it and try again.",
+      "createLabel": "New task type",
+      "keyLabel": "Key",
+      "labelLabel": "Label",
+      "create": "Add type",
+      "keyFormat": "Start with a lowercase letter, then use lowercase letters, digits or underscores (40 at most).",
+      "labelLength": "Enter a label of 1 to 100 characters."
+    },
+    "export": {
+      "title": "Export",
+      "description": "Download the whole project as one JSON file: goals, epics, tasks, task types, dependencies, documents with their revisions, work sessions, submissions and reviews. Import it into any Shepherd to make a copy with new ids.",
+      "download": "Download export"
+    },
+    "archive": {
+      "title": "Archive project",
+      "description": "Archiving is permanent. The project becomes read-only and leaves the registry, where Show archived projects still lists it. Every epic and task must be done or cancelled first.",
+      "open": "Archive project…",
+      "dialogTitle": "Archive {{name}}?",
+      "dialogDescription": "This cannot be undone. Explain why, for the project's history.",
+      "confirm": "Archive",
+      "openWork": "Every epic and task must be done or cancelled before the project can be archived.",
+      "activeWork": "A task still has an active claim or a pending submission. Wait for it to finish, then try again.",
+      "changed": "The project changed in the meantime. Check it and try again."
+    }
+  },
+  "agent": {
+    "list": {
+      "title": "Agents",
+      "description": "Agents work through tasks with their own token. Each token is shown once, when it is issued.",
+      "create": "New agent",
+      "emptyTitle": "No agents yet",
+      "emptyText": "Issue a token to let an external agent claim, plan and report work in your projects.",
+      "active": "Active",
+      "revoked": "Revoked"
+    },
+    "create": {
+      "title": "New agent",
+      "labelLabel": "Name",
+      "labelHint": "Shown wherever this agent acts, for example in history and reviews.",
+      "submit": "Issue token",
+      "issuedTitle": "Copy the agent's token",
+      "once": "This is the only time the token for {{label}} is shown. Copy it into the agent's configuration now; Shepherd keeps only a hash.",
+      "tokenLabel": "Agent token",
+      "copy": "Copy token",
+      "done": "I copied it"
+    },
+    "revoke": {
+      "open": "Revoke {{label}}",
+      "title": "Revoke {{label}}?",
+      "description": "The token stops working at once and cannot be restored. The agent's active claims are released, so its tasks go back to the queue; its reports and reviews stay.",
+      "confirm": "Revoke",
+      "already": "This agent is already revoked."
+    }
+  },
+  "history": {
+    "page": {
+      "title": "History",
+      "description": "Every change in this project, newest first: who made it, when, and the reason they gave."
+    },
+    "list": {
+      "label": "Changes",
+      "empty": "No changes recorded yet.",
+      "system": "Shepherd (automatic)",
+      "meta": "{{actor}} · {{date}}"
+    },
+    "target": {
+      "project": "Open project",
+      "goal": "Open goal",
+      "epic": "Open epic",
+      "task": "Open task",
+      "document": "Open document",
+      "submission": "Open submission",
+      "settings": "Open settings"
+    },
+    "action": {
+      "createProject": "Project created",
+      "updateProject": "Project settings changed",
+      "archiveProject": "Project archived",
+      "importProject": "Project imported",
+      "systemImport": "Imported",
+      "createGoal": "Goal created",
+      "updateGoal": "Goal edited",
+      "archiveGoal": "Goal archived",
+      "createEpic": "Epic created",
+      "updateEpic": "Epic edited",
+      "archiveEpic": "Epic archived",
+      "acceptEpic": "Epic proposal accepted",
+      "blockEpic": "Epic blocked",
+      "unblockEpic": "Epic unblocked",
+      "cancelEpic": "Epic cancelled",
+      "completeEpic": "Epic completed",
+      "createTask": "Task created",
+      "updateTask": "Task edited",
+      "archiveTask": "Task archived",
+      "acceptTask": "Task proposal accepted",
+      "blockTask": "Task blocked",
+      "unblockTask": "Task unblocked",
+      "cancelTask": "Task cancelled",
+      "waiveTask": "Task waived",
+      "selectTaskPlan": "Plan selected",
+      "createDependency": "Dependency added",
+      "deleteDependency": "Dependency removed",
+      "createTaskType": "Task type added",
+      "updateTaskType": "Task type changed",
+      "claimTask": "Task claimed",
+      "renewClaim": "Claim renewed",
+      "releaseClaim": "Claim released",
+      "reportClaim": "Session reported",
+      "systemExpire": "Claim expired",
+      "revokeAgent": "Agent revoked",
+      "createDocument": "Document created",
+      "createDocumentRevision": "Document revised",
+      "reviewSubmission": "Submission reviewed",
+      "withdrawSubmission": "Submission withdrawn"
+    },
+    "timeline": {
+      "title": "Timeline"
     }
   }
 }

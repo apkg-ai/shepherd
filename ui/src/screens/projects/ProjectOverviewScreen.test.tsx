@@ -26,6 +26,31 @@ describe("ProjectOverviewScreen", () => {
     expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
   });
 
+  it("links to the project settings and history", async () => {
+    renderRoute("/projects/p1", { handlers: [...baseHandlers, goalListHandler([])] });
+
+    expect(await screen.findByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/projects/p1/settings",
+    );
+    expect(screen.getByRole("link", { name: "History" })).toHaveAttribute(
+      "href",
+      "/projects/p1/history",
+    );
+  });
+
+  it("marks an archived project", async () => {
+    renderRoute("/projects/p1", {
+      handlers: [
+        sessionHandler(),
+        projectHandler({ ...project, archived: true }),
+        goalListHandler([]),
+      ],
+    });
+
+    expect(await screen.findByRole("heading", { name: "Space Game Archived" })).toBeInTheDocument();
+  });
+
   it("shows goals in table view", async () => {
     const user = userEvent.setup();
     const goals = [

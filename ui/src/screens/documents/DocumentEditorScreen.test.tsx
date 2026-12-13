@@ -14,7 +14,14 @@ import {
   sessionHandler,
   taskHandler,
 } from "../../test/msw";
-import { makeDocument, makeDocumentRevision, makeProject, makeTask } from "../../test/fixtures";
+import { FakeEventSource } from "../../test/fakeEventSource";
+import {
+  makeDocument,
+  makeDocumentRevision,
+  makeEvent,
+  makeProject,
+  makeTask,
+} from "../../test/fixtures";
 import { renderRoute } from "../../test/test-utils";
 
 const project = makeProject({ id: "p1", name: "Space Game" });
@@ -244,7 +251,7 @@ describe("DocumentEditorScreen — create", () => {
       handlers: [
         ...baseHandlers,
         http.get("*/api/v1/projects/:projectId/epics/e404", () =>
-          problemResponse(404, "not_found", { title: "Epic not found" }),
+          problemResponse(404, "not_found", { detail: "Epic not found" }),
         ),
       ],
     });
@@ -473,7 +480,7 @@ describe("DocumentEditorScreen — revise", () => {
     expect(screen.getByLabelText("Body")).toHaveValue("Other.");
   });
 
-  it("a failed background refresh keeps the draft", async () => {
+  it("a failed background refresh while reconnecting keeps the draft", async () => {
     const user = userEvent.setup();
     let reads = 0;
     renderRoute("/projects/p1/documents/d1/edit", {
@@ -487,6 +494,8 @@ describe("DocumentEditorScreen — revise", () => {
       ],
     });
     await user.type(await screen.findByLabelText("Body"), " Mine.");
+    // Without the feed, cached queries age out again.
+    act(() => FakeEventSource.latest().fail());
 
     // Past the stale time, a window focus refetches the document, which fails.
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -563,11 +572,69 @@ describe("DocumentEditorScreen — revise", () => {
       handlers: [
         ...baseHandlers,
         http.get("*/api/v1/projects/:projectId/documents/d404", () =>
-          problemResponse(404, "not_found", { title: "Document not found" }),
+          problemResponse(404, "not_found", { detail: "Document not found" }),
         ),
       ],
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Document not found");
+  });
+});
+
+describe("DocumentEditorScreen — live", () => {
+  const P = crypto.randomUUID();
+  const D = crypto.randomUUID();
+  const T = crypto.randomUUID();
+
+  it("document change event keeps the unsaved draft", async () => {
+    const user = userEvent.setup();
+    const r2 = makeDocumentRevision({ id: "r2", document_id: D, number: 2, body: "Tokenize." });
+    let current = makeDocument({
+      id: D,
+      project_id: P,
+      owner_kind: "task",
+      owner_id: T,
+      title: "Parser plan",
+      revision: 2,
+      latest_revision_id: "r2",
+    });
+    let reads = 0;
+    renderRoute(`/projects/${P}/documents/${D}/edit`, {
+      handlers: [
+        sessionHandler(),
+        agentListHandler(),
+        projectHandler(makeProject({ id: P, name: "Space Game" })),
+        taskHandler(makeTask({ id: T, project_id: P })),
+        documentListHandler([]),
+        http.get(`*/api/v1/projects/:projectId/documents/${D}`, () => {
+          reads++;
+          return HttpResponse.json(current);
+        }),
+        ...revisionHandlers([r2]),
+        revisionListHandler(D, [r2]),
+      ],
+    });
+    await user.type(await screen.findByLabelText("Body"), " Mine.");
+    expect(reads).toBe(1);
+
+    current = { ...current, title: "Parser plan v2", revision: 3, latest_revision_id: "r3" };
+    act(() =>
+      FakeEventSource.latest().change(
+        makeEvent({
+          type: "document.changed",
+          project_id: P,
+          resource_id: D,
+          resource_revision: 3,
+          affected_ids: [T],
+        }),
+      ),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "New revision of Parser plan v2" }),
+    ).toBeInTheDocument();
+    expect(reads).toBe(2);
+    expect(screen.getByText("Starting from revision 2.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Body")).toHaveValue("Tokenize. Mine.");
   });
 });

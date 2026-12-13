@@ -2,3 +2,11 @@
   display: flex;
   flex-direction: column;
 }
+
+.reconnecting {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-2);
+  background: var(--color-warning-subtle);
+  color: var(--color-warning);
+}

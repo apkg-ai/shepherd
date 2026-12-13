@@ -50,19 +50,19 @@ export function TaskFormScreen() {
   const taskTypes = useAllTaskTypes(projectId!);
 
   // Failures first, in dependency order: a failed parent leaves its dependents disabled.
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
-  if (isEdit && task.isError) {
+  if (isEdit && task.isLoadingError) {
     return <ErrorState error={task.error} onRetry={() => void task.refetch()} />;
   }
-  if (epic.isError) {
+  if (epic.isLoadingError) {
     return <ErrorState error={epic.error} onRetry={() => void epic.refetch()} />;
   }
-  if (goal.isError) {
+  if (goal.isLoadingError) {
     return <ErrorState error={goal.error} onRetry={() => void goal.refetch()} />;
   }
-  if (taskTypes.isError) {
+  if (taskTypes.isLoadingError) {
     return <ErrorState error={taskTypes.error} onRetry={() => void taskTypes.refetch()} />;
   }
   if (

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
-import { post } from "./helpers/api";
+import { get, post } from "./helpers/api";
 import { agentSubmitsWork, createAgent, seedTask } from "./helpers/seed";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
@@ -29,9 +29,15 @@ async function auditBothThemes(page: Page, name: string) {
   await page.evaluate(() => localStorage.removeItem("shepherd-theme"));
 }
 
+/** The live event stream keeps the network busy, so wait for the page's own heading instead. */
+async function settled(page: Page) {
+  await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible();
+  await expect(page.getByText("Loading…")).toHaveCount(0);
+}
+
 async function auditRoute(page: Page, path: string, name: string) {
   await page.goto(path);
-  await page.waitForLoadState("networkidle");
+  await settled(page);
   await auditBothThemes(page, name);
 }
 
@@ -45,7 +51,9 @@ test("project list passes WCAG AA in both themes", async ({ page }) => {
 });
 
 test("not-found screen passes WCAG AA in both themes", async ({ page }) => {
-  await auditRoute(page, "/#/definitely-not-a-route", "not-found");
+  await page.goto("/#/definitely-not-a-route");
+  await expect(page.getByText("Page not found")).toBeVisible();
+  await auditBothThemes(page, "not-found");
 });
 
 /**
@@ -161,7 +169,8 @@ test.describe("graph a11y", () => {
     // elements that axe flags; exclude the .react-flow internals from the audit
     // while still scanning the toolbar and surrounding UI.
     await page.goto(`/#/projects/${graphProjectId}/goals/${graphGoalId}`);
-    await page.waitForLoadState("networkidle");
+    await settled(page);
+    await expect(page.locator(".react-flow__node").first()).toBeVisible();
     for (const theme of ["light", "dark"] as const) {
       await page.evaluate((t) => {
         localStorage.setItem("shepherd-theme", t);
@@ -249,5 +258,63 @@ test.describe("documents and review a11y", () => {
   test("task detail with documents and history passes WCAG AA", async ({ page }) => {
     await login(page);
     await auditRoute(page, `/#/projects/${projectId}/tasks/${taskId}`, "task-detail-review");
+  });
+});
+
+/** Step 020 views: agents, settings, history, the issued-token dialog and the sign-in dialog. */
+test.describe("settings, identity and history a11y", () => {
+  let projectId: string;
+
+  test.beforeAll(async () => {
+    const seeded = await seedTask("A11y Settings", { planning_required: false });
+    projectId = seeded.projectId;
+    await createAgent("a11y listed agent");
+  });
+
+  test("agents screen passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, "/#/settings/agents", "agents");
+  });
+
+  test("issued token dialog passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await page.goto("/#/settings/agents");
+    await settled(page);
+    await page.getByRole("button", { name: "New agent" }).first().click();
+    const form = page.getByRole("dialog", { name: "New agent" });
+    await form.getByLabel("Name").fill("a11y token agent");
+    await form.getByRole("button", { name: "Issue token" }).click();
+    await expect(page.getByRole("dialog", { name: "Copy the agent's token" })).toBeVisible();
+    await auditBothThemes(page, "agent-token");
+  });
+
+  test("project settings pass WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, `/#/projects/${projectId}/settings`, "project-settings");
+  });
+
+  test("project history passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, `/#/projects/${projectId}/history`, "history");
+    expect((await get(`/api/v1/projects/${projectId}/history`)).items.length).toBeGreaterThan(0);
+  });
+
+  test("import dialog passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await page.goto("/#/");
+    await settled(page);
+    await page.getByRole("button", { name: "Import project" }).first().click();
+    await expect(page.getByRole("dialog", { name: "Import a project" })).toBeVisible();
+    await auditBothThemes(page, "import-dialog");
+  });
+
+  test("sign-in dialog passes WCAG AA", async ({ page, context }) => {
+    await login(page);
+    await page.goto("/#/");
+    await settled(page);
+    await context.clearCookies();
+    await page.getByLabel("Show archived projects").check();
+    await expect(page.getByRole("dialog", { name: "Sign in to continue" })).toBeVisible();
+    await auditBothThemes(page, "sign-in-dialog");
   });
 });

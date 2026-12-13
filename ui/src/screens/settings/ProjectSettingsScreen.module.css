@@ -1,0 +1,86 @@
+.section {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.intro {
+  margin: 0 0 var(--space-4);
+  max-width: 44rem;
+  color: var(--color-text-muted);
+}
+
+.fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: 44rem;
+}
+
+.policyGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3);
+}
+
+.note {
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-2);
+  background: var(--color-info-subtle);
+  color: var(--color-info);
+}
+
+.error {
+  margin: var(--space-2) 0;
+  font-size: var(--text-sm);
+  color: var(--color-danger);
+}
+
+.saved {
+  margin: var(--space-2) 0;
+  color: var(--color-success);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.types {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.type {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.typeLabel {
+  font-weight: 600;
+}
+
+.typeActions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.inlineForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { DocumentRevision } from "../../api/generated/model/documentRevision";
 import { Markdown } from "../../components/Markdown";
-import { safeHref } from "../../lib/safeHref";
+import { ExternalLinks } from "../../components/ExternalLinks";
 import { useActorLabels } from "../../lib/actors";
 import { formatDateTime } from "../../lib/format";
 import styles from "./RevisionView.module.css";
@@ -28,22 +28,7 @@ export function RevisionView({ revision }: { revision: DocumentRevision }) {
       {revision.links.length > 0 ? (
         <div className={styles.links}>
           <h3 className={styles.linksTitle}>{t("document.revision.links")}</h3>
-          <ul className={styles.linkList}>
-            {revision.links.map((link, i) => {
-              const href = safeHref(link);
-              return (
-                <li key={i}>
-                  {href ? (
-                    <a href={href} target="_blank" rel="noopener noreferrer">
-                      {link} <span className="sr-only">{t("markdown.render.newTab")}</span>
-                    </a>
-                  ) : (
-                    <span>{link}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <ExternalLinks links={revision.links} className={styles.linkList} />
         </div>
       ) : null}
     </article>

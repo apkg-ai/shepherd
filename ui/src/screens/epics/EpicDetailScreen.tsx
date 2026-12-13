@@ -17,6 +17,7 @@ import { StatusBadge } from "../../components/StatusBadge";
 import type { FilterValue } from "../../components/StatusFilter";
 import { EmptyState, ErrorState, LoadingState } from "../../components/states";
 import { DocumentsSection } from "../documents/DocumentsSection";
+import { Timeline } from "../history/Timeline";
 import { cursorPaging, loadedItems } from "../../lib/paging";
 import { isClosed } from "../../lib/status";
 import styles from "./EpicDetailScreen.module.css";
@@ -39,19 +40,19 @@ export function EpicDetailScreen() {
   const graphQuery = useGetEpicGraph(projectId!, epicId!);
   const [filter, setFilter] = useState<FilterValue>("active");
 
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
-  if (epic.isError) {
+  if (epic.isLoadingError) {
     return <ErrorState error={epic.error} onRetry={() => void epic.refetch()} />;
   }
   if (project.isPending || epic.isPending || goal.isPending || tasks.isPending) {
     return <LoadingState />;
   }
-  if (goal.isError) {
+  if (goal.isLoadingError) {
     return <ErrorState error={goal.error} onRetry={() => void goal.refetch()} />;
   }
-  if (tasks.isError) {
+  if (tasks.isLoadingError) {
     return <ErrorState error={tasks.error} onRetry={() => void tasks.refetch()} />;
   }
 
@@ -135,6 +136,8 @@ export function EpicDetailScreen() {
         ownerId={epicId!}
         heading={t("document.section.title")}
       />
+
+      <Timeline projectId={projectId!} resourceId={epicId!} />
     </>
   );
 }

@@ -8,8 +8,8 @@ import {
 } from "../../api/generated/sessions/sessions";
 import type { Submission } from "../../api/generated/model/submission";
 import { DocumentKindBadge } from "../../components/DocumentKindBadge";
+import { ExternalLinks } from "../../components/ExternalLinks";
 import { ErrorState, LoadingState } from "../../components/states";
-import { safeHref } from "../../lib/safeHref";
 import { useAllPages } from "../../lib/paging";
 import { documentPath } from "../documents/owner";
 import { RevisionView } from "../documents/RevisionView";
@@ -23,14 +23,14 @@ function CitedRevision({ projectId, revisionId }: { projectId: string; revisionI
     query: { enabled: Boolean(revision.data) },
   });
 
-  if (revision.isError) {
+  if (revision.isLoadingError) {
     return (
       <li>
         <ErrorState error={revision.error} onRetry={() => void revision.refetch()} />
       </li>
     );
   }
-  if (document.isError) {
+  if (document.isLoadingError) {
     return (
       <li>
         <ErrorState error={document.error} onRetry={() => void document.refetch()} />
@@ -69,7 +69,7 @@ function ReportSummary({ projectId, submission }: { projectId: string; submissio
   const session = sessions.data?.find((candidate) => candidate.id === submission.session_id);
 
   if (sessions.isPending) return <LoadingState />;
-  if (sessions.isError) {
+  if (sessions.isLoadingError) {
     return <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} />;
   }
   if (!session) return <p className={styles.muted}>{t("review.detail.noSummary")}</p>;
@@ -77,22 +77,7 @@ function ReportSummary({ projectId, submission }: { projectId: string; submissio
     <div className={styles.summary}>
       <p className={styles.summaryText}>{session.summary}</p>
       {session.links.length > 0 ? (
-        <ul className={styles.links}>
-          {session.links.map((link, i) => {
-            const href = safeHref(link);
-            return (
-              <li key={i}>
-                {href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer">
-                    {link} <span className="sr-only">{t("markdown.render.newTab")}</span>
-                  </a>
-                ) : (
-                  link
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <ExternalLinks links={session.links} className={styles.links} />
       ) : null}
     </div>
   );

@@ -1,12 +1,17 @@
-.formError {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--color-danger);
-}
-
-.dialogActions {
+.toolbar {
   display: flex;
   justify-content: flex-end;
+  margin-bottom: var(--space-4);
+}
+
+.emptyText {
+  max-width: 36rem;
+  margin: 0 auto var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.emptyActions {
+  display: flex;
+  justify-content: center;
   gap: var(--space-2);
-  margin-top: var(--space-4);
 }

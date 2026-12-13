@@ -14,9 +14,11 @@ import { ErrorState, LoadingState } from "../../../components/states";
 import { formatDateTime } from "../../../lib/format";
 import { useAllTaskTypes } from "../../../lib/paging";
 import { DocumentsSection } from "../../documents/DocumentsSection";
+import { Timeline } from "../../history/Timeline";
 import { SubmissionHistory } from "../../review/SubmissionHistory";
 import { TaskPlanSection } from "./TaskPlanSection";
 import { TaskActions } from "./TaskActions";
+import { TaskSessions } from "./TaskSessions";
 import styles from "./TaskDetailScreen.module.css";
 
 function reviewLabel(t: (key: string) => string, policy: string): string {
@@ -40,10 +42,10 @@ export function TaskDetailScreen() {
   const taskTypes = useAllTaskTypes(projectId!);
 
   if (project.isPending || task.isPending) return <LoadingState />;
-  if (task.isError) {
+  if (task.isLoadingError) {
     return <ErrorState error={task.error} onRetry={() => void task.refetch()} />;
   }
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
 
@@ -175,6 +177,10 @@ export function TaskDetailScreen() {
       />
 
       <SubmissionHistory projectId={projectId!} taskId={taskId!} />
+
+      <TaskSessions projectId={projectId!} taskId={taskId!} />
+
+      <Timeline projectId={projectId!} resourceId={taskId!} />
     </>
   );
 }

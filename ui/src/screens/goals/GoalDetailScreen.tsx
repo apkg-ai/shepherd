@@ -35,13 +35,13 @@ export function GoalDetailScreen() {
   if (project.isPending || goal.isPending || epics.isPending) {
     return <LoadingState />;
   }
-  if (goal.isError) {
+  if (goal.isLoadingError) {
     return <ErrorState error={goal.error} onRetry={() => void goal.refetch()} />;
   }
-  if (project.isError) {
+  if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
-  if (epics.isError) {
+  if (epics.isLoadingError) {
     return <ErrorState error={epics.error} onRetry={() => void epics.refetch()} />;
   }
 

@@ -63,11 +63,11 @@ export function SubmissionComparison({
       results.map(
         (r) =>
           r.data?.title ??
-          t(r.isError ? "review.compare.titleUnavailable" : "review.compare.untitled"),
+          t(r.isLoadingError ? "review.compare.titleUnavailable" : "review.compare.untitled"),
       ),
   });
 
-  if (rejected.isError) {
+  if (rejected.isLoadingError) {
     return <ErrorState error={rejected.error} onRetry={() => void rejected.refetch()} />;
   }
   if (rejected.isPending) return null;
@@ -83,7 +83,7 @@ export function SubmissionComparison({
         {t("review.compare.against", { date: formatDateTime(prior.created_at) })}{" "}
         <Link to={submissionPath(projectId, prior.id)}>{t("review.compare.openPrior")}</Link>
       </p>
-      {reviews.isError ? (
+      {reviews.isLoadingError ? (
         <ErrorState error={reviews.error} onRetry={() => void reviews.refetch()} />
       ) : rejection?.reason ? (
         <blockquote className={styles.reason}>
