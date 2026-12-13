@@ -241,6 +241,7 @@ async fn crash_child() {
 
 /// What a restart after the kill finds.
 struct Restart {
+    /// Deleted on drop: bind it for the whole test, never skip it with `..`.
     _dir: tempfile::TempDir,
     f: Fixture,
     before: Before,
@@ -359,11 +360,11 @@ async fn retry(store: &Store, f: &Fixture) -> (bool, Uuid) {
 
 async fn assert_nothing_landed(point: u8) {
     let Restart {
+        _dir,
         f,
         before,
         store,
         expired,
-        ..
     } = kill_at(point).await;
     assert_eq!(claim_status(&store, f.claim).await, "active");
     assert_eq!(expired, [f.claim.to_string()], "the sweeper will close it");
@@ -409,11 +410,11 @@ async fn killed_after_event_insert_restarts_with_no_report() {
 #[tokio::test]
 async fn killed_after_commit_restarts_with_the_whole_report() {
     let Restart {
+        _dir,
         f,
         before,
         store,
         expired,
-        ..
     } = kill_at(failpoint::AFTER_COMMIT).await;
     assert_eq!(claim_status(&store, f.claim).await, "reported");
     assert!(
