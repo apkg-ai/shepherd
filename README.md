@@ -124,4 +124,4 @@ Every PR runs the full pipeline (`.github/workflows/`):
 | E2E / smoke | Hurl API checks, Playwright + axe WCAG-AA audit, boot smoke |
 | Coverage | Line-coverage thresholds per suite (`scripts/coverage-report.ts`) |
 | Security | osv-scanner, npm/cargo audit, Semgrep |
-| Performance | `scripts/performance-v1.sh` on a release build: 20 projects × 2,000 tasks with 10 agents, p95 ≤ 300 ms for work discovery and paginated reads, the 2,000-node graph within 2 s, then doctor and the workflow invariants (`performance.yaml`: on demand, and on PRs touching what it measures) |
+| Performance | `scripts/performance-v1.sh` on a release build: 20 projects × 2,000 tasks with 10 agents, p95 ≤ 300 ms for work discovery and paginated reads, the 2,000-node graph answering the keyboard within 2 s, then doctor and the workflow invariants (`performance.yaml`: on demand, and on PRs touching what it measures) |

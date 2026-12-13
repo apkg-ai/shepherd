@@ -43,7 +43,11 @@ async function seedOne(owner: Api): Promise<string> {
       [3, 2],
     ] as const) {
       await owner.ok("POST", `${p}/dependencies`, {
-        body: { level: "epic", dependent_id: epics[dependent], prerequisite_id: epics[prerequisite] },
+        body: {
+          level: "epic",
+          dependent_id: epics[dependent],
+          prerequisite_id: epics[prerequisite],
+        },
       });
     }
     for (const [e, epic] of epics.entries()) {

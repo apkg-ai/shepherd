@@ -121,7 +121,7 @@ test("the maximum graph stays interactive", async ({ browser }) => {
   }
 
   const round = (ms?: number) => (ms === undefined ? "-" : Math.round(ms));
-  console.log("run | first content ms | first node ms | panel after Enter ms | longest task ms");
+  console.log("run | first content ms | first node ms | interactive ms | longest task ms");
   runs.forEach((r) => console.log("long tasks [start, ms]:", JSON.stringify(r.tasks)));
   runs.forEach((r, i) =>
     console.log(
@@ -130,8 +130,9 @@ test("the maximum graph stays interactive", async ({ browser }) => {
   );
   const out = process.env["SHEPHERD_PERF_OUT"];
   if (out) writeFileSync(out, `${JSON.stringify({ nodes: 2_000, edges: 4_000, runs }, null, 2)}\n`);
+  // Since navigation: the first node answered Enter by focusing its panel.
   for (const r of runs) {
-    expect(r.firstContent).toBeLessThan(2_000);
+    expect(r.panel).toBeLessThan(2_000);
     expect(r.longest).toBeLessThan(200);
   }
 });

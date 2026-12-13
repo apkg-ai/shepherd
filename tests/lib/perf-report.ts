@@ -63,7 +63,8 @@ export function report(root: string, dir: string, exitCodes: Record<string, numb
       "| Operation | Measured | p50 ms | p95 ms | p99 ms | Max ms |",
       "| --- | --- | --- | --- | --- | --- |",
       ...Object.entries(api["operations"] as Record<string, Json>).map(
-        ([op, s]) => `| ${op} | ${s["count"]} | ${s["p50"]} | ${s["p95"]} | ${s["p99"]} | ${s["max"]} |`,
+        ([op, s]) =>
+          `| ${op} | ${s["count"]} | ${s["p50"]} | ${s["p95"]} | ${s["p99"]} | ${s["max"]} |`,
       ),
       "",
       `Activity: ${JSON.stringify(api["activity"])}. Seeding: ${JSON.stringify(api["seeding_ms"])}.`,
@@ -72,11 +73,13 @@ export function report(root: string, dir: string, exitCodes: Record<string, numb
   }
   if (graph) {
     lines.push(
-      "| Graph run | First content ms | Panel after Enter ms | Longest task ms |",
-      "| --- | --- | --- | --- |",
+      "Milliseconds since navigation; interactive is the first node's panel focused after Enter.",
+      "",
+      "| Graph run | First content | First node | Interactive | Longest task |",
+      "| --- | --- | --- | --- | --- |",
       ...(graph["runs"] as Json[]).map(
         (r, i) =>
-          `| ${i + 1} | ${Math.round(r["firstContent"])} | ${Math.round(r["panel"])} | ${Math.round(r["longest"])} |`,
+          `| ${i + 1} | ${Math.round(r["firstContent"])} | ${Math.round(r["firstNode"])} | ${Math.round(r["panel"])} | ${Math.round(r["longest"])} |`,
       ),
       "",
     );

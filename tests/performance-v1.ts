@@ -124,7 +124,12 @@ async function executeOne(api: Api, p: string, pick: number) {
 }
 
 /** Walks one more page of `list`, starting over after the last. */
-async function nextPage(api: Api, p: string, list: "tasks" | "history", cursors: Map<string, string>) {
+async function nextPage(
+  api: Api,
+  p: string,
+  list: "tasks" | "history",
+  cursors: Map<string, string>,
+) {
   const key = `${p}/${list}`;
   const cursor = cursors.get(key);
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";

@@ -40,6 +40,8 @@ done
 }
 
 mkdir -p "$OUT"
+# Absolute, because the graph step runs from ui/.
+OUT="$(cd "$OUT" && pwd)"
 rm -f "$OUT"/*.json "$OUT/summary.md" "$OUT/daemon.log"
 DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/shepherd-perf.XXXXXX")"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/shepherd-perf.XXXXXX")"
@@ -76,7 +78,8 @@ graph=0
 ) || graph=$?
 
 shutdown=0
-kill -TERM "$SERVER_PID"
+# A daemon that exited before SIGTERM fails this step whatever its status.
+kill -TERM "$SERVER_PID" 2>/dev/null || shutdown=1
 wait "$SERVER_PID" || shutdown=$?
 SERVER_PID=""
 

@@ -8,13 +8,25 @@ on:
       - main
     paths:
       - core/**
+      - openapi/**
+      - rust-toolchain.toml
+      - .nvmrc
       - ui/src/**
+      - ui/public/**
+      - ui/index.html
+      - ui/package.json
+      - ui/package-lock.json
+      - ui/vite.config.ts
+      - ui/orval.config.ts
+      - ui/playwright.config.ts
       - ui/e2e/graph-scale.spec.ts
+      - ui/e2e/helpers/**
       - tests/performance-v1.ts
       - tests/lib/perf-*.ts
       - scripts/performance-v1.sh
       - .github/workflows/performance.yaml
       - .github/actions/setup-playwright/**
+      - .github/actions/generate-wire-types/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
