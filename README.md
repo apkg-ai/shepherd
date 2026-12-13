@@ -2,7 +2,7 @@
 
 A local-first hub for long, multi-session agentic projects. It never spawns or orchestrates agents — it is a passive hub (storage + REST API + UI) that agentic tools query for their next task and report back to.
 
-Current state: v1 steps 000–024 and 029 are complete. The daemon serves all 68 operations of [openapi/shepherd.yaml](openapi/shepherd.yaml) — health, identity, the project/goal/epic/task hierarchy, task types, dependencies and graphs, work lookup, claims and leases, sessions, documents, reviews, history and the event stream — plus the built React UI; the `shepherd` CLI calls every one of them, and `shepherd-mcp` gives agents the 40 agent operations as MCP tools. The work is built step by step from the [plan/](plan/steps/README.md) handbook; the remaining steps start at [025 — Integrity diagnostics and graceful shutdown](plan/steps/025-diagnostics.md), and contracts live in [plan/contracts/](plan/contracts/).
+Current state: v1 steps 000–025 and 029 are complete. The daemon serves all 68 operations of [openapi/shepherd.yaml](openapi/shepherd.yaml) — health, identity, the project/goal/epic/task hierarchy, task types, dependencies and graphs, work lookup, claims and leases, sessions, documents, reviews, history and the event stream — plus the built React UI; the `shepherd` CLI calls every one of them, and `shepherd-mcp` gives agents the 40 agent operations as MCP tools. The work is built step by step from the [plan/](plan/steps/README.md) handbook; the remaining steps start at [026 — macOS and Linux packaging](plan/steps/026-release-packaging.md), and contracts live in [plan/contracts/](plan/contracts/).
 
 ## Quickstart
 
@@ -32,7 +32,7 @@ All state lives in one directory: `--data-dir` / `SHEPHERD_DATA_DIR`, else `$XDG
 | `daemon.lock` | Held by whichever command owns the directory |
 | `recovery-*` | Files a restore replaced, kept for manual recovery |
 
-If the database fails its startup integrity check (`quick_check` and `foreign_key_check`) or an existing install has lost its `replay-key`, the daemon starts in diagnostic mode: `/health` and every API call answer 503 `integrity_failure`, so `curl -f /health` fails. A missing or mismatched `owner-token` stops startup instead; `serve --reissue-owner-token` writes a new one.
+If the database fails its startup checks (`quick_check`, `foreign_key_check`, the command-lock and schema-version rows, acyclic dependencies), or an existing install's `replay-key` is missing or cannot open the replies the database stored, the daemon starts in diagnostic mode: `/health` and every API call answer 503 `integrity_failure` (API calls name the first findings), so `curl -f /health` fails. A missing or mismatched `owner-token` stops startup instead; `serve --reissue-owner-token` writes a new one.
 
 ## Backup and restore
 
@@ -44,6 +44,19 @@ shepherd-server restore --from <backup-dir>    # verify, then swap into the data
 ```
 
 A backup requires both credential files. Restore checks the backup's checksums, integrity and foreign keys before any live file moves, keeps the replaced files in a `recovery-*` directory it prints, and journals the swap: an interrupted restore is completed by the next `serve`, `backup` or `restore`.
+
+## Diagnostics
+
+```sh
+shepherd-server doctor           # stop the daemon first; exits 1 on any issue
+shepherd-server doctor --json    # the same report as one object with "status": "pass" or "fail"
+```
+
+Doctor writes nothing but `daemon.lock`: it refuses while a daemon holds the lock, never creates the data directory, opens the database read-only and leaves an interrupted restore for `serve` to finish. It reports the resolved paths, schema version and migrations, a full `integrity_check`, foreign-key and dependency-cycle findings by resource id, the credential files (present, 0600, the replay key opens stored replies, the owner token matches), active claims past their lease, and database and WAL sizes. Each issue names its fix; token and key contents are never printed.
+
+Logs are JSON lines on stderr. Each request writes one line with its `request_id` (also the `X-Request-Id` response header), status, Problem `code`, and for storage failures a sanitized `cause` (SQLite code and message, never stored values); tokens and content are never logged. A locked or exhausted database answers 503 `storage_busy`, which clients retry with the same `Idempotency-Key`.
+
+SIGINT or SIGTERM stops accepting connections and gives in-flight requests 10 s; a command still running after that is rolled back, and a streamed export or import response ends with an error instead of a truncated body. A client that stops reading a stream for 30 s is cut off the same way. A second signal skips the wait. The daemon exits within 15 s and releases `daemon.lock`.
 
 ## Agent CLI
 

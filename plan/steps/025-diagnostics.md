@@ -1,6 +1,6 @@
 # 025 — Integrity diagnostics and graceful shutdown
 
-Status: not started. Requirements: OPS-01.
+Status: implemented on branch `v1-025-diagnostics`. Requirements: OPS-01.
 
 ## Objective and prerequisites
 
@@ -57,13 +57,81 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Completion checklist
 
-- [ ] Referenced requirements and every acceptance sentence implemented.
-- [ ] Schemas, permissions, transitions and clients remain consistent.
-- [ ] Success and rejection behavior verified at the public boundary.
-- [ ] Required commands pass; material environmental limitation recorded accurately.
-- [ ] Temporary code and next-step dependencies documented.
-- [ ] Handoff below completed; next eligible step linked.
+- [x] Referenced requirements and every acceptance sentence implemented.
+- [x] Schemas, permissions, transitions and clients remain consistent.
+- [x] Success and rejection behavior verified at the public boundary.
+- [x] Required commands pass; material environmental limitation recorded accurately.
+- [x] Temporary code and next-step dependencies documented.
+- [x] Handoff below completed; next eligible step linked.
 
 ## Implementation handoff record
 
-Fill when implementing, not during planning: commit/branch; files changed; test commands and results; any reproduced limitation; temporary interfaces; next eligible step IDs. If an acceptance criterion cannot pass, leave this step incomplete and explain the concrete blocker. Do not mark complete for code that merely compiles.
+Branch `v1-025-diagnostics`: `313a078` (bounded stop, stalled streams), `7d4da75` (health 503), `11e7f55` (request codes and storage causes in logs), `93834c7` (integrity findings by resource id, replay-key check), `c7543ab` (`doctor`), then the docs and this record.
+
+Defects found in review and fixed:
+
+- SIGTERM could hang forever holding `daemon.lock`: the pool close waited on connections that spawned axum tasks still held. Stop is now staged (draining, stopped, forced): 10 s for in-flight requests, then at most 5 s to close the pool; a second signal skips the wait.
+- A client that stopped reading an export or import response pinned a pooled read transaction and the WAL. The body now ends with an error, never a clean truncated end, after 30 s without progress or when the drain ends.
+- `/health` answered 200 `{status: fail}` in diagnostic mode, so `curl -f` probes passed. It now answers 503 `integrity_failure`, or 503 `storage_busy` when the database stops answering.
+- A timed-out pool answered 500 instead of the retryable 503 `storage_busy`.
+- Storage 5xx left no trace and the request line had no result code. Each request line now carries `code` and, for storage errors, a sanitized `cause`: SQLite code and message, I/O kind, or a fixed label for decode errors, which can quote stored values.
+- A log line was a dozen `write(2)` calls; it is now one.
+- A replay key that could not open the stored replies made every replay and CSRF check fail with 500. It now puts the daemon in diagnostic mode.
+- Integrity failures named at most five foreign-key violations as table rowids. Findings now carry the resource id, the column and an action. The domain checks add the command-lock row, a single schema-version row and acyclic task and epic dependencies.
+- `find_cycle` named a different edge on each run (map order); it is now deterministic.
+
+Acceptance tests:
+
+- Kill at report failpoints, `shepherd-core/tests/v1_crash_recovery.rs`. A child process pauses at a test-only failpoint and is SIGKILLed. `killed_after_{lease_close,session_insert,task_update,event_insert}_restarts_with_no_report`: the lock is free, doctor passes on the WAL left behind and lists the claim as past its lease a day later, and the claim, sessions, task revision, events and stored reply for the key are all unchanged. The same-key retry then succeeds once. `killed_after_commit_restarts_with_the_whole_report`: the whole report is present, and the same-key retry replays the stored session.
+- Graceful stop. Finishing is `sigterm_drains_the_in_flight_command_and_releases_the_lock` (boot.rs). Rolling back is `sigterm_rolls_back_a_command_stuck_past_the_drain` (`tests/shutdown.rs`, child process): clean exit, lock free, task revision and sessions unchanged, and the same-key retry returns 201. `the_end_of_the_drain_aborts_an_unread_export_and_frees_its_snapshot` and `a_stalled_export_is_abandoned_and_frees_its_snapshot` check that `wal_checkpoint(TRUNCATE)` is busy while the export is pinned and not after, and that the body ends in an error. `a_second_sigterm_stops_at_once_and_commits_nothing` (boot.rs).
+- Logs, `each_line_names_its_request_and_problem_but_never_a_lease_or_stored_value` (`tests/logging.rs`): an agent token, a lease, a report summary canary, a 409 `lease_invalid`, and a corrupt stored setting read back as 503 with the cause "corrupt stored value". No token, lease or canary appears, and there is one line per request id. Also `each_event_reaches_the_stream_in_one_write`.
+- Doctor, `storage/maintenance/doctor/tests.rs` (8) and `shepherd-server/tests/doctor.rs` (3):
+  - a healthy install passes, with the database bytes and directory unchanged apart from the lock;
+  - a goal with a missing project is reported as `goals goal-7 project_id` with the restore action, in text and `--json`;
+  - a loose, mismatched or missing replay key, and a foreign owner token, are each named, and the token never appears in the output;
+  - a pending restore is reported and left in place;
+  - doctor is refused while the daemon runs;
+  - a missing directory or database is reported and not created;
+  - exit codes are 0 and 1.
+- Also: `a_locked_database_answers_storage_busy_and_the_same_key_retry_succeeds` and `a_failing_sweep_is_logged_and_retried_until_it_succeeds` (`tests/storage_failures.rs`), `a_mismatched_replay_key_enters_diagnostic_only_mode` (boot.rs), `health_fails_once_the_database_stops_answering` (`tests/api.rs`).
+
+Mutation checks, each restored afterwards:
+
+| Mutation | Failed test |
+|---|---|
+| unbounded pool close | rollback test |
+| no stall or stop in the stream writer | both export tests |
+| `Corrupt` logged via `to_string` | log test leaks the canary |
+| `writeln!` logger | 4 writes for 2 events |
+| doctor always opening `immutable` | after-commit crash test (it skips the WAL) |
+| map-order `find_cycle` | determinism test |
+
+Commands and results (`core/` unless noted):
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace --doc`: exit 0.
+- `cargo test --workspace`: exit 0, 1054 passed, 0 failed.
+- CI's integration coverage command, `cargo llvm-cov --workspace --test '*' --ignore-filename-regex 'shepherd-core/|main\.rs|src/generated/'`, with cargo-llvm-cov 0.9.4 x86_64 (sha256 `d01fe756…1f98b482`, matches GitHub's digest): exit 0, 47 suites, 0 failed. Lines covered: `shutdown.rs` 102/103, `streaming.rs` 101/108, `diagnostics.rs` 46/56.
+- Repository root:
+  - `python3 plan/validate.py`: PASS.
+  - `scripts/smoke.sh`: exit 0.
+  - `scripts/hurl-e2e.sh`: 5 passed, 0 failed.
+  - `scripts/v1-agent-handoff-e2e.sh`: exit 0, 68 requests and six TS checks.
+  - Both Hurl runs used Hurl 8.1.0 x86_64 (sha256 `b497e7ab…71da4ca`, matches GitHub's digest).
+- Manual checks:
+  - Under `strace -f -e trace=write`, 10 log lines made 10 writes to fd 2.
+  - A client with a 4 KiB receive buffer that never reads a 10 MB export: after SIGTERM the daemon exits 0 at 10.0 s and logs `shutting_down`. The client receives 1.8 MB with no terminating chunk, and `doctor` then passes.
+  - With a smaller 487 kB export the socket buffers absorbed the whole body and the stop was immediate, so stalls only show above several MB on loopback.
+  - On a hand-corrupted database, doctor names each dangling row with its column, the command-lock row, the cycle edge, and a 0644 replay key with `chmod 600`. Text and JSON are identical across runs.
+
+Deviations and limitations:
+
+- Doctor's inspection lives in `shepherd-core/src/storage/maintenance/doctor/`, next to backup and restore whose lock and files it shares. The server's `diagnostics.rs` renders it and sets the exit code.
+- Doctor takes `daemon.lock`, so it creates that file in an existing directory; it writes nothing else. It opens the database `immutable` only when no WAL exists, so it leaves no sidecars and still reads committed WAL frames after a crash.
+- Failpoints, including the pause mode the crash tests use, compile only under `test-support`; the release binary has none.
+
+Follow-ups, not in this step:
+
+- plan/13 says diagnostic mode should "reject mutation routes"; it still rejects every API call. Serving reads and project export would give a salvage path from a damaged database, but needs a store that cannot write.
+- Rate-limit repeated sweeper warnings during a persistent failure.
+
+Next eligible step: [026](026-release-packaging.md) (#17); its prerequisites 020, 022 and 023 are done and this step completes 025. [027](027-acceptance-and-performance.md) still waits on 026.

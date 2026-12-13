@@ -1,5 +1,5 @@
 mod data_dir;
-mod doctor;
+mod diagnostics;
 mod serve;
 
 use std::path::PathBuf;
@@ -79,7 +79,7 @@ async fn main() -> anyhow::Result<ExitCode> {
     };
     // Doctor reports a missing or loose directory instead of creating or refusing it.
     if let Command::Doctor { json } = cli.command {
-        return doctor::run(&data_dir, json).await;
+        return diagnostics::run(&data_dir, json).await;
     }
     let data_dir = data_dir::ensure_private_dir(data_dir)?;
 
