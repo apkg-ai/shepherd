@@ -6,6 +6,7 @@ mod problem;
 
 pub use config::{AuthConfig, cors_layer};
 pub use context::{CookieAction, current_context, set_cookie_action};
+pub(crate) use context::{record_outcome, with_outcome};
 pub use gate::gate;
 pub(crate) use preconditions::{etag, parse_if_match};
 pub(crate) use problem::{domain_response, problem_body_response, problem_response};

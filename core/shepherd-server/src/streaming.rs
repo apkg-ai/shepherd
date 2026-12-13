@@ -130,7 +130,12 @@ impl JsonChunks {
                 "shutting_down"
             }
             Err(Halt::Failed(err)) => {
-                tracing::error!(%request_id, code = err.code(), "streamed response failed");
+                tracing::error!(
+                    %request_id,
+                    code = err.code(),
+                    cause = err.log_cause().as_deref(),
+                    "streamed response failed"
+                );
                 err.code()
             }
         };

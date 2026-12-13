@@ -55,7 +55,11 @@ pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
     shutdown::on_signals(&shutdown)?;
     let (state, store, sweeper) = match bootstrapped {
         Bootstrapped::Normal(store) => {
-            let sweeper = sweeper::spawn_claim_sweeper(store.clone(), shutdown.clone());
+            let sweeper = sweeper::spawn_claim_sweeper(
+                store.clone(),
+                shutdown.clone(),
+                sweeper::SWEEP_INTERVAL,
+            );
             (
                 AppState::new(store.clone(), auth),
                 Some(store),
@@ -63,7 +67,7 @@ pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
             )
         }
         Bootstrapped::Diagnostic(reason) => {
-            eprintln!("diagnostic-only mode: {reason}");
+            tracing::error!(reason = %reason, "diagnostic-only mode");
             (AppState::diagnostic(reason, auth), None, None)
         }
     };

@@ -52,12 +52,16 @@ impl<W: Write + Send + 'static> Subscriber for JsonLogger<W> {
         );
         line.insert("level".into(), event.metadata().level().as_str().into());
         event.record(&mut Fields(&mut line));
+        // One write per line: stderr is unbuffered, and a formatted Value
+        // would reach it as one write(2) per JSON fragment.
+        let mut bytes = serde_json::to_vec(&Value::Object(line)).unwrap_or_default();
+        bytes.push(b'\n');
         let mut out = self
             .out
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         // A full or closed log stream must never fail the request that logged.
-        let _ = writeln!(out, "{}", Value::Object(line));
+        let _ = out.write_all(&bytes);
     }
 
     fn enter(&self, _: &Id) {}

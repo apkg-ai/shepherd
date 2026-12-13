@@ -97,6 +97,8 @@ impl DomainError {
             DomainError::Storage(StorageError::Corrupt(_) | StorageError::Integrity(_)) => {
                 "integrity_failure"
             }
+            // Every connection busy for the acquire timeout: retryable like a locked database.
+            DomainError::Storage(StorageError::Sqlx(sqlx::Error::PoolTimedOut)) => "storage_busy",
             // Primary result codes arrive as the low byte of the sqlite extended code.
             DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(db))) => {
                 match primary_code(db.as_ref()) {
@@ -120,6 +122,8 @@ fn primary_code(db: &dyn sqlx::error::DatabaseError) -> Option<i64> {
         .and_then(|code| code.parse::<i64>().ok())
         .map(|extended| extended & 0xFF)
 }
+
+mod cause;
 
 #[cfg(test)]
 mod tests;

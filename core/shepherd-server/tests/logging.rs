@@ -7,32 +7,14 @@ use axum::http::{Method, StatusCode, header};
 use serde_json::{Value, json};
 use shepherd_server::logging::JsonLogger;
 
-use common::world;
+use common::{capture_logs, world};
 
 const ORIGIN: &str = "http://127.0.0.1:7437";
 const DOCUMENT_TEXT: &str = "sentinel-document-text-4f1c";
 
-#[derive(Clone, Default)]
-struct Capture(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Capture {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-// The current-thread test runtime polls every request on this thread, so a
-// thread-default subscriber sees them all.
 #[tokio::test]
 async fn request_logs_carry_the_outcome_and_never_a_credential_or_content() {
-    let capture = Capture::default();
-    let _guard =
-        tracing::subscriber::set_default(JsonLogger::new(capture.clone(), tracing::Level::INFO));
+    let (capture, _guard) = capture_logs();
     let w = world().await;
 
     let (status, headers, body) = w
@@ -70,11 +52,8 @@ async fn request_logs_carry_the_outcome_and_never_a_credential_or_content() {
         .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 
-    let text = String::from_utf8(capture.0.lock().unwrap().clone()).unwrap();
-    let lines: Vec<Value> = text
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
+    let text = capture.text();
+    let lines = capture.lines();
     let operations: Vec<(&str, u64)> = lines
         .iter()
         .map(|line| {
@@ -106,4 +85,130 @@ async fn request_logs_carry_the_outcome_and_never_a_credential_or_content() {
     ] {
         assert!(!text.contains(secret), "{secret} leaked into {text}");
     }
+}
+
+const SUMMARY: &str = "sentinel-report-summary-9a7b";
+const SETTING: &str = "sentinel-stored-setting-2c5d";
+
+fn request_id(headers: &axum::http::HeaderMap) -> String {
+    headers["x-request-id"].to_str().unwrap().to_string()
+}
+
+/// The single log line of the request whose response carried `id`.
+fn line_for<'a>(lines: &'a [Value], id: &str) -> &'a Value {
+    let matching: Vec<&Value> = lines.iter().filter(|l| l["request_id"] == id).collect();
+    assert_eq!(matching.len(), 1, "one line per request id {id}");
+    matching[0]
+}
+
+#[tokio::test]
+async fn each_line_names_its_request_and_problem_but_never_a_lease_or_stored_value() {
+    let (capture, _guard) = capture_logs();
+    let w = world().await;
+    let h = common::seed_hierarchy(&w).await;
+    let agent = w.agent_token("sentinel-agent").await;
+    let task_path = format!("/api/v1/projects/{}/tasks/{}", h.project, h.task);
+    let (_, _, task) = w.owner(Method::GET, &task_path).send(&w.app).await;
+    let (status, _, grant) = w
+        .owner(Method::POST, &format!("{task_path}/claims"))
+        .idempotency()
+        .if_match(task["revision"].as_i64().unwrap())
+        .json(json!({ "phase": "execute" }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{grant}");
+    let lease = grant["lease_token"].as_str().unwrap().to_string();
+    let report = format!(
+        "/api/v1/projects/{}/claims/{}/report",
+        h.project,
+        grant["claim"]["id"].as_str().unwrap()
+    );
+    let body = json!({
+        "outcome": "failed",
+        "summary": SUMMARY,
+        "failure_reason": SUMMARY,
+        "document_revision_ids": [],
+        "links": [],
+    });
+    let (status, reported, _) = w
+        .owner(Method::POST, &report)
+        .idempotency()
+        .header("x-lease-token", &lease)
+        .json(body.clone())
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let (status, spent, _) = w
+        .owner(Method::POST, &report)
+        .idempotency()
+        .header("x-lease-token", &lease)
+        .json(body)
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+
+    // serde quotes a bad stored value in its error; the log must not.
+    let settings = json!({
+        "proposal_gate": true,
+        "planning_required": false,
+        "plan_review": SETTING,
+        "work_review": "none",
+    });
+    sqlx::query("UPDATE projects SET settings = ?1 WHERE id = ?2")
+        .bind(settings.to_string())
+        .bind(&h.project)
+        .execute(w.store.pool())
+        .await
+        .unwrap();
+    let (status, corrupt, _) = w
+        .owner(Method::GET, &format!("/api/v1/projects/{}", h.project))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+
+    let (text, lines) = (capture.text(), capture.lines());
+    for line in &lines {
+        assert!(uuid::Uuid::parse_str(line["request_id"].as_str().unwrap()).is_ok());
+    }
+    let line = line_for(&lines, &request_id(&reported));
+    assert_eq!(line["status"], 201);
+    assert!(line.get("code").is_none(), "{line}");
+    let line = line_for(&lines, &request_id(&spent));
+    assert_eq!(line["code"], "lease_invalid", "{line}");
+    let line = line_for(&lines, &request_id(&corrupt));
+    assert_eq!(line["code"], "integrity_failure", "{line}");
+    assert_eq!(line["cause"], "corrupt stored value", "{line}");
+    for secret in [w.owner_token.trim(), &agent, &lease, SUMMARY, SETTING] {
+        assert!(!text.contains(secret), "{secret} leaked into {text}");
+    }
+}
+
+#[derive(Clone, Default)]
+struct WriteCount(Arc<Mutex<Vec<usize>>>);
+
+impl Write for WriteCount {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().push(bytes.len());
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn each_event_reaches_the_stream_in_one_write() {
+    let writes = WriteCount::default();
+    let logger = JsonLogger::new(writes.clone(), tracing::Level::INFO);
+    tracing::subscriber::with_default(logger, || {
+        tracing::info!(
+            request_id = "r",
+            status = 200_u64,
+            code = "x",
+            "request completed"
+        );
+        tracing::warn!(code = "storage_busy", "claim sweep failed");
+    });
+    assert_eq!(writes.0.lock().unwrap().len(), 2);
 }
