@@ -22,7 +22,7 @@ Provide local maintenance subcommands on shepherd-server (not REST/agent tools):
 
 Structured logs: timestamp, level, request_id/command_id, operation, duration, result code; no user document content. Graceful SIGINT/SIGTERM: stop accepting requests, stop sweeper, allow 10 seconds in-flight commands, close pool, release lock. SQLite atomic transactions protect interrupted writes. On startup run quick_check, foreign_key_check and domain consistency checks; on failure expose health fail and doctor output, reject mutation routes with integrity_failure. Never claim automatic repair.
 
-Health checks DB availability/schema compatibility; 503 on fail. doctor reports schema version, integrity issues with resource IDs, expired claims, DB size, resolved paths; no secrets. Periodic sweep errors are logged and do not terminate the daemon; eligibility still checks expiry transactionally. Recovery tests kill process during reports and compare committed state after restart.
+Health checks DB availability/schema compatibility; 503 on fail. doctor reports schema version, integrity issues with resource IDs, expired claims, DB size, resolved paths; no secrets. Periodic sweep errors are logged and do not terminate the daemon: a failure logs at once, repeats of the same code and cause log one summary a minute with their count, a different code or cause logs at once, and recovery logs once with the outage total. Eligibility still checks expiry transactionally. Recovery tests kill process during reports and compare committed state after restart.
 
 ## Release artifacts
 

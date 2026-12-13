@@ -11,7 +11,7 @@ use common::{Capture, World, capture_logs, seed_hierarchy, world};
 use serde_json::json;
 use shepherd_core::storage::failpoint;
 use shepherd_server::shutdown::Shutdown;
-use shepherd_server::sweeper::spawn_claim_sweeper;
+use shepherd_server::sweeper::{SweepSchedule, spawn_claim_sweeper};
 
 async fn count(w: &World, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql)
@@ -87,11 +87,11 @@ async fn wait_until(what: &str, mut done: impl AsyncFnMut() -> bool) {
     }
 }
 
-fn sweep_failures(capture: &Capture) -> Vec<serde_json::Value> {
+fn sweeper_lines(capture: &Capture, message: &str) -> Vec<serde_json::Value> {
     capture
         .lines()
         .into_iter()
-        .filter(|line| line["message"] == "claim sweep failed")
+        .filter(|line| line["message"] == message)
         .collect()
 }
 
@@ -121,10 +121,14 @@ async fn a_failing_sweep_is_logged_and_retried_until_it_succeeds() {
     w.clock.advance(chrono::TimeDelta::hours(2));
     w.store.failpoint.store(failpoint::SWEEP, Ordering::Relaxed);
 
+    let schedule = SweepSchedule {
+        interval: Duration::from_millis(20),
+        summary_every: Duration::from_millis(200),
+    };
     let shutdown = Shutdown::default();
-    let sweeper = spawn_claim_sweeper(w.store.clone(), shutdown.clone(), Duration::from_millis(20));
-    wait_until("two failed sweeps", async || {
-        sweep_failures(&capture).len() >= 2
+    let sweeper = spawn_claim_sweeper(w.store.clone(), shutdown.clone(), schedule);
+    wait_until("a failure summary", async || {
+        !sweeper_lines(&capture, "claim sweep still failing").is_empty()
     })
     .await;
     assert!(
@@ -132,16 +136,36 @@ async fn a_failing_sweep_is_logged_and_retried_until_it_succeeds() {
         "a failed sweep never stops the sweeper"
     );
     assert_eq!(status_of().await, "active");
-    let failure = &sweep_failures(&capture)[0];
-    assert_eq!(failure["level"], "WARN");
-    assert_eq!(failure["code"], "integrity_failure");
-    assert_eq!(failure["cause"], "corrupt stored value");
+    let failures = sweeper_lines(&capture, "claim sweep failed");
+    assert_eq!(
+        failures.len(),
+        1,
+        "repeats are summarized, not logged per sweep"
+    );
+    assert_eq!(failures[0]["level"], "WARN");
+    assert_eq!(failures[0]["code"], "integrity_failure");
+    assert_eq!(failures[0]["cause"], "corrupt stored value");
+    let summary = &sweeper_lines(&capture, "claim sweep still failing")[0];
+    assert_eq!(summary["level"], "WARN");
+    assert_eq!(summary["code"], "integrity_failure");
+    assert_eq!(summary["cause"], "corrupt stored value");
+    let summarized = summary["failures"].as_u64().unwrap();
+    assert!(summarized >= 2, "{summary}");
 
     w.store.failpoint.store(0, Ordering::Relaxed);
-    wait_until("the lapsed claim to close", async || {
-        status_of().await == "expired"
+    wait_until("the recovery line", async || {
+        !sweeper_lines(&capture, "claim sweep recovered").is_empty()
     })
     .await;
+    assert_eq!(status_of().await, "expired");
+    let recoveries = sweeper_lines(&capture, "claim sweep recovered");
+    assert_eq!(recoveries.len(), 1);
+    assert_eq!(recoveries[0]["level"], "INFO");
+    assert!(
+        recoveries[0]["failed_sweeps"].as_u64().unwrap() > summarized,
+        "{}",
+        recoveries[0]
+    );
     shutdown.trigger();
     tokio::time::timeout(Duration::from_secs(5), sweeper)
         .await

@@ -58,7 +58,7 @@ pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
             let sweeper = sweeper::spawn_claim_sweeper(
                 store.clone(),
                 shutdown.clone(),
-                sweeper::SWEEP_INTERVAL,
+                sweeper::SweepSchedule::DEFAULT,
             );
             (
                 AppState::new(store.clone(), auth),
