@@ -416,6 +416,25 @@ async fn login_is_refused_and_an_existing_session_still_reads() {
 }
 
 #[tokio::test]
+async fn health_says_whether_reads_are_served() {
+    let w = world().await;
+    let with_store = diagnostic(&w, "dangling reference").await;
+    let without = shepherd_server::router(
+        AppState::diagnostic("unreadable".into(), None, AuthConfig::new(7437, false)),
+        "does-not-exist",
+    );
+    for (app, says) in [
+        (with_store, "reads and project export work"),
+        (without, "every API call is refused"),
+    ] {
+        let (status, _, body) = w.req(Method::GET, "/health").send(&app).await;
+        assert!(is_refusal(status, &body), "{status} {body}");
+        let detail = body["detail"].as_str().unwrap();
+        assert!(detail.contains(says), "{detail}");
+    }
+}
+
+#[tokio::test]
 async fn diagnostic_mode_exports_an_intact_project() {
     let w = world().await;
     let intact = seed_hierarchy(&w).await;
