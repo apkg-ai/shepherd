@@ -249,29 +249,56 @@ async fn damaged_pages_still_get_a_report() {
     assert!(report.schema.is_none(), "no table is read through damage");
 }
 
-#[tokio::test]
-async fn unreadable_credential_rows_still_get_their_files_checked() {
-    let install = install().await;
-    let mut conn = sqlx::ConnectOptions::connect(
-        &SqliteConnectOptions::new().filename(install.data.join(DB_FILE)),
-    )
-    .await
-    .unwrap();
-    sqlx::query("DROP TABLE credentials")
-        .execute(&mut conn)
-        .await
-        .unwrap();
+async fn alter(data: &Path, statement: &'static str) {
+    let mut conn =
+        sqlx::ConnectOptions::connect(&SqliteConnectOptions::new().filename(data.join(DB_FILE)))
+            .await
+            .unwrap();
+    sqlx::query(statement).execute(&mut conn).await.unwrap();
     sqlx::Connection::close(conn).await.unwrap();
-    let key = IdentityPaths::new(&install.data).replay_key();
-    fs::set_permissions(&key, fs::Permissions::from_mode(0o644)).unwrap();
+}
+
+#[tokio::test]
+async fn unreadable_credential_rows_leave_the_token_file_and_the_key_checked() {
+    let install = install().await;
+    alter(&install.data, "DROP TABLE credentials").await;
+    let identity = IdentityPaths::new(&install.data);
+    fs::set_permissions(identity.owner_token(), fs::Permissions::from_mode(0o644)).unwrap();
+    crate::storage::write_secret_file(&identity.replay_key(), &[0x5a; 32]).unwrap();
+
+    let report = run(&install.data).await;
+    let details: Vec<(&str, &str)> = report
+        .issues
+        .iter()
+        .map(|issue| (issue.check, issue.detail.as_str()))
+        .collect();
+    assert_eq!(
+        checks(&report),
+        ["missing_table", "owner_token", "owner_token", "replay_key"],
+        "{details:?}"
+    );
+    assert!(details[1].1.starts_with("could not be read"), "{details:?}");
+    assert!(details[2].1.contains("0600"), "{details:?}");
+    assert!(details[3].1.contains("cannot decrypt"), "{details:?}");
+}
+
+#[tokio::test]
+async fn a_failed_replay_check_keeps_the_owner_token_finding() {
+    let install = install().await;
+    alter(&install.data, "DROP TABLE idempotency").await;
+    let token = IdentityPaths::new(&install.data).owner_token();
+    crate::storage::write_secret_file(&token, b"shp_owner_foreign").unwrap();
 
     let report = run(&install.data).await;
     assert_eq!(
         checks(&report),
-        ["missing_table", "credentials", "replay_key"],
+        ["missing_table", "owner_token", "replay_key"],
         "{:?}",
         report.issues
     );
+    assert!(report.issues[1].detail.contains("does not match"));
+    assert!(report.issues[1].action.contains("--reissue-owner-token"));
+    assert!(report.issues[2].detail.starts_with("could not be read"));
 }
 
 #[tokio::test]

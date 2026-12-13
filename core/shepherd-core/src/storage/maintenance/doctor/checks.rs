@@ -120,38 +120,44 @@ pub(super) async fn sizes(pool: &SqlitePool, db_path: &Path) -> Result<Sizes, St
     })
 }
 
-/// The owner-token and replay-key files, checked the way startup reads them.
-/// Their contents are compared, never reported.
-pub(super) async fn credentials(
+/// Checked the way startup reads the token: compared, never reported.
+pub(super) async fn owner_token(
     pool: &SqlitePool,
     identity: &IdentityPaths,
-) -> Result<Vec<IntegrityIssue>, StorageError> {
-    let mut issues = Vec::new();
-    if let Some(problem) = owner_token_problem(pool, &identity.owner_token()).await? {
-        issues.push(issue("owner_token", problem, REISSUE));
+) -> Result<Option<IntegrityIssue>, StorageError> {
+    let problem = owner_token_problem(pool, &identity.owner_token()).await?;
+    Ok(problem.map(|problem| issue("owner_token", problem, REISSUE)))
+}
+
+/// The token file alone, for when the credential rows cannot be read: whether
+/// a missing token matters, and whether it matches, need them.
+pub(super) fn owner_token_file(identity: &IdentityPaths) -> Option<IntegrityIssue> {
+    let token_path = identity.owner_token();
+    if !token_path.exists() {
+        return None;
     }
+    let problem = read_owner_token(&token_path).err()?;
+    Some(issue("owner_token", problem, REISSUE))
+}
+
+/// The file first, so a failure reading the stored records leaves it checked.
+pub(super) async fn replay_key(
+    pool: &SqlitePool,
+    identity: &IdentityPaths,
+) -> Result<Option<IntegrityIssue>, StorageError> {
     match replay_key_file(&identity.replay_key()) {
         Ok(provider) => {
             let codec = AesGcmCodec::new(Arc::new(provider));
-            issues.extend(replay_key_issue(&mut *pool.acquire().await?, &codec).await?);
+            replay_key_issue(&mut *pool.acquire().await?, &codec).await
         }
-        Err(problem) => issues.push(problem),
+        Err(problem) => Ok(Some(problem)),
     }
-    Ok(issues)
 }
 
-/// What the files alone show, for when the tables cannot be read: whether a
-/// missing owner token matters, and whether the key opens, need the tables.
+/// The credential files alone, for when no table can be read.
 pub(super) fn credential_files(identity: &IdentityPaths) -> Vec<IntegrityIssue> {
-    let mut issues = Vec::new();
-    let token_path = identity.owner_token();
-    if token_path.exists()
-        && let Err(problem) = read_owner_token(&token_path)
-    {
-        issues.push(issue("owner_token", problem, REISSUE));
-    }
-    issues.extend(replay_key_file(&identity.replay_key()).err());
-    issues
+    let key = replay_key_file(&identity.replay_key()).err();
+    owner_token_file(identity).into_iter().chain(key).collect()
 }
 
 fn replay_key_file(key_path: &Path) -> Result<FileReplayKeyProvider, IntegrityIssue> {

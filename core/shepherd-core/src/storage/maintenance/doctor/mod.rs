@@ -153,10 +153,13 @@ async fn inspect_database(
         report.schema = Some(schema);
         issues.extend(found);
     }
-    let credentials = checks::credentials(pool, identity);
-    match readable(issues, "credentials", credentials).await? {
+    // Separate sections: one failing must not drop the other's finding.
+    match readable(issues, "owner_token", checks::owner_token(pool, identity)).await? {
         Some(found) => issues.extend(found),
-        None => issues.extend(checks::credential_files(identity)),
+        None => issues.extend(checks::owner_token_file(identity)),
+    }
+    if let Some(found) = readable(issues, "replay_key", checks::replay_key(pool, identity)).await? {
+        issues.extend(found);
     }
     report.expired_claims = readable(issues, "claims", checks::expired_claims(pool, now)).await?;
     Ok(())
