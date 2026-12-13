@@ -9,6 +9,7 @@
   margin-left: calc(-1 * var(--space-4));
   margin-right: calc(-1 * var(--space-4));
   width: calc(100% + 2 * var(--space-4));
+  box-sizing: border-box;
 }
 
 .flow {
