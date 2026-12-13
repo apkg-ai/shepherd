@@ -83,14 +83,14 @@ export function TaskTypeRow({
             <span className={styles.typeActions}>
               <Button
                 variant="ghost"
-                aria-label={t("settings.types.renameLabel", { label: type.label })}
+                aria-label={t("settings.types.renameLabel", { label: type.label, key: type.key })}
                 onClick={() => setLabel(type.label)}
               >
                 {t("settings.types.rename")}
               </Button>
               <Button
                 variant="ghost"
-                aria-label={t("settings.types.archiveLabel", { label: type.label })}
+                aria-label={t("settings.types.archiveLabel", { label: type.label, key: type.key })}
                 onClick={() => setConfirmArchive(true)}
               >
                 {t("settings.types.archive")}

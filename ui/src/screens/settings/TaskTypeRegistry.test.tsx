@@ -132,7 +132,9 @@ describe("TaskTypeRegistry", () => {
     const registry = typeRegistry([feature]);
     const types = await renderTypes(registry);
 
-    await user.click(await within(types).findByRole("button", { name: "Rename Feature" }));
+    await user.click(
+      await within(types).findByRole("button", { name: "Rename Feature (feature)" }),
+    );
     const field = within(types).getByLabelText("New label for feature");
     await user.clear(field);
     await user.type(field, "Story");
@@ -147,7 +149,9 @@ describe("TaskTypeRegistry", () => {
     const registry = typeRegistry([feature]);
     const types = await renderTypes(registry);
 
-    await user.click(await within(types).findByRole("button", { name: "Archive Feature" }));
+    await user.click(
+      await within(types).findByRole("button", { name: "Archive Feature (feature)" }),
+    );
     const dialog = screen.getByRole("dialog", { name: "Archive the Feature type?" });
     expect(dialog).toHaveTextContent("This cannot be undone.");
     await user.click(within(dialog).getByRole("button", { name: "Archive" }));
@@ -160,7 +164,9 @@ describe("TaskTypeRegistry", () => {
     const user = userEvent.setup();
     const registry = typeRegistry([feature], () => problemResponse(412, "revision_mismatch"));
     const types = await renderTypes(registry);
-    await user.click(await within(types).findByRole("button", { name: "Rename Feature" }));
+    await user.click(
+      await within(types).findByRole("button", { name: "Rename Feature (feature)" }),
+    );
     await user.type(within(types).getByLabelText("New label for feature"), "!");
 
     await user.click(within(types).getByRole("button", { name: "Save" }));
