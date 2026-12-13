@@ -2,7 +2,7 @@
 
 A local-first hub for long, multi-session agentic projects. It never spawns or orchestrates agents — it is a passive hub (storage + REST API + UI) that agentic tools query for their next task and report back to.
 
-Current state: v1 steps 000–018 and 021–023 are complete. The daemon serves all 68 operations of [openapi/shepherd.yaml](openapi/shepherd.yaml) — health, identity, the project/goal/epic/task hierarchy, task types, dependencies and graphs, work lookup, claims and leases, sessions, documents, reviews, history and the event stream — plus the built React UI; the `shepherd` CLI calls every one of them, and `shepherd-mcp` gives agents the 40 agent operations as MCP tools. The work is built step by step from the [plan/](plan/steps/README.md) handbook; the remaining steps start at [019 — UI documents and reviews](plan/steps/019-ui-documents-and-reviews.md), and contracts live in [plan/contracts/](plan/contracts/).
+Current state: v1 steps 000–024 and 029 are complete. The daemon serves all 68 operations of [openapi/shepherd.yaml](openapi/shepherd.yaml) — health, identity, the project/goal/epic/task hierarchy, task types, dependencies and graphs, work lookup, claims and leases, sessions, documents, reviews, history and the event stream — plus the built React UI; the `shepherd` CLI calls every one of them, and `shepherd-mcp` gives agents the 40 agent operations as MCP tools. The work is built step by step from the [plan/](plan/steps/README.md) handbook; the remaining steps start at [025 — Integrity diagnostics and graceful shutdown](plan/steps/025-diagnostics.md), and contracts live in [plan/contracts/](plan/contracts/).
 
 ## Quickstart
 
@@ -57,19 +57,7 @@ echo '{"label": "planner"}' | shepherd --token-file <data-dir>/owner-token api c
 
 `shepherd api <operationId>` calls any served operation under its contract name. Path and query parameters are kebab-case flags (`--project-id`), the request body comes from `--body-file PATH` (`-` for stdin), and `--if-match`, `--idempotency-key` and `--lease-file` supply the protocol headers; nothing is defaulted, so a missing header comes back as the daemon's 428. Body fields outside the contract are refused before anything is sent. `--json` prints the response as JSON; `--output PATH` writes it to a new file instead.
 
-The work loop uses the shorter aliases:
-
-```sh
-export SHEPHERD_TOKEN_FILE=planner.token
-shepherd work list --project-id P --phase plan
-shepherd task get --project-id P --task-id T                    # revision R and eligibility
-shepherd task claim --project-id P --task-id T --phase plan --if-match R --idempotency-key "$(uuidgen)" --save-lease t.lease
-shepherd task context --project-id P --task-id T
-shepherd claim renew --lease-file t.lease --idempotency-key "$(uuidgen)"     # every TTL/3 while working
-shepherd claim report --lease-file t.lease --body-file report.json --idempotency-key "$(uuidgen)"
-```
-
-`task claim` writes the lease to a new 0600 file and prints the claim and its context without the token; `claim renew`, `release` and `report` take the project, claim and token from that file. `document append` and `submission review` complete the set. `shepherd api getEvents --project-id P` streams one event JSON per line.
+The work-loop aliases (`work list`, `task get`, `task claim`, `task context`, `claim renew`, `claim release`, `claim report`, `document append`, `submission review`) and how an agent uses them are in the [agent guide](docs/agent-guide.md). `shepherd api getEvents --project-id P` streams one event JSON per line.
 
 | Exit | Meaning |
 |---|---|
@@ -102,7 +90,7 @@ Both stream, so they need `--output PATH` or `--json`, and the import reads a fi
 { "mcpServers": { "shepherd": { "command": "/abs/path/shepherd-mcp", "args": ["--token-file", "/abs/path/planner.token"] } } }
 ```
 
-It refuses to start with the owner's token, a revoked one, or an unreachable daemon, and logs one line to stderr. Tools are named `shepherd_` + the snake_case operationId (`shepherd_list_work`, `shepherd_claim_task`, …); owner decisions such as accepting, cancelling, unblocking and archiving are not tools. The work loop: `shepherd_list_work` → `shepherd_get_task` (revision R) → `shepherd_claim_task` with `expected_revision` R → `shepherd_renew_claim` every TTL/3 → `shepherd_create_document` → `shepherd_report_claim`. The server keeps each lease and the model names the claim by `claim_id`, so no token enters the conversation. Every command takes an `idempotency_key`: a fresh UUID per intent, the same one to retry. Daemon rejections come back as tool errors carrying the Problem, and `unknown_outcome: true` means the call may have run. See [plan/10-mcp.md](plan/10-mcp.md).
+It refuses to start with the owner's token, a revoked one, or an unreachable daemon, and logs one line to stderr. Tools are named `shepherd_` + the snake_case operationId (`shepherd_list_work`, `shepherd_claim_task`, …); owner decisions such as accepting, cancelling, unblocking and archiving are not tools. The server keeps each lease and the model names the claim by `claim_id`, so no token enters the conversation. Daemon rejections come back as tool errors carrying the Problem. The work loop, leases and retries are in the [agent guide](docs/agent-guide.md). See [plan/10-mcp.md](plan/10-mcp.md).
 
 ## Quality gates
 

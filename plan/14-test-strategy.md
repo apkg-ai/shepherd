@@ -21,7 +21,7 @@ Preserve the Rust, Hurl, Vitest/MSW, Playwright/accessibility, coverage, depende
 | A11 | DATA-01 | Fail after each report write and before/after commit | No partial lease/session/task/event changes; replay after commit recovers response | File-backed failpoint 010 |
 | A12 | CONTENT-01 REVIEW-02 | Plan V1 approved; draft append/select V2; stale document patch | V1 immutable; selecting V2 invalidates acceptance; stale edit 412 | Core/HTTP 011 |
 | A13 | REVIEW-01 REVIEW-02 | human/agent/none × plan/work, approve/reject/withdraw/expire | Exact phase and submission table; no self-review or fabricated reviewer for none | Table + HTTP 012 |
-| A14 | CONTENT-01 | Planner→reviewer→executor with large prior history | Executor receives pinned accepted plan; truncation explicit | Integration 013, workflow.py |
+| A14 | CONTENT-01 | Planner→reviewer→executor with large prior history | Executor receives pinned accepted plan; truncation explicit | Integration 013, tests/v1-agent-workflow.ts |
 | A15 | DATA-01 | Disconnect SSE, lag, restart, cursor ahead after restore | Replay/no missed committed state or explicit full resync | HTTP + browser 015/020 |
 | A16 | UI-01 | Navigate two goals, graph branches/joins, keyboard and narrow view | Correct scoped graph, stable viewport, accessible actions/counts | Vitest/Playwright 016–020 |
 | A17 | UI-01 CONTENT-01 | Dirty document save conflict; unsafe Markdown; expired login | Draft preserved; no executable HTML/external image; clean login navigation | Browser 019/020 |

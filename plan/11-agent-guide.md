@@ -1,5 +1,7 @@
 # Agent guide for stable v1
 
+The implemented guide that agents follow is [docs/agent-guide.md](../docs/agent-guide.md).
+
 This guide describes the target v1 contract. It is not compatible with the MVP. Shepherd stores state; you execute outside it. Do not start work merely because it appears in a graph.
 
 ## Connect and identify

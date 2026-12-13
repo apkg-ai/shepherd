@@ -591,6 +591,24 @@ jobs:
         run: |
           "$GITHUB_WORKSPACE/scripts/hurl-e2e.sh"
 
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Agent handoff E2E
+        run: |
+          "$GITHUB_WORKSPACE/scripts/v1-agent-handoff-e2e.sh"
+          # The wrapper must leave no daemon, adapter or data directory behind.
+          if compgen -G "${TMPDIR:-/tmp}/shepherd-handoff.*" >/dev/null; then
+            echo "agent-handoff left a directory behind" >&2
+            exit 1
+          fi
+          if pgrep -x shepherd-server || pgrep -x shepherd-mcp; then
+            echo "agent-handoff left a process behind" >&2
+            exit 1
+          fi
+
   core-test-fuzz:
     name: Core / Test (Property)
     runs-on: ubuntu-24.04-arm
