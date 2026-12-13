@@ -63,8 +63,8 @@ When a task's policy asks for an agent review, its pending submission appears in
 ## Retries
 
 - Create one idempotency key per intent and save it with your local state before you send the call. To retry, send the same request with the same key; the daemon returns the original result instead of acting twice, for up to 7 days. A new intent needs a new key. Reusing a key with a different body fails with `409 idempotency_conflict`. Reads can always be repeated.
-- `unknown_outcome: true` means the call may have run. The CLI reports it as exit 6, with the flag in its stderr JSON under `--json`; MCP returns it in the tool error. Repeat the call with the same key. `unknown_outcome: false` on such an error means the call ran but its reply could not be read or saved: read the state again instead of retrying.
-- The MCP server keeps leases in memory. After it restarts, call `shepherd_claim_task` again with the same arguments and `idempotency_key` to get your lease back. This works only while the claim is still active.
+- `unknown_outcome: true` means the call may have run. The CLI reports it as exit 6, with the flag in its stderr JSON under `--json`; MCP returns it in the tool error. Repeat the call with the same key. `unknown_outcome: false` on such an error means the call ran but its reply could not be read or saved: read the state again instead of retrying, unless what was lost is a lease (next point).
+- A lease can be lost after its claim was granted: `task claim` says the lease file could not be saved, or the MCP server, which keeps leases in memory, restarted. Repeat the claim with the same arguments and idempotency key, with a new `--save-lease` path for the CLI; the daemon replays the original grant with its lease. If the CLI says the complete lease file was kept, use that file instead. If the claim has ended since, the replay still returns the grant, but the next renew or report fails with `409 lease_invalid`: claim the task again with a new key.
 - A report rejected because the lease was lost records nothing, even if your work succeeded. Keep your output and claim the task again once it is listed.
 
 ## Planning early
@@ -80,4 +80,4 @@ Your plan, `finding` and `handoff` documents are what the reviewer and the next 
 - the validation you ran and its results
 - open issues and the next action
 
-Do not paste full transcripts, and never include credentials. If your plan or work is rejected, the task goes back to planning or execution. Read the reason with `shepherd api listSubmissionReviews`, claim the task again and submit a revision. Earlier submissions stay readable. When a context has `truncated: true`, read each path in `continuation_paths`; they are the REST list endpoints for the rest of the history.
+Do not paste full transcripts, and never include credentials. If your plan or work is rejected, the task goes back to planning or execution. Read the reason with `shepherd api listSubmissionReviews`, claim the task again and submit a revision. Earlier submissions stay readable. When a context has `truncated: true`, read each path in `continuation_paths`: they are REST list endpoints, and longer lists continue with `next_cursor`. Reviews continue through the submissions list; read each submission's review with `shepherd api listSubmissionReviews`.

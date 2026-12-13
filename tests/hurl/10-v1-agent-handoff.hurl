@@ -253,6 +253,12 @@ HTTP 200
 jsonpath "$.revision" == {{claimed_rev}}
 jsonpath "$.phase" == "planning"
 
+GET {{base_url}}/api/v1/projects/{{project}}/tasks/{{target}}/sessions
+Authorization: Bearer {{owner_token}}
+HTTP 200
+[Asserts]
+jsonpath "$.items" count == 0
+
 POST {{base_url}}/api/v1/projects/{{project}}/tasks/{{target}}/plan
 Authorization: Bearer {{planner_token}}
 Idempotency-Key: 00000000-0000-7000-8000-0000000a2006
@@ -464,6 +470,12 @@ HTTP 200
 [Asserts]
 jsonpath "$.revision" == {{fixtures_claimed_rev}}
 jsonpath "$.status" == "active"
+
+GET {{base_url}}/api/v1/projects/{{project}}/tasks/{{fixtures}}/sessions
+Authorization: Bearer {{owner_token}}
+HTTP 200
+[Asserts]
+jsonpath "$.items" count == 0
 
 POST {{base_url}}/api/v1/projects/{{project}}/documents
 Authorization: Bearer {{executor_token}}

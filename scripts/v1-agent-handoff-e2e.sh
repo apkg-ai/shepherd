@@ -6,6 +6,26 @@ PORT="${HANDOFF_PORT:-7543}"
 BASE="http://127.0.0.1:${PORT}"
 BIN="$ROOT/core/target/debug"
 SERVER_PID=""
+DATA_DIR=""
+WORK_DIR=""
+
+cleanup() {
+  local status=$?
+  if [ "$status" -ne 0 ] && [ -n "$WORK_DIR" ] && [ -s "$WORK_DIR/daemon.log" ]; then
+    echo "agent-handoff: daemon log tail:" >&2
+    tail -n 40 "$WORK_DIR/daemon.log" >&2
+  fi
+  if [ -n "$SERVER_PID" ]; then
+    kill "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null || true
+  fi
+  for dir in "$DATA_DIR" "$WORK_DIR"; do
+    if [ -n "$dir" ]; then
+      rm -rf "$dir"
+    fi
+  done
+}
+trap cleanup EXIT
 
 for tool in hurl curl cargo node; do
   command -v "$tool" >/dev/null 2>&1 || {
@@ -16,20 +36,6 @@ done
 
 DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/shepherd-handoff.XXXXXX")"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/shepherd-handoff.XXXXXX")"
-
-cleanup() {
-  local status=$?
-  if [ "$status" -ne 0 ] && [ -s "$WORK_DIR/daemon.log" ]; then
-    echo "agent-handoff: daemon log tail:" >&2
-    tail -n 40 "$WORK_DIR/daemon.log" >&2
-  fi
-  if [ -n "$SERVER_PID" ]; then
-    kill "$SERVER_PID" 2>/dev/null || true
-    wait "$SERVER_PID" 2>/dev/null || true
-  fi
-  rm -rf "$DATA_DIR" "$WORK_DIR"
-}
-trap cleanup EXIT
 
 echo "agent-handoff: building server, CLI and MCP adapter..."
 (cd "$ROOT/core" && cargo build -q -p shepherd-server -p shepherd-cli -p shepherd-mcp)

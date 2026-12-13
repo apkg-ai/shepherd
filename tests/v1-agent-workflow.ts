@@ -43,8 +43,6 @@ const tokens = {
   executor: arg("executor-token-file"),
 };
 const scratch = mkdtempSync(join(tmpdir(), "shepherd-handoff."));
-// Command lines are split on whitespace like a shell would, so no path may contain any.
-assert.ok(!/\s/.test(scratch), `scratch directory ${scratch} contains whitespace`);
 
 const key = () => randomUUID();
 
@@ -59,6 +57,13 @@ function shepherd(token: string, line: string): Json {
   return JSON.parse(result.stdout);
 }
 
+/** `shepherd --json LINE` that must fail with `exit`; returns the Problem from stderr. */
+function shepherdRefused(token: string, line: string, exit: number): Json {
+  const result = run(cliBin, ["--url", url, "--token-file", token, "--json", ...line.split(/\s+/)]);
+  assert.equal(result.status, exit, `shepherd ${line}: ${result.stdout}${result.stderr}`);
+  return JSON.parse(result.stderr);
+}
+
 /** Writes a request body to a new scratch file, as the guide's --body-file examples do. */
 function body(value: Json): string {
   const path = join(scratch, `${randomUUID()}.json`);
@@ -70,9 +75,13 @@ const listed = (page: Json, id: string) => page.items.some((item: Json) => item.
 
 interface Game {
   P: string;
+  targeting: string;
   fixtures: string;
   T: string;
 }
+
+const epicStatus = ({ P, targeting }: Game) =>
+  shepherd(tokens.owner, `api getEpic --project-id ${P} --epic-id ${targeting}`).status;
 
 /** Owner setup: Targeting depends on Combat foundation; its task needs an agent-reviewed plan. */
 function spaceGame(): Game {
@@ -104,20 +113,27 @@ function spaceGame(): Game {
     plan_review: "agent",
     work_review: "human",
   });
-  return { P, fixtures, T };
+  return { P, targeting, fixtures, T };
 }
 
 /** The guide's CLI planning session, command for command. Returns the plan revision V. */
-function planWithCli({ P, T }: Game): string {
+function planWithCli(game: Game): string {
+  const { P, T } = game;
   const as = (line: string) => shepherd(tokens.planner, line);
   assert.ok(
     listed(as(`work list --project-id ${P} --phase plan`), T),
     "plan work lists the task early",
   );
   const R = as(`task get --project-id ${P} --task-id ${T}`).revision;
+  const claimLine = `task claim --project-id ${P} --task-id ${T} --phase plan --if-match ${R} --idempotency-key ${key()} --save-lease`;
+  const claimed = as(`${claimLine} ${join(scratch, "lost.lease")}`).claim;
+  assert.equal(epicStatus(game), "open", "planning does not make the epic active");
+  // cli_lease_recovered_by_replay: the same claim and key into a new lease file.
   const lease = join(scratch, "t.lease");
-  as(
-    `task claim --project-id ${P} --task-id ${T} --phase plan --if-match ${R} --idempotency-key ${key()} --save-lease ${lease}`,
+  assert.equal(
+    as(`${claimLine} ${lease}`).claim.id,
+    claimed.id,
+    "the replay returns the same claim",
   );
   as(`task context --project-id ${P} --task-id ${T}`);
   as(`claim renew --lease-file ${lease} --idempotency-key ${key()}`);
@@ -132,7 +148,9 @@ function planWithCli({ P, T }: Game): string {
   const V = as(
     `api createDocument --project-id ${P} --body-file ${plan} --idempotency-key ${key()}`,
   ).latest_revision_id;
-  const R2 = as(`task get --project-id ${P} --task-id ${T}`).revision;
+  const planning = as(`task get --project-id ${P} --task-id ${T}`);
+  assert.deepEqual([planning.status, planning.phase], ["active", "planning"]);
+  const R2 = planning.revision;
   const select = body({ document_revision_id: V });
   as(
     `api selectTaskPlan --project-id ${P} --task-id ${T} --body-file ${select} --if-match ${R2} --idempotency-key ${key()}`,
@@ -146,11 +164,12 @@ function planWithCli({ P, T }: Game): string {
   const reportLine = `claim report --lease-file ${lease} --body-file ${report} --idempotency-key ${key()}`;
   const session = as(reportLine);
   assert.equal(as(reportLine).id, session.id, "a same-key retry returns the original session");
+  assert.equal(as(`task get --project-id ${P} --task-id ${T}`).phase, "plan_review");
   return V;
 }
 
 /** The guide's "Reviewing" paragraph, with the reviewer's own credential. */
-function reviewWithCli({ P, T }: Game): void {
+function reviewWithCli({ P, T }: Game, plannerId: string): void {
   const as = (line: string) => shepherd(tokens.reviewer, line);
   assert.ok(
     listed(as(`work list --project-id ${P} --phase review`), T),
@@ -159,11 +178,13 @@ function reviewWithCli({ P, T }: Game): void {
   const pending = as(`api listSubmissions --project-id ${P} --task-id ${T} --status pending`).items;
   assert.equal(pending.length, 1);
   const S = pending[0];
+  assert.deepEqual([S.kind, S.policy, S.producer_id], ["plan", "agent", plannerId]);
   const R = as(`task get --project-id ${P} --task-id ${T}`).revision;
   const lease = join(scratch, "r.lease");
-  const grant = as(
-    `task claim --project-id ${P} --task-id ${T} --phase review --submission-id ${S.id} --if-match ${R} --idempotency-key ${key()} --save-lease ${lease}`,
-  );
+  const reviewClaim = `task claim --project-id ${P} --task-id ${T} --phase review --submission-id ${S.id} --if-match ${R} --save-lease ${lease} --idempotency-key`;
+  const own = shepherdRefused(tokens.planner, `${reviewClaim} ${key()}`, 3);
+  assert.equal(own.code, "producer_cannot_review");
+  const grant = as(`${reviewClaim} ${key()}`);
   for (const revision of S.document_revision_ids) {
     as(`api getDocumentRevision --project-id ${P} --revision-id ${revision}`);
   }
@@ -176,6 +197,8 @@ function reviewWithCli({ P, T }: Game): void {
     `submission review --project-id ${P} --submission-id ${S.id} --body-file ${review} --if-match ${S.revision} --idempotency-key ${key()} --lease-file ${lease}`,
   );
   assert.equal(decided.decision, "approve");
+  const task = as(`task get --project-id ${P} --task-id ${T}`);
+  assert.deepEqual([task.phase, task.accepted_plan_submission_ids], ["execution", [S.id]]);
 }
 
 /** One execute session through the MCP tools in the guide's table; returns the claim's context. */
@@ -226,20 +249,47 @@ async function mcpRestartReattachesLease(P: string, T: string): Promise<void> {
   };
   const grant = await first.ok("shepherd_claim_task", claim);
   assert.equal(await first.close(), 0);
+  const claim_id = grant.claim.id;
   const second = await McpSession.start(mcpBin, url, tokens.executor);
   try {
-    assert.equal((await second.ok("shepherd_claim_task", claim)).claim.id, grant.claim.id);
-    await second.ok("shepherd_release_claim", {
-      project_id: P,
-      claim_id: grant.claim.id,
-      idempotency_key: key(),
-    });
+    assert.equal((await second.ok("shepherd_claim_task", claim)).claim.id, claim_id);
+    await second.ok("shepherd_release_claim", { project_id: P, claim_id, idempotency_key: key() });
   } finally {
     assert.equal(await second.close(), 0);
   }
+  const third = await McpSession.start(mcpBin, url, tokens.executor);
+  try {
+    assert.equal((await third.ok("shepherd_claim_task", claim)).claim.id, claim_id);
+    const renew = { project_id: P, claim_id, idempotency_key: key() };
+    assert.equal((await third.refused("shepherd_renew_claim", renew)).code, "lease_invalid");
+  } finally {
+    assert.equal(await third.close(), 0);
+  }
+}
+
+/** The owner adds a note and a revision of it after the plan was approved. */
+function newerUnselectedNote({ P, T }: Game): void {
+  const owner = (line: string) => shepherd(tokens.owner, line);
+  const note = body({
+    owner_kind: "task",
+    owner_id: T,
+    kind: "note",
+    title: "Later idea",
+    body: "Maybe prefer the weakest target.",
+    links: [],
+  });
+  const doc = owner(
+    `api createDocument --project-id ${P} --body-file ${note} --idempotency-key ${key()}`,
+  );
+  const revision = body({ body: "Prefer the weakest target.", links: [] });
+  owner(
+    `document append --project-id ${P} --document-id ${doc.id} --body-file ${revision} --if-match ${doc.revision} --idempotency-key ${key()}`,
+  );
 }
 
 async function main(): Promise<void> {
+  // Command lines are split on whitespace like a shell would, so no path may contain any.
+  assert.ok(!/\s/.test(scratch), `scratch directory ${scratch} contains whitespace`);
   const ids = Object.values(tokens).map((token) => shepherd(token, "api getPrincipal").id);
   assert.equal(
     new Set(ids).size,
@@ -270,7 +320,9 @@ async function main(): Promise<void> {
 
   const game = spaceGame();
   const V = planWithCli(game);
-  reviewWithCli(game);
+  console.log("ok cli_lease_recovered_by_replay");
+  const [, plannerId] = ids;
+  reviewWithCli(game, plannerId);
   const executor = await McpSession.start(mcpBin, url, tokens.executor);
   try {
     const work = () => executor.ok("shepherd_list_work", { project_id: game.P, phase: "execute" });
@@ -279,8 +331,10 @@ async function main(): Promise<void> {
     await mcpRestartReattachesLease(game.P, game.T);
     console.log("ok mcp_restart_reattaches_lease");
     assert.ok(listed(await work(), game.T), "execution opens once the predecessor is done");
+    newerUnselectedNote(game);
     const context = await executeWithMcp(executor, game.P, game.T, "handoff");
-    assert.equal(context.selected_plan[0].id, V, "the executor works from the approved plan");
+    assert.equal(context.selected_plan[0].id, V, "a newer unselected note does not replace V");
+    assert.equal(epicStatus(game), "active", "execution makes the epic active");
   } finally {
     assert.equal(await executor.close(), 0);
   }

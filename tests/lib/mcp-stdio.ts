@@ -34,11 +34,16 @@ export class McpSession {
   /** Spawns the adapter and completes the 2025-11-25 `initialize` handshake. */
   static async start(bin: string, url: string, tokenFile: string): Promise<McpSession> {
     const session = new McpSession(spawn(bin, ["--url", url, "--token-file", tokenFile]));
-    await session.request("initialize", {
-      protocolVersion: "2025-11-25",
-      capabilities: {},
-      clientInfo: { name: "v1-agent-workflow", version: "0" },
-    });
+    try {
+      await session.request("initialize", {
+        protocolVersion: "2025-11-25",
+        capabilities: {},
+        clientInfo: { name: "v1-agent-workflow", version: "0" },
+      });
+    } catch (err) {
+      await session.kill();
+      throw err;
+    }
     session.send({ jsonrpc: "2.0", method: "notifications/initialized", params: {} });
     return session;
   }
@@ -75,6 +80,17 @@ export class McpSession {
     return result.structuredContent;
   }
 
+  /** The Problem of a tool call that must fail; a success throws with its result. */
+  async refused(name: string, args: Json): Promise<Json> {
+    const result = await this.request("tools/call", { name, arguments: args });
+    if (!result.isError) {
+      throw new Error(
+        `${name} succeeded but must fail: ${JSON.stringify(result.structuredContent)}`,
+      );
+    }
+    return result.structuredContent;
+  }
+
   /** Closes stdin and waits for the adapter's own exit; kills it if it does not stop. */
   async close(): Promise<number | null> {
     if (this.child.exitCode !== null) {
@@ -85,9 +101,17 @@ export class McpSession {
     try {
       return await within(exited, "shepherd-mcp exit");
     } finally {
-      if (this.child.exitCode === null) {
-        this.child.kill();
-      }
+      await this.kill();
     }
+  }
+
+  /** Kills the adapter if it is still running and waits until it has exited. */
+  private async kill(): Promise<void> {
+    if (this.child.exitCode !== null || this.child.signalCode !== null) {
+      return;
+    }
+    const exited = new Promise((resolve) => this.child.once("exit", resolve));
+    this.child.kill();
+    await exited;
   }
 }
