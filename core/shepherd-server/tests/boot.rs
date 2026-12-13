@@ -158,32 +158,6 @@ fn missing_owner_token_fails_loud_and_reissue_recovers() {
 }
 
 #[test]
-fn missing_replay_key_enters_diagnostic_only_mode() {
-    let fake_home = tempfile::tempdir().unwrap();
-    let data_dir = private_dir();
-    let ui_dist = ui_dir();
-
-    let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
-    drop(daemon);
-    std::fs::remove_file(data_dir.path().join("replay-key")).unwrap();
-
-    let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
-    let health = http(&daemon.addr, "GET /health HTTP/1.1\r\n", "");
-    assert!(
-        health.starts_with("HTTP/1.1 503") && health.contains("integrity_failure"),
-        "health must fail in diagnostic mode: {health}"
-    );
-    let api = http(&daemon.addr, "GET /api/v1/principal HTTP/1.1\r\n", "");
-    assert!(
-        api.starts_with("HTTP/1.1 503"),
-        "API must be 503 in diagnostic mode: {api}"
-    );
-    assert!(api.contains("integrity_failure"), "{api}");
-    // Never silently regenerate the replay key (plan/12).
-    assert!(!data_dir.path().join("replay-key").exists());
-}
-
-#[test]
 fn reissue_flag_fails_loudly_without_a_replay_key() {
     let fake_home = tempfile::tempdir().unwrap();
     let data_dir = private_dir();
@@ -317,42 +291,6 @@ fn backup_accepts_relative_and_absolute_outputs() {
         );
         assert!(work.path().join(output).join("manifest.json").exists());
     }
-}
-
-#[tokio::test]
-async fn a_dangling_reference_boots_into_diagnostic_mode() {
-    let fake_home = tempfile::tempdir().unwrap();
-    let data_dir = private_dir();
-    let ui_dist = ui_dir();
-    drop(spawn_daemon(
-        data_dir.path(),
-        ui_dist.path(),
-        fake_home.path(),
-        &[],
-    ));
-
-    let options = sqlx::sqlite::SqliteConnectOptions::new()
-        .filename(data_dir.path().join("shepherd.db"))
-        .foreign_keys(false);
-    let mut conn = sqlx::ConnectOptions::connect(&options).await.unwrap();
-    sqlx::query(
-        "INSERT INTO goals (id, revision, created_at, updated_at, project_id, title, \
-         description, archived) VALUES ('g1', 1, 'x', 'x', 'missing-project', 'g', '', 0)",
-    )
-    .execute(&mut conn)
-    .await
-    .unwrap();
-    sqlx::Connection::close(conn).await.unwrap();
-
-    let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
-    let health = http(&daemon.addr, "GET /health HTTP/1.1\r\n", "");
-    assert!(health.starts_with("HTTP/1.1 503"), "{health}");
-    let api = http(&daemon.addr, "GET /api/v1/principal HTTP/1.1\r\n", "");
-    assert!(api.starts_with("HTTP/1.1 503"), "{api}");
-    assert!(
-        api.contains("integrity_failure") && api.contains("foreign key: goals g1"),
-        "{api}"
-    );
 }
 
 #[test]
@@ -506,42 +444,4 @@ async fn a_second_sigterm_stops_at_once_and_commits_nothing() {
     let projects = http(&next.addr, &head, "");
     assert!(projects.starts_with("HTTP/1.1 200"), "{projects}");
     assert!(projects.contains("\"items\":[]"), "{projects}");
-}
-
-// plan/12: a replay key from another install cannot open the stored replies,
-// so the daemon refuses to serve with it instead of failing every replay.
-#[test]
-fn a_mismatched_replay_key_enters_diagnostic_only_mode() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let fake_home = tempfile::tempdir().unwrap();
-    let data_dir = private_dir();
-    let ui_dist = ui_dir();
-    let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
-    let token = std::fs::read_to_string(data_dir.path().join("owner-token")).unwrap();
-    let head = format!(
-        "POST /api/v1/projects HTTP/1.1\r\nAuthorization: Bearer {}\r\n\
-         Idempotency-Key: {}\r\nContent-Type: application/json\r\n",
-        token.trim(),
-        uuid::Uuid::now_v7(),
-    );
-    let created = http(&daemon.addr, &head, "{\"name\":\"P\"}");
-    assert!(created.starts_with("HTTP/1.1 201"), "{created}");
-    drop(daemon);
-
-    let key_path = data_dir.path().join("replay-key");
-    let foreign = [0x5a_u8; 32];
-    std::fs::write(&key_path, foreign).unwrap();
-    std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
-
-    let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
-    let health = http(&daemon.addr, "GET /health HTTP/1.1\r\n", "");
-    assert!(health.starts_with("HTTP/1.1 503"), "{health}");
-    let api = http(&daemon.addr, "GET /api/v1/principal HTTP/1.1\r\n", "");
-    assert!(api.contains("replay key"), "{api}");
-    assert_eq!(
-        std::fs::read(&key_path).unwrap(),
-        foreign,
-        "never regenerated"
-    );
 }

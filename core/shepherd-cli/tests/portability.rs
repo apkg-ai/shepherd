@@ -5,7 +5,7 @@ mod common;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use common::{World, key};
+use common::{World, key, run};
 use serde_json::{Value, json};
 
 fn read_json(path: &Path) -> Value {
@@ -247,4 +247,48 @@ async fn agents_cannot_move_projects_and_imports_need_a_key() {
         .cmd(&format!("api importProject --body-file {export}"))
         .await;
     assert_eq!(unkeyed.problem(2)["code"], "precondition_required");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn exports_salvage_a_project_from_a_diagnostic_daemon() {
+    let w = World::start().await;
+    let seed = w.seed().await;
+    let url = w.server.serve_diagnostic("dangling reference").await;
+
+    let export = w.path("salvaged.json");
+    let export_arg = export.to_str().unwrap();
+    let exported = run(
+        &url,
+        w.owner_token(),
+        &[
+            "api",
+            "exportProject",
+            "--project-id",
+            &seed.project,
+            "--output",
+            export_arg,
+        ],
+    )
+    .await;
+    assert_eq!(exported.code, 0, "{exported:#?}");
+    let salvaged = read_json(&export);
+    assert_eq!(salvaged["version"], "2.0.0");
+    assert_eq!(salvaged["project"]["id"], seed.project);
+
+    let body = w.body(&json!({ "name": "New" }));
+    let refused = run(
+        &url,
+        w.owner_token(),
+        &[
+            "api",
+            "createProject",
+            "--body-file",
+            &body,
+            "--idempotency-key",
+            &key(),
+        ],
+    )
+    .await;
+    let problem = refused.problem(7);
+    assert_eq!(problem["code"], "integrity_failure", "{problem}");
 }

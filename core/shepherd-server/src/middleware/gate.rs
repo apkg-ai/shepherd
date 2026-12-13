@@ -108,8 +108,12 @@ async fn api_gate(
         return reject(StatusCode::FORBIDDEN, "forbidden", "Origin is not allowed");
     }
 
+    // Without a readable store there is nothing to authenticate against.
     if path != SPEC_PATH
-        && let ServiceState::Diagnostic { reason } = state.service.as_ref()
+        && let ServiceState::Diagnostic {
+            reason,
+            store: None,
+        } = state.service.as_ref()
     {
         return reject(StatusCode::SERVICE_UNAVAILABLE, "integrity_failure", reason);
     }
@@ -123,8 +127,8 @@ async fn api_gate(
     // OPTIONS carries no credentials: preflights pass (the Host/Origin checks
     // above already screened them) and the inner cors layer answers.
     if !is_public && *method != Method::OPTIONS {
-        let ServiceState::Normal(store) = state.service.as_ref() else {
-            // Diagnostic mode already rejected above; nothing else reaches here.
+        let Some(store) = state.service.store() else {
+            // A storeless diagnostic state already rejected above.
             return reject(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "integrity_failure",
@@ -188,6 +192,14 @@ async fn api_gate(
                 "supply a bearer token or an owner session cookie",
             );
         }
+    }
+
+    // plan/13: diagnostic mode serves reads and refuses every write, login
+    // included, before the header checks so callers see why.
+    if let ServiceState::Diagnostic { reason, .. } = state.service.as_ref()
+        && !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)
+    {
+        return reject(StatusCode::SERVICE_UNAVAILABLE, "integrity_failure", reason);
     }
 
     // Command operations require their Idempotency-Key / If-Match /

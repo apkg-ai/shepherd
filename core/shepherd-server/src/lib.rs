@@ -39,10 +39,12 @@ use crate::shutdown::Shutdown;
 
 pub enum ServiceState {
     Normal(Arc<Store>),
-    /// Missing replay key on an existing install (plan/12): health fails,
-    /// every API operation returns 503 integrity_failure.
+    /// A missing replay key or failed startup checks (plan/12, plan/13):
+    /// health fails and writes answer 503 integrity_failure. Reads go to the
+    /// read-only store; without one, every API operation answers 503.
     Diagnostic {
         reason: String,
+        store: Option<Arc<Store>>,
     },
 }
 
@@ -62,8 +64,8 @@ impl AppState {
         Self::with_service(ServiceState::Normal(store), auth)
     }
 
-    pub fn diagnostic(reason: String, auth: AuthConfig) -> Self {
-        Self::with_service(ServiceState::Diagnostic { reason }, auth)
+    pub fn diagnostic(reason: String, store: Option<Arc<Store>>, auth: AuthConfig) -> Self {
+        Self::with_service(ServiceState::Diagnostic { reason, store }, auth)
     }
 
     fn with_service(service: ServiceState, auth: AuthConfig) -> Self {
@@ -93,17 +95,26 @@ impl AppState {
     }
 
     fn store(&self) -> Result<&Store, DomainError> {
-        match self.service.as_ref() {
-            ServiceState::Normal(store) => Ok(store),
-            ServiceState::Diagnostic { .. } => Err(diagnostic_unavailable()),
-        }
+        self.service
+            .store()
+            .map(Arc::as_ref)
+            .ok_or_else(diagnostic_unavailable)
     }
 
     /// Owned handle for tasks that outlive the request (the streamed routes).
     fn store_owned(&self) -> Result<Arc<Store>, DomainError> {
-        match self.service.as_ref() {
-            ServiceState::Normal(store) => Ok(Arc::clone(store)),
-            ServiceState::Diagnostic { .. } => Err(diagnostic_unavailable()),
+        self.service
+            .store()
+            .map(Arc::clone)
+            .ok_or_else(diagnostic_unavailable)
+    }
+}
+
+impl ServiceState {
+    pub fn store(&self) -> Option<&Arc<Store>> {
+        match self {
+            ServiceState::Normal(store) => Some(store),
+            ServiceState::Diagnostic { store, .. } => store.as_ref(),
         }
     }
 }
