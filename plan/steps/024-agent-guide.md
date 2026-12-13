@@ -1,6 +1,6 @@
 # 024 — Runnable agent handoff guide
 
-Status: implemented on branch `v1/024-agent-guide` (PR pending). Requirements: API-01 CONTENT-01.
+Status: implemented on branch `v1/024-agent-guide` (PR #124). Requirements: API-01 CONTENT-01.
 
 ## Objective and prerequisites
 
