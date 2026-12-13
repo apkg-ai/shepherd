@@ -56,6 +56,15 @@
   margin-left: auto;
 }
 
+.navLink {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.navLink:hover {
+  color: var(--color-accent);
+}
+
 .main {
   flex: 1;
   max-width: 960px;

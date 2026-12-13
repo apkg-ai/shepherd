@@ -2,6 +2,10 @@
   "app": {
     "brand": {
       "name": "Shepherd"
+    },
+    "nav": {
+      "label": "Main",
+      "agents": "Agents"
     }
   },
   "auth": {
@@ -657,6 +661,35 @@
       "openWork": "Every epic and task must be done or cancelled before the project can be archived.",
       "activeWork": "A task still has an active claim or a pending submission. Wait for it to finish, then try again.",
       "changed": "The project changed in the meantime. Check it and try again."
+    }
+  },
+  "agent": {
+    "list": {
+      "title": "Agents",
+      "description": "Agents work through tasks with their own token. Each token is shown once, when it is issued.",
+      "create": "New agent",
+      "emptyTitle": "No agents yet",
+      "emptyText": "Issue a token to let an external agent claim, plan and report work in your projects.",
+      "active": "Active",
+      "revoked": "Revoked"
+    },
+    "create": {
+      "title": "New agent",
+      "labelLabel": "Name",
+      "labelHint": "Shown wherever this agent acts, for example in history and reviews.",
+      "submit": "Issue token",
+      "issuedTitle": "Copy the agent's token",
+      "once": "This is the only time the token for {{label}} is shown. Copy it into the agent's configuration now; Shepherd keeps only a hash.",
+      "tokenLabel": "Agent token",
+      "copy": "Copy token",
+      "done": "I copied it"
+    },
+    "revoke": {
+      "open": "Revoke {{label}}",
+      "title": "Revoke {{label}}?",
+      "description": "The token stops working at once and cannot be restored. The agent's active claims are released, so its tasks go back to the queue; its reports and reviews stay.",
+      "confirm": "Revoke",
+      "already": "This agent is already revoked."
     }
   }
 }

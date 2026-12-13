@@ -17,6 +17,7 @@ import { KnowledgeScreen } from "./screens/documents/KnowledgeScreen";
 import { ReviewQueueScreen } from "./screens/review/ReviewQueueScreen";
 import { SubmissionDetailScreen } from "./screens/review/SubmissionDetailScreen";
 import { ProjectSettingsScreen } from "./screens/settings/ProjectSettingsScreen";
+import { AgentsScreen } from "./screens/agents/AgentsScreen";
 import { NotFound } from "./screens/NotFound";
 import { RouteError } from "./screens/RouteError";
 
@@ -35,6 +36,7 @@ export const routes: RouteObject[] = [
         element: <AuthBoundary />,
         children: [
           { index: true, element: <ProjectListScreen /> },
+          { path: "settings/agents", element: <AgentsScreen /> },
           {
             path: "projects/:projectId",
             element: <AppLayout />,
