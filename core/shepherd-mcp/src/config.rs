@@ -33,7 +33,8 @@ impl Refusal {
     }
 }
 
-/// Builds the client and proves, before serving any tool, that its token is a live agent credential.
+/// Builds the client and proves, before serving any tool, that its token is a live agent
+/// credential and the daemon accepts writes.
 pub async fn connect(args: &Args) -> Result<Client, Refusal> {
     if !args.token_file.is_absolute() {
         return Err(Refusal::new(
@@ -49,6 +50,8 @@ pub async fn connect(args: &Args) -> Result<Client, Refusal> {
             "the token belongs to the owner; agents connect with their own token (createAgent)",
         ));
     }
+    // A diagnostic-only daemon still reads, but refuses every claim and report.
+    client.get_health().await.map_err(refused)?;
     Ok(client)
 }
 
