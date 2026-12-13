@@ -166,6 +166,23 @@ fn busy_sqlite_codes_map_to_storage_busy() {
     }
     let non_database = DomainError::Storage(StorageError::Sqlx(sqlx::Error::RowNotFound));
     assert_eq!(non_database.code(), "internal_error");
+    let exhausted = DomainError::Storage(StorageError::Sqlx(sqlx::Error::PoolTimedOut));
+    assert_eq!(exhausted.code(), "storage_busy");
+}
+
+#[test]
+fn log_causes_keep_sqlite_detail_and_drop_stored_values() {
+    let locked = DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(Box::new(
+        FakeDatabaseError("5"),
+    ))));
+    assert_eq!(locked.log_cause().unwrap(), "sqlite 5: 5");
+    let corrupt = DomainError::Storage(StorageError::Corrupt(
+        "invalid type: string \"canary-content\"".into(),
+    ));
+    assert_eq!(corrupt.log_cause().unwrap(), "corrupt stored value");
+    let integrity = DomainError::Storage(StorageError::Integrity("goals g1".into()));
+    assert!(integrity.log_cause().unwrap().contains("goals g1"));
+    assert_eq!(DomainError::NotFound.log_cause(), None);
 }
 
 #[test]

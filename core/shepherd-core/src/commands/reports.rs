@@ -144,7 +144,8 @@ impl Store {
                 .await?;
 
                 #[cfg(any(test, feature = "test-support"))]
-                crate::storage::failpoint::check(fp, crate::storage::failpoint::AFTER_LEASE_CLOSE)?;
+                crate::storage::failpoint::hit(fp, crate::storage::failpoint::AFTER_LEASE_CLOSE)
+                    .await?;
 
                 let session_id = crate::model::new_v7(now);
                 let doc_rev_json: Vec<String> = input
@@ -179,10 +180,8 @@ impl Store {
                 .await?;
 
                 #[cfg(any(test, feature = "test-support"))]
-                crate::storage::failpoint::check(
-                    fp,
-                    crate::storage::failpoint::AFTER_SESSION_INSERT,
-                )?;
+                crate::storage::failpoint::hit(fp, crate::storage::failpoint::AFTER_SESSION_INSERT)
+                    .await?;
 
                 let mut pending = Vec::new();
                 let context_revision = scope.task.revision.value();
@@ -322,7 +321,8 @@ impl Store {
                 }
 
                 #[cfg(any(test, feature = "test-support"))]
-                crate::storage::failpoint::check(fp, crate::storage::failpoint::AFTER_TASK_UPDATE)?;
+                crate::storage::failpoint::hit(fp, crate::storage::failpoint::AFTER_TASK_UPDATE)
+                    .await?;
 
                 if did_complete {
                     workflow::recompute(
@@ -362,10 +362,8 @@ impl Store {
                 append_events(tx, &project, &stamp, "reportClaim", "", pending).await?;
 
                 #[cfg(any(test, feature = "test-support"))]
-                crate::storage::failpoint::check(
-                    fp,
-                    crate::storage::failpoint::AFTER_EVENT_INSERT,
-                )?;
+                crate::storage::failpoint::hit(fp, crate::storage::failpoint::AFTER_EVENT_INSERT)
+                    .await?;
 
                 Ok(Session {
                     id: session_id,

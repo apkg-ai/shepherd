@@ -10,3 +10,4 @@ mod sessions;
 mod tests;
 
 pub use bootstrap::IdentityPaths;
+pub(crate) use credentials::live_owner_credential;

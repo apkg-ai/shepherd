@@ -14,6 +14,11 @@ impl Store {
     /// treat them as inactive, so tasks keep their representation and only
     /// claim.changed is recorded (plan/04).
     pub async fn sweep_expired_claims(&self, batch: u32) -> Result<usize, DomainError> {
+        #[cfg(any(test, feature = "test-support"))]
+        crate::storage::failpoint::check(
+            self.failpoint.load(std::sync::atomic::Ordering::Relaxed),
+            crate::storage::failpoint::SWEEP,
+        )?;
         self.domain_transaction(move |tx, now| {
             Box::pin(async move {
                 let now_text = format_ts(&now);

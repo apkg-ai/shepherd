@@ -57,6 +57,16 @@ fn reports_an_edge_on_the_cycle() {
     }
 }
 
+// Every HashMap gets its own seed: repeated calls would expose map order.
+#[test]
+fn reports_the_same_edge_every_time() {
+    let edges = [(1, 2), (2, 3), (3, 1), (5, 6), (6, 5)];
+    let first = find_cycle(&edges);
+    for _ in 0..50 {
+        assert_eq!(find_cycle(&edges), first);
+    }
+}
+
 // Fixed-seed xorshift keeps the cases reproducible without a dependency.
 fn graphs() -> impl Iterator<Item = Vec<(u32, u32)>> {
     let mut state: u64 = 0x5eed_0f0d_a65e;

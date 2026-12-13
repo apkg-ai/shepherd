@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
@@ -37,6 +38,29 @@ impl RequestContext {
 
 tokio::task_local! {
     static REQUEST_CONTEXT: RequestContext;
+    static OUTCOME: RefCell<Outcome>;
+}
+
+/// The Problem a request answered with, for its log line (plan/13).
+#[derive(Default)]
+pub(crate) struct Outcome {
+    pub(crate) code: Option<String>,
+    pub(crate) cause: Option<String>,
+}
+
+/// Runs a request future and returns what it recorded about its Problem.
+pub(crate) async fn with_outcome<F: Future>(future: F) -> (F::Output, Outcome) {
+    OUTCOME
+        .scope(RefCell::new(Outcome::default()), async {
+            let output = future.await;
+            (output, OUTCOME.with(RefCell::take))
+        })
+        .await
+}
+
+/// A no-op outside a request, such as in a spawned stream producer.
+pub(crate) fn record_outcome(update: impl FnOnce(&mut Outcome)) {
+    let _ = OUTCOME.try_with(|outcome| update(&mut outcome.borrow_mut()));
 }
 
 /// Runs a request future inside the given context's task-local scope.

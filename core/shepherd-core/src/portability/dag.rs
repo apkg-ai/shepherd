@@ -37,7 +37,11 @@ pub fn find_cycle<N: Copy + Eq + Hash>(edges: &[(N, N)]) -> Option<usize> {
         .filter(|(_, (from, to))| indegree.contains_key(from) && indegree.contains_key(to))
         .map(|(index, &(_, to))| (to, index))
         .collect();
-    let mut node = *indegree.keys().next()?;
+    // Start from the first remaining edge, not map order, so a graph always
+    // reports the same edge.
+    let (_, mut node) = *edges
+        .iter()
+        .find(|(from, to)| indegree.contains_key(from) && indegree.contains_key(to))?;
     let mut seen = HashSet::new();
     while seen.insert(node) {
         node = edges[incoming[&node]].0;

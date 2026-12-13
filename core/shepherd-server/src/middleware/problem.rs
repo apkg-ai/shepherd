@@ -10,6 +10,7 @@ use super::{API_PREFIX, current_context};
 use crate::generated::types as wire;
 
 pub fn problem(status: StatusCode, code: &str, detail: &str, request_id: Uuid) -> wire::Problem {
+    super::record_outcome(|outcome| outcome.code = Some(code.to_owned()));
     wire::Problem {
         r#type: format!("urn:shepherd:error:{code}"),
         title: status.canonical_reason().unwrap_or("Error").to_string(),
@@ -47,6 +48,9 @@ pub fn problem_for(err: &DomainError, request_id: Uuid) -> (StatusCode, wire::Pr
         "insufficient_storage" => StatusCode::INSUFFICIENT_STORAGE,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     };
+    if let Some(cause) = err.log_cause() {
+        super::record_outcome(|outcome| outcome.cause = Some(cause));
+    }
     // Storage details never reach the wire (plan/07: no SQL or filesystem secrets).
     let detail = match err {
         DomainError::Storage(_) => "internal storage error".to_string(),

@@ -81,9 +81,17 @@ async fn health_reports_pass_and_core_version() {
 async fn health_fails_once_the_database_stops_answering() {
     let w = common::world().await;
     w.store.close().await;
+    let (logs, _guard) = common::capture_logs();
     let (status, body) = get(&w.app, "/health").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["status"], "fail");
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["code"], "storage_busy");
+    let line = logs
+        .lines()
+        .into_iter()
+        .find(|line| line["operation"] == "GET /health")
+        .expect("the request is logged");
+    assert_eq!(line["code"], "storage_busy");
+    assert_eq!(line["cause"], "connection pool closed");
 }
 
 #[tokio::test]

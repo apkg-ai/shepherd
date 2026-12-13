@@ -15,6 +15,41 @@ use tower::ServiceExt;
 
 pub const HOST: &str = "127.0.0.1:7437";
 
+/// JSON log lines written while the returned guard lives. The current-thread
+/// test runtime polls every task on this thread, so a thread default sees them all.
+pub fn capture_logs() -> (Capture, tracing::subscriber::DefaultGuard) {
+    let capture = Capture::default();
+    let logger = shepherd_server::logging::JsonLogger::new(capture.clone(), tracing::Level::INFO);
+    (capture.clone(), tracing::subscriber::set_default(logger))
+}
+
+#[derive(Clone, Default)]
+pub struct Capture(pub Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl Capture {
+    pub fn text(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+    }
+
+    pub fn lines(&self) -> Vec<Value> {
+        self.text()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+}
+
+impl std::io::Write for Capture {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 pub struct World {
     pub _dir: tempfile::TempDir,
     pub clock: Arc<TestClock>,

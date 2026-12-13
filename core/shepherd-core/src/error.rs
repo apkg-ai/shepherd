@@ -97,15 +97,27 @@ impl DomainError {
             DomainError::Storage(StorageError::Corrupt(_) | StorageError::Integrity(_)) => {
                 "integrity_failure"
             }
-            // Primary result codes arrive as the low byte of the sqlite extended code.
-            DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(db))) => {
-                match primary_code(db.as_ref()) {
-                    Some(SQLITE_BUSY) => "storage_busy",
-                    Some(SQLITE_FULL) => "insufficient_storage",
-                    _ => "internal_error",
-                }
+            DomainError::Storage(err) if err.is_busy() => "storage_busy",
+            DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(db)))
+                if primary_code(db.as_ref()) == Some(SQLITE_FULL) =>
+            {
+                "insufficient_storage"
             }
             DomainError::Storage(_) => "internal_error",
+        }
+    }
+}
+
+impl StorageError {
+    /// Retryable: the same request can succeed once the contention passes.
+    pub(crate) fn is_busy(&self) -> bool {
+        match self {
+            // Every connection busy for the acquire timeout: like a locked database.
+            StorageError::Sqlx(sqlx::Error::PoolTimedOut) => true,
+            StorageError::Sqlx(sqlx::Error::Database(db)) => {
+                primary_code(db.as_ref()) == Some(SQLITE_BUSY)
+            }
+            _ => false,
         }
     }
 }
@@ -113,13 +125,16 @@ impl DomainError {
 const SQLITE_BUSY: i64 = 5;
 const SQLITE_FULL: i64 = 13;
 
-// SqliteError::code() renders sqlite3_extended_errcode as a string (sqlx-sqlite 0.9).
+// SqliteError::code() renders sqlite3_extended_errcode as a string (sqlx-sqlite 0.9);
+// the primary result code is its low byte.
 fn primary_code(db: &dyn sqlx::error::DatabaseError) -> Option<i64> {
     db.code()
         .as_deref()
         .and_then(|code| code.parse::<i64>().ok())
         .map(|extended| extended & 0xFF)
 }
+
+mod cause;
 
 #[cfg(test)]
 mod tests;

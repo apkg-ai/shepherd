@@ -91,7 +91,7 @@ where
     Ok(Some(actor_from_joined_row(&row)?))
 }
 
-pub(super) async fn live_owner_credential<'e, E>(
+pub(crate) async fn live_owner_credential<'e, E>(
     executor: E,
 ) -> Result<Option<(Actor, String)>, DomainError>
 where

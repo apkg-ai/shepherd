@@ -664,3 +664,70 @@ async fn unknown_future_migration_is_rejected() {
     };
     assert!(matches!(err, StorageError::Migrate(_)));
 }
+
+// A key that cannot open the stored replies is refused before migrations
+// write anything: the database stays as its own release left it.
+#[tokio::test]
+async fn a_mismatched_replay_key_is_refused_before_any_migration() {
+    use crate::model::ActorId;
+    use crate::storage::{IdempotencyAad, TestCodec, TestKeyProvider};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shepherd.db");
+    let pool = build_pool(&path).await.unwrap();
+    Migrator::with_migrations(vec![migration(&MIGRATIONS[0])])
+        .run(&pool)
+        .await
+        .unwrap();
+    let actor = ActorId::generate(chrono::Utc::now());
+    let key = uuid::Uuid::now_v7();
+    let sealed = TestCodec::new(Arc::new(TestKeyProvider([3; 32])))
+        .seal(
+            &IdempotencyAad {
+                actor_id: &actor,
+                key: &key,
+                request_hash: "hash",
+            },
+            b"{}",
+        )
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO actors (id, kind, label, revoked, created_at) \
+         VALUES (?1, 'human', 'owner', 0, 'x')",
+    )
+    .bind(actor.to_string())
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO idempotency (actor_id, key, command_id, request_hash, response_status, \
+         response_ciphertext, nonce, created_at, expires_at) \
+         VALUES (?1, ?2, 'c', 'hash', 201, ?3, ?4, 'x', 'y')",
+    )
+    .bind(actor.to_string())
+    .bind(key.to_string())
+    .bind(sealed.ciphertext)
+    .bind(sealed.nonce)
+    .execute(&pool)
+    .await
+    .unwrap();
+    pool.close().await;
+
+    let foreign = StoreOptions {
+        codec: Arc::new(TestCodec::new(Arc::new(TestKeyProvider([9; 32])))),
+        ..store_options(dir.path(), "shepherd.db", test_clock())
+    };
+    let refused = open(foreign).await;
+    assert!(
+        matches!(&refused, Err(StorageError::Integrity(reason)) if reason.contains("replay key")),
+        "{:?}",
+        refused.err()
+    );
+    let pool = build_pool(&path).await.unwrap();
+    assert_eq!(
+        pragma_i64(&pool, "SELECT count(*) FROM _sqlx_migrations").await,
+        1,
+        "no migration ran"
+    );
+    pool.close().await;
+}

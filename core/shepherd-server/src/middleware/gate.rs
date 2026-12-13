@@ -10,6 +10,7 @@ use uuid::Uuid;
 use super::context::{CookieAction, RequestContext, with_context};
 use super::preconditions::PRECONDITIONS;
 use super::problem::{domain_response, problem_response};
+use super::with_outcome;
 use super::{API_PREFIX, LOGIN_PATH, SESSION_COOKIE, SPEC_PATH};
 use crate::{AppState, ServiceState};
 
@@ -37,19 +38,23 @@ pub async fn gate(State(state): State<AppState>, req: Request, next: Next) -> Re
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("");
-    let mut response = if !state.auth.host_allowed(host) {
-        problem_response(
-            StatusCode::BAD_REQUEST,
-            "malformed_request",
-            "Host header is not an allowed local host",
-            request_id,
-        )
-    } else if !is_api {
-        let ctx = RequestContext::new(request_id, None, None);
-        with_context(ctx, next.run(req)).await
-    } else {
-        api_gate(&state, req, request_id, &path, &method, next).await
-    };
+    let host_allowed = state.auth.host_allowed(host);
+    let (mut response, outcome) = with_outcome(async {
+        if !host_allowed {
+            problem_response(
+                StatusCode::BAD_REQUEST,
+                "malformed_request",
+                "Host header is not an allowed local host",
+                request_id,
+            )
+        } else if !is_api {
+            let ctx = RequestContext::new(request_id, None, None);
+            with_context(ctx, next.run(req)).await
+        } else {
+            api_gate(&state, req, request_id, &path, &method, next).await
+        }
+    })
+    .await;
 
     let headers = response.headers_mut();
     headers.insert(
@@ -68,6 +73,8 @@ pub async fn gate(State(state): State<AppState>, req: Request, next: Next) -> Re
         request_id = %request_id,
         operation = %format_args!("{method} {route}"),
         status = response.status().as_u16(),
+        code = outcome.code.as_deref(),
+        cause = outcome.cause.as_deref(),
         duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         "request completed"
     );

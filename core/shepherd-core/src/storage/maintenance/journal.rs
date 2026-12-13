@@ -38,6 +38,11 @@ pub fn finish_interrupted_restore(
     Ok(Some(journal.recovery))
 }
 
+/// Whether a restore stopped mid-swap; doctor reports it and leaves it be.
+pub(super) fn restore_pending(data_dir: &Path) -> bool {
+    data_dir.join(JOURNAL_FILE).exists()
+}
+
 impl RestoreJournal {
     pub(super) fn generate() -> Self {
         let suffix = random_suffix();

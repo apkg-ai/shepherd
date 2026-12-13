@@ -1,6 +1,7 @@
 //! Offline backup and restore of a stopped daemon's data directory (plan/13).
 
 mod backup;
+mod doctor;
 mod journal;
 mod restore;
 #[cfg(test)]
@@ -17,6 +18,7 @@ use sha2::{Digest, Sha256};
 use super::StorageError;
 
 pub use backup::backup;
+pub use doctor::{DoctorReport, doctor};
 pub use journal::finish_interrupted_restore;
 pub use restore::restore;
 

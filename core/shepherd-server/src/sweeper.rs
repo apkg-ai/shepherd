@@ -12,11 +12,15 @@ use crate::shutdown::Shutdown;
 pub const SWEEP_INTERVAL: Duration = Duration::from_secs(5);
 const SWEEP_BATCH: u32 = 100;
 
-/// Sweeps on every interval, starting at once, until shutdown; a sweep in
+/// Sweeps every `interval`, starting at once, until shutdown; a sweep in
 /// progress finishes first. Failures are logged and retried, never fatal (plan/13).
-pub fn spawn_claim_sweeper(store: Arc<Store>, shutdown: Shutdown) -> JoinHandle<()> {
+pub fn spawn_claim_sweeper(
+    store: Arc<Store>,
+    shutdown: Shutdown,
+    interval: Duration,
+) -> JoinHandle<()> {
     tokio::spawn(async move {
-        let mut ticks = tokio::time::interval(SWEEP_INTERVAL);
+        let mut ticks = tokio::time::interval(interval);
         ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
             tokio::select! {
@@ -24,7 +28,11 @@ pub fn spawn_claim_sweeper(store: Arc<Store>, shutdown: Shutdown) -> JoinHandle<
                 () = shutdown.fired() => return,
             }
             if let Err(err) = sweep_expired_claims(&store, SWEEP_BATCH).await {
-                tracing::warn!(error = %err, "claim sweep failed");
+                tracing::warn!(
+                    code = err.code(),
+                    cause = err.log_cause().as_deref(),
+                    "claim sweep failed"
+                );
             }
         }
     })

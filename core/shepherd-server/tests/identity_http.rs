@@ -586,9 +586,10 @@ async fn missing_replay_key_enters_diagnostic_only_mode() {
     );
     let app = shepherd_server::router(state, "does-not-exist");
 
-    let (status, _, body) = req(Method::GET, "/health").send(&app).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["status"], "fail");
+    let (status, headers, body) = req(Method::GET, "/health").send(&app).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(headers[header::CONTENT_TYPE], "application/problem+json");
+    assert_eq!(body["code"], "integrity_failure");
 
     let (status, _, body) = req(Method::GET, "/api/v1/principal").send(&app).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);

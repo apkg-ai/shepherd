@@ -1,121 +1,9 @@
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+mod daemon;
 
-struct KillOnDrop(Child);
+use std::process::Command;
+use std::time::Duration;
 
-impl Drop for KillOnDrop {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-struct Daemon {
-    child: KillOnDrop,
-    addr: String,
-    // Kept open so later daemon prints cannot EPIPE, and so tests can drain
-    // everything printed after the listen line.
-    stdout: std::io::Lines<BufReader<std::process::ChildStdout>>,
-}
-
-impl Daemon {
-    /// Kills the daemon and returns everything it printed after the listen
-    /// line, plus all of stderr.
-    fn kill_and_collect_output(mut self) -> String {
-        let _ = self.child.0.kill();
-        let _ = self.child.0.wait();
-        let mut collected = String::new();
-        for line in self.stdout.by_ref() {
-            let Ok(line) = line else { break };
-            collected.push_str(&line);
-            collected.push('\n');
-        }
-        if let Some(mut err) = self.child.0.stderr.take() {
-            let _ = err.read_to_string(&mut collected);
-        }
-        collected
-    }
-}
-
-fn spawn_daemon(data_dir: &Path, ui_dir: &Path, home: &Path, extra: &[&str]) -> Daemon {
-    let ui = ui_dir.to_str().unwrap();
-    let data = data_dir.to_str().unwrap();
-    let mut args = vec!["--data-dir", data, "serve", "--port", "0", "--ui-dir", ui];
-    args.extend_from_slice(extra);
-    let child = Command::new(env!("CARGO_BIN_EXE_shepherd-server"))
-        .args(&args)
-        .env("HOME", home)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("failed to spawn shepherd-server");
-    let mut child = KillOnDrop(child);
-
-    let stdout = child.0.stdout.take().unwrap();
-    let mut lines = BufReader::new(stdout).lines();
-    // Startup may print e.g. the reissue notice before the listen line.
-    let listen_line = lines
-        .by_ref()
-        .map(|line| line.unwrap())
-        .find(|line| line.contains("listening on"))
-        .expect("server exited without printing a listen line");
-    let addr = listen_line
-        .split("http://")
-        .nth(1)
-        .expect("listen line must contain the bound address")
-        .trim()
-        .to_string();
-    Daemon {
-        child,
-        addr,
-        stdout: lines,
-    }
-}
-
-fn http(addr: &str, request_head: &str, body: &str) -> String {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let mut stream = loop {
-        match TcpStream::connect(addr) {
-            Ok(stream) => break stream,
-            Err(err) if Instant::now() < deadline => {
-                let _ = err;
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            Err(err) => panic!("could not connect to {addr}: {err}"),
-        }
-    };
-    write!(
-        stream,
-        "{request_head}Host: {addr}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
-        body.len()
-    )
-    .unwrap();
-    let mut response = String::new();
-    stream.read_to_string(&mut response).unwrap();
-    response
-}
-
-// The daemon refuses data dirs others can reach; tempdir() follows the umask.
-fn private_dir() -> tempfile::TempDir {
-    use std::os::unix::fs::PermissionsExt;
-    tempfile::Builder::new()
-        .permissions(std::fs::Permissions::from_mode(0o700))
-        .tempdir()
-        .unwrap()
-}
-
-fn ui_dir() -> tempfile::TempDir {
-    let dir = tempfile::tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("index.html"),
-        "<!doctype html><html><body><div id=\"root\"></div></body></html>",
-    )
-    .unwrap();
-    dir
-}
+use daemon::{http, private_dir, run_cli, spawn_daemon, ui_dir, wait_for_exit};
 
 #[test]
 fn server_boots_from_explicit_data_dir_and_never_touches_home() {
@@ -282,7 +170,7 @@ fn missing_replay_key_enters_diagnostic_only_mode() {
     let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
     let health = http(&daemon.addr, "GET /health HTTP/1.1\r\n", "");
     assert!(
-        health.contains("\"status\":\"fail\""),
+        health.starts_with("HTTP/1.1 503") && health.contains("integrity_failure"),
         "health must fail in diagnostic mode: {health}"
     );
     let api = http(&daemon.addr, "GET /api/v1/principal HTTP/1.1\r\n", "");
@@ -401,17 +289,6 @@ async fn non_v1_database_refuses_startup() {
     assert_eq!(std::fs::read(&db).unwrap(), before);
 }
 
-fn run_cli(data_dir: &Path, home: &Path, cwd: &Path, args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_shepherd-server"))
-        .arg("--data-dir")
-        .arg(data_dir)
-        .args(args)
-        .current_dir(cwd)
-        .env("HOME", home)
-        .output()
-        .expect("failed to run shepherd-server")
-}
-
 #[test]
 fn backup_accepts_relative_and_absolute_outputs() {
     let fake_home = tempfile::tempdir().unwrap();
@@ -469,11 +346,11 @@ async fn a_dangling_reference_boots_into_diagnostic_mode() {
 
     let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
     let health = http(&daemon.addr, "GET /health HTTP/1.1\r\n", "");
-    assert!(health.contains("\"status\":\"fail\""), "{health}");
+    assert!(health.starts_with("HTTP/1.1 503"), "{health}");
     let api = http(&daemon.addr, "GET /api/v1/principal HTTP/1.1\r\n", "");
     assert!(api.starts_with("HTTP/1.1 503"), "{api}");
     assert!(
-        api.contains("integrity_failure") && api.contains("foreign key"),
+        api.contains("integrity_failure") && api.contains("foreign key: goals g1"),
         "{api}"
     );
 }
@@ -536,17 +413,6 @@ fn serve_finishes_an_interrupted_restore_instead_of_provisioning() {
     assert!(!staging.exists());
 }
 
-fn wait_for_exit(child: &mut Child, limit: Duration) -> std::process::ExitStatus {
-    let deadline = Instant::now() + limit;
-    loop {
-        if let Some(status) = child.try_wait().unwrap() {
-            return status;
-        }
-        assert!(Instant::now() < deadline, "the daemon did not exit");
-        std::thread::sleep(Duration::from_millis(50));
-    }
-}
-
 // plan/13: SIGTERM lets the in-flight command answer, then frees the data dir.
 #[tokio::test]
 async fn sigterm_drains_the_in_flight_command_and_releases_the_lock() {
@@ -589,4 +455,93 @@ async fn sigterm_drains_the_in_flight_command_and_releases_the_lock() {
     let next = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
     let health = http(&next.addr, "GET /health HTTP/1.1\r\n", "");
     assert!(health.contains("\"status\":\"pass\""), "{health}");
+}
+
+// A second signal ends the drain at once; SQLite discards the unfinished command.
+#[tokio::test]
+async fn a_second_sigterm_stops_at_once_and_commits_nothing() {
+    let fake_home = tempfile::tempdir().unwrap();
+    let data_dir = private_dir();
+    let ui_dist = ui_dir();
+    let mut daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
+    let token = std::fs::read_to_string(data_dir.path().join("owner-token")).unwrap();
+
+    // An outside writer holds SQLite's write lock, so the command waits in flight.
+    let options =
+        sqlx::sqlite::SqliteConnectOptions::new().filename(data_dir.path().join("shepherd.db"));
+    let mut conn = sqlx::ConnectOptions::connect(&options).await.unwrap();
+    sqlx::raw_sql("BEGIN IMMEDIATE")
+        .execute(&mut conn)
+        .await
+        .unwrap();
+    let addr = daemon.addr.clone();
+    let head = format!(
+        "POST /api/v1/projects HTTP/1.1\r\nAuthorization: Bearer {}\r\n\
+         Idempotency-Key: {}\r\nContent-Type: application/json\r\n",
+        token.trim(),
+        uuid::Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)),
+    );
+    let command = std::thread::spawn(move || http(&addr, &head, "{\"name\":\"P\"}"));
+    std::thread::sleep(Duration::from_millis(500));
+    let pid = daemon.child.0.id().to_string();
+    for _ in 0..2 {
+        let signalled = Command::new("kill").args(["-TERM", &pid]).status().unwrap();
+        assert!(signalled.success());
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    // Well inside the 5 s busy wait the command is still serving.
+    let status = wait_for_exit(&mut daemon.child.0, Duration::from_secs(2));
+    assert!(status.success(), "{status:?}");
+    let response = command.join().unwrap();
+    assert!(!response.starts_with("HTTP/1.1 201"), "{response}");
+    sqlx::raw_sql("ROLLBACK").execute(&mut conn).await.unwrap();
+    sqlx::Connection::close(conn).await.unwrap();
+    drop(daemon);
+
+    let next = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
+    let head = format!(
+        "GET /api/v1/projects HTTP/1.1\r\nAuthorization: Bearer {}\r\n",
+        token.trim()
+    );
+    let projects = http(&next.addr, &head, "");
+    assert!(projects.starts_with("HTTP/1.1 200"), "{projects}");
+    assert!(projects.contains("\"items\":[]"), "{projects}");
+}
+
+// plan/12: a replay key from another install cannot open the stored replies,
+// so the daemon refuses to serve with it instead of failing every replay.
+#[test]
+fn a_mismatched_replay_key_enters_diagnostic_only_mode() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fake_home = tempfile::tempdir().unwrap();
+    let data_dir = private_dir();
+    let ui_dist = ui_dir();
+    let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
+    let token = std::fs::read_to_string(data_dir.path().join("owner-token")).unwrap();
+    let head = format!(
+        "POST /api/v1/projects HTTP/1.1\r\nAuthorization: Bearer {}\r\n\
+         Idempotency-Key: {}\r\nContent-Type: application/json\r\n",
+        token.trim(),
+        uuid::Uuid::now_v7(),
+    );
+    let created = http(&daemon.addr, &head, "{\"name\":\"P\"}");
+    assert!(created.starts_with("HTTP/1.1 201"), "{created}");
+    drop(daemon);
+
+    let key_path = data_dir.path().join("replay-key");
+    let foreign = [0x5a_u8; 32];
+    std::fs::write(&key_path, foreign).unwrap();
+    std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+
+    let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
+    let health = http(&daemon.addr, "GET /health HTTP/1.1\r\n", "");
+    assert!(health.starts_with("HTTP/1.1 503"), "{health}");
+    let api = http(&daemon.addr, "GET /api/v1/principal HTTP/1.1\r\n", "");
+    assert!(api.contains("replay key"), "{api}");
+    assert_eq!(
+        std::fs::read(&key_path).unwrap(),
+        foreign,
+        "never regenerated"
+    );
 }

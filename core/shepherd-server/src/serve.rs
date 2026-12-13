@@ -1,24 +1,17 @@
-use std::future::IntoFuture;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
 
 use anyhow::{Context, bail};
-use axum::Router;
 use shepherd_core::commands::IdentityPaths;
 use shepherd_core::model::SystemClock;
 use shepherd_core::storage::{
     AesGcmCodec, DaemonLock, FileReplayKeyProvider, StorageError, Store, StoreOptions, maintenance,
     open,
 };
-use shepherd_server::shutdown::Shutdown;
+use shepherd_server::shutdown::{self, Drain, Shutdown};
 use shepherd_server::{AppState, AuthConfig, sweeper};
 use tokio::net::TcpListener;
-use tokio::signal::unix::{SignalKind, signal};
-
-/// plan/13: in-flight requests get 10 seconds once a shutdown signal arrives.
-const DRAIN: Duration = Duration::from_secs(10);
 
 pub struct ServeArgs {
     pub data_dir: PathBuf,
@@ -59,10 +52,14 @@ pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
     let local_addr = listener.local_addr().context("failed to read bound addr")?;
     let auth = AuthConfig::new(local_addr.port(), args.dev);
     let shutdown = Shutdown::default();
-    trigger_on_signal(&shutdown)?;
+    shutdown::on_signals(&shutdown)?;
     let (state, store, sweeper) = match bootstrapped {
         Bootstrapped::Normal(store) => {
-            let sweeper = sweeper::spawn_claim_sweeper(store.clone(), shutdown.clone());
+            let sweeper = sweeper::spawn_claim_sweeper(
+                store.clone(),
+                shutdown.clone(),
+                sweeper::SWEEP_INTERVAL,
+            );
             (
                 AppState::new(store.clone(), auth),
                 Some(store),
@@ -70,7 +67,7 @@ pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
             )
         }
         Bootstrapped::Diagnostic(reason) => {
-            eprintln!("diagnostic-only mode: {reason}");
+            tracing::error!(reason = %reason, "diagnostic-only mode");
             (AppState::diagnostic(reason, auth), None, None)
         }
     };
@@ -81,53 +78,16 @@ pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
     println!("database: {}", db_path.display());
     println!("ui dir: {}", args.ui_dir.display());
 
-    serve_until_drained(listener, app, &shutdown).await?;
-    if let Some(sweeper) = sweeper {
-        let _ = sweeper.await;
-    }
-    if let Some(store) = store {
-        store.close().await;
-    }
-    drop(lock);
-    Ok(())
-}
-
-/// SIGINT or SIGTERM fires the shutdown.
-fn trigger_on_signal(shutdown: &Shutdown) -> anyhow::Result<()> {
-    let mut terminate = signal(SignalKind::terminate()).context("SIGTERM handler")?;
-    let shutdown = shutdown.clone();
-    tokio::spawn(async move {
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => {}
-            _ = terminate.recv() => {}
-        }
-        tracing::info!("shutdown requested; draining in-flight requests");
-        shutdown.trigger();
-    });
-    Ok(())
-}
-
-/// Serves until shutdown fires, then gives in-flight requests the drain window.
-async fn serve_until_drained(
-    listener: TcpListener,
-    app: Router,
-    shutdown: &Shutdown,
-) -> anyhow::Result<()> {
-    let graceful = shutdown.clone();
-    let served = axum::serve(listener, app)
-        .with_graceful_shutdown(async move { graceful.fired().await })
-        .into_future();
-    let drain_expired = async {
-        shutdown.fired().await;
-        tokio::time::sleep(DRAIN).await;
-    };
-    tokio::select! {
-        result = served => result.context("server error"),
-        () = drain_expired => {
-            tracing::warn!("requests still in flight after the drain were dropped");
-            Ok(())
-        }
-    }
+    shutdown::serve_until_stopped(
+        listener,
+        app,
+        &shutdown,
+        Drain::DEFAULT,
+        store,
+        sweeper,
+        lock,
+    )
+    .await
 }
 
 async fn bootstrap(
