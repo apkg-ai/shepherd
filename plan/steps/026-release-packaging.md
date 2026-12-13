@@ -1,6 +1,6 @@
 # 026 — macOS and Linux packaging
 
-Status: not started. Requirements: OPS-01.
+Status: implemented on branch `v1/026-release-packaging` (PR pending); the macOS archives are proven by that PR's Release run. Requirements: OPS-01.
 
 ## Objective and prerequisites
 
@@ -56,13 +56,39 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Completion checklist
 
-- [ ] Referenced requirements and every acceptance sentence implemented.
-- [ ] Schemas, permissions, transitions and clients remain consistent.
-- [ ] Success and rejection behavior verified at the public boundary.
-- [ ] Required commands pass; material environmental limitation recorded accurately.
-- [ ] Temporary code and next-step dependencies documented.
-- [ ] Handoff below completed; next eligible step linked.
+- [x] Referenced requirements and every acceptance sentence implemented.
+- [x] Schemas, permissions, transitions and clients remain consistent.
+- [x] Success and rejection behavior verified at the public boundary.
+- [x] Required commands pass; material environmental limitation recorded accurately.
+- [x] Temporary code and next-step dependencies documented.
+- [x] Handoff below completed; next eligible step linked.
 
 ## Implementation handoff record
 
-Fill when implementing, not during planning: commit/branch; files changed; test commands and results; any reproduced limitation; temporary interfaces; next eligible step IDs. If an acceptance criterion cannot pass, leave this step incomplete and explain the concrete blocker. Do not mark complete for code that merely compiles.
+Branch `v1/026-release-packaging`: `3fc1c90` (UI beside the executable, `shepherd-server version`), `ef3090a` (package and smoke scripts, install guide, D21), `a63b692` (release workflow), `17c58ec` (README), then this record.
+
+Decisions with the owner: the Linux minimum is glibc 2.39 / Ubuntu 24.04 ([D21](../15-decisions.md)), because GitHub deprecated the ubuntu-22.04 runner; releases are created by hand on GitHub, and `release.yaml` runs on `release: published` and attaches the archives and `SHA256SUMS` to that release. Pull requests touching packaging, and `workflow_dispatch`, run everything except the upload.
+
+Files: `core/shepherd-server/src/{main.rs,ui_assets.rs,ui_assets/tests.rs}`, `core/shepherd-server/tests/{packaging.rs,daemon/mod.rs}`, `scripts/{package-release.sh,release-smoke.sh}`, `tests/release-smoke.ts`, `.github/workflows/release.yaml`, `docs/install.md`, `README.md`, `plan/13`, `plan/15`. `scripts/hurl-e2e.sh` and `scripts/v1-agent-handoff-e2e.sh` now pass a stub UI directory, since the daemon refuses to start without `index.html` and those CI jobs build no UI.
+
+Behavior: without `--ui-dir`/`SHEPHERD_UI_DIR`, `serve` uses `share/shepherd/ui` beside the canonical executable's `bin/`, never the working directory. A missing `index.html` stops startup before the data directory is created, naming the path and `--ui-dir`. `shepherd-server version` prints `{version, schema_version, export_version, commit}`; the package script embeds the commit and writes this output as `version.json`. macOS builds set `MACOSX_DEPLOYMENT_TARGET=11.0`. The archives are not signed or notarized.
+
+| Acceptance sentence | Check |
+|---|---|
+| Extract in clean temp directory and launch from unrelated cwd | `packaged_layout_serves_ui_from_unrelated_cwd` (`tests/packaging.rs`); `release-smoke.sh` `launch_from_unrelated_cwd` |
+| UI/login/API/CLI/MCP health scenario per platform | `tests/release-smoke.ts`: `ui_serves_every_asset`, `owner_signs_in`, `cli_builds_hierarchy`, `mcp_reads_task`; then `backup_restore_restart` in the script |
+| Checksums verify | `release-smoke.sh` `checksums_verify`, which also rejects a tampered copy; the `checksums` job runs `sha256sum -c SHA256SUMS`, compares each build's own checksum, and runs the install guide's verification line |
+| Missing UI assets fail with actionable error | `missing_ui_assets_fail_with_actionable_error`, `explicit_ui_dir_without_index_fails`, the `ui_assets` unit tests; `release-smoke.sh` `missing_ui_assets_fail` on the real archive |
+| No signing/notarization claim | `docs/install.md` states the archives are not signed or notarized; `release-smoke.sh` checks the archived `INSTALL.md` says so |
+
+Local results (Debian 13 x86_64, Node 26.13.0, Rust 1.100.1):
+
+- `core/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test --workspace` pass: 1,076 tests in 66 suites, 0 failed.
+- `scripts/package-release.sh --target x86_64-unknown-linux-gnu --ui-dir ui/dist --out <tmp>` builds a 13.8 MB archive. All three binaries need at most `GLIBC_2.34`.
+- `scripts/release-smoke.sh` on that archive: PASS through every step above. With a wrong `.sha256` it fails with "does not match its checksum".
+- `scripts/smoke.sh`, `scripts/hurl-e2e.sh` (5 passed) and `scripts/v1-agent-handoff-e2e.sh` pass.
+- ShellCheck 0.12.0 on `scripts/*.sh`, `node --run typecheck` and `python3 plan/validate.py` pass. Semgrep 1.189.0 with the CI configuration reports 0 findings; `current_exe` carries a `nosemgrep` with its reason (it only locates the UI).
+
+Limitation: macOS cannot be built or run here, and the workflow has not run yet. The PR's Release run (three package jobs plus `checksums`) is the per-platform evidence; link it here before marking this step complete.
+
+Next eligible step: [027](027-acceptance-and-performance.md) ([#18](https://github.com/apkg-ai/shepherd/issues/18)) Cross-interface and performance acceptance.

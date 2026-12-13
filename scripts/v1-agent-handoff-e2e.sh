@@ -36,11 +36,15 @@ done
 
 DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/shepherd-handoff.XXXXXX")"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/shepherd-handoff.XXXXXX")"
+# API-only suite: a stub index satisfies the daemon's UI check without a UI build.
+mkdir "$WORK_DIR/ui"
+echo '<!doctype html><div id="root"></div>' >"$WORK_DIR/ui/index.html"
 
 echo "agent-handoff: building server, CLI and MCP adapter..."
 (cd "$ROOT/core" && cargo build -q -p shepherd-server -p shepherd-cli -p shepherd-mcp)
 
-"$BIN/shepherd-server" --data-dir "$DATA_DIR" serve --port "$PORT" >"$WORK_DIR/daemon.log" 2>&1 &
+"$BIN/shepherd-server" --data-dir "$DATA_DIR" serve --port "$PORT" --ui-dir "$WORK_DIR/ui" \
+  >"$WORK_DIR/daemon.log" 2>&1 &
 SERVER_PID=$!
 
 booted=false

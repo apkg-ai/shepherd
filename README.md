@@ -2,9 +2,13 @@
 
 A local-first hub for long, multi-session agentic projects. It never spawns or orchestrates agents — it is a passive hub (storage + REST API + UI) that agentic tools query for their next task and report back to.
 
-Current state: v1 steps 000–025 and 029 are complete. The daemon serves all 68 operations of [openapi/shepherd.yaml](openapi/shepherd.yaml) — health, identity, the project/goal/epic/task hierarchy, task types, dependencies and graphs, work lookup, claims and leases, sessions, documents, reviews, history and the event stream — plus the built React UI; the `shepherd` CLI calls every one of them, and `shepherd-mcp` gives agents the 40 agent operations as MCP tools. The work is built step by step from the [plan/](plan/steps/README.md) handbook; the remaining steps start at [026 — macOS and Linux packaging](plan/steps/026-release-packaging.md), and contracts live in [plan/contracts/](plan/contracts/).
+Current state: v1 steps 000–025 and 029 are complete. The daemon serves all 70 operations of [openapi/shepherd.yaml](openapi/shepherd.yaml) — health, identity, the project/goal/epic/task hierarchy, task types, dependencies and graphs, work lookup, claims and leases, sessions, documents, reviews, history, the event stream, and project export and import — plus the built React UI; the `shepherd` CLI calls every one of them, and `shepherd-mcp` gives agents the 40 agent operations as MCP tools. The work is built step by step from the [plan/](plan/steps/README.md) handbook; the remaining steps start at [026 — macOS and Linux packaging](plan/steps/026-release-packaging.md), and contracts live in [plan/contracts/](plan/contracts/).
 
-## Quickstart
+## Install a release
+
+Download the archive for your platform from [GitHub releases](https://github.com/apkg-ai/shepherd/releases) and follow [docs/install.md](docs/install.md); each archive holds the daemon, the CLI, the MCP server and the UI.
+
+## Build from source
 
 Toolchain pins: Rust from [rust-toolchain.toml](rust-toolchain.toml), Node from [.nvmrc](.nvmrc), and `openapi-to-rust` 0.26.0 for code generation.
 
@@ -14,7 +18,7 @@ scripts/regen-generated.sh                  # Rust wire types (gitignored)
 npm ci && npm ci --prefix ui
 (cd ui && node --run generate:api)          # TS client + MSW mocks (gitignored)
 (cd ui && node --run build)
-cargo run -p shepherd-server --manifest-path core/Cargo.toml -- serve
+cargo run -p shepherd-server --manifest-path core/Cargo.toml -- serve --ui-dir ui/dist
 # → http://127.0.0.1:7437 (override with --port / SHEPHERD_PORT)
 ```
 

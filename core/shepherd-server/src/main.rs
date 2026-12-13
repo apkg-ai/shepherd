@@ -1,13 +1,14 @@
 mod data_dir;
 mod diagnostics;
 mod serve;
+mod ui_assets;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
-use shepherd_core::storage::maintenance;
+use shepherd_core::storage::{self, maintenance};
 use shepherd_server::logging::JsonLogger;
 
 /// Local-first hub for agent-driven work.
@@ -30,9 +31,9 @@ enum Command {
         #[arg(long, env = "SHEPHERD_PORT", default_value_t = 7437)]
         port: u16,
 
-        /// Directory of built UI assets served at `/`.
-        #[arg(long, env = "SHEPHERD_UI_DIR", default_value = "ui/dist")]
-        ui_dir: PathBuf,
+        /// Directory of built UI assets served at `/` [default: share/shepherd/ui beside bin/].
+        #[arg(long, env = "SHEPHERD_UI_DIR")]
+        ui_dir: Option<PathBuf>,
 
         /// Allow the Vite dev origin http://localhost:5173.
         #[arg(long)]
@@ -60,6 +61,8 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Print the application, schema and export versions and source commit as JSON.
+    Version,
 }
 
 #[tokio::main]
@@ -71,27 +74,26 @@ async fn main() -> anyhow::Result<ExitCode> {
         tracing::Level::INFO,
     ))
     .context("log subscriber")?;
-    let data_dir = match cli.data_dir {
-        Some(dir) => dir,
-        None => {
-            data_dir::default_data_dir(std::env::var_os("HOME"), std::env::var_os("XDG_DATA_HOME"))?
-        }
-    };
-    // Doctor reports a missing or loose directory instead of creating or refusing it.
-    if let Command::Doctor { json } = cli.command {
-        return diagnostics::run(&data_dir, json).await;
-    }
-    let data_dir = data_dir::ensure_private_dir(data_dir)?;
 
     match cli.command {
+        Command::Version => println!("{}", version_metadata()),
+        // Doctor reports a missing or loose directory instead of creating or refusing it.
+        Command::Doctor { json } => {
+            return diagnostics::run(&resolve_data_dir(cli.data_dir)?, json).await;
+        }
         Command::Serve {
             port,
             ui_dir,
             dev,
             reissue_owner_token,
         } => {
+            // Before the data directory exists, so a broken install writes nothing.
+            // Only locates the UI (plan/13); whoever can redirect it already runs the daemon.
+            // nosemgrep: rust.lang.security.current-exe.current-exe
+            let exe = std::env::current_exe().context("failed to locate shepherd-server")?;
+            let ui_dir = ui_assets::resolve(ui_dir, &exe)?;
             serve::run(serve::ServeArgs {
-                data_dir,
+                data_dir: private_data_dir(cli.data_dir)?,
                 port,
                 ui_dir,
                 dev,
@@ -99,11 +101,33 @@ async fn main() -> anyhow::Result<ExitCode> {
             })
             .await?;
         }
-        Command::Backup { output } => run_backup(data_dir, output).await?,
-        Command::Restore { from } => run_restore(data_dir, from).await?,
-        Command::Doctor { .. } => unreachable!("doctor returned above"),
+        Command::Backup { output } => run_backup(private_data_dir(cli.data_dir)?, output).await?,
+        Command::Restore { from } => run_restore(private_data_dir(cli.data_dir)?, from).await?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn resolve_data_dir(flag: Option<PathBuf>) -> anyhow::Result<PathBuf> {
+    match flag {
+        Some(dir) => Ok(dir),
+        None => {
+            data_dir::default_data_dir(std::env::var_os("HOME"), std::env::var_os("XDG_DATA_HOME"))
+        }
+    }
+}
+
+fn private_data_dir(flag: Option<PathBuf>) -> anyhow::Result<PathBuf> {
+    data_dir::ensure_private_dir(resolve_data_dir(flag)?)
+}
+
+fn version_metadata() -> serde_json::Value {
+    serde_json::json!({
+        "version": shepherd_core::version(),
+        "schema_version": storage::SCHEMA_VERSION,
+        "export_version": storage::EXPORT_VERSION,
+        // Set by scripts/package-release.sh for release builds.
+        "commit": option_env!("SHEPHERD_SOURCE_COMMIT").unwrap_or("unknown"),
+    })
 }
 
 async fn run_backup(data_dir: PathBuf, output: PathBuf) -> anyhow::Result<()> {
