@@ -82,8 +82,8 @@ async fn health_fails_once_the_database_stops_answering() {
     let w = common::world().await;
     w.store.close().await;
     let (status, body) = get(&w.app, "/health").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["status"], "fail");
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body["code"], "storage_busy");
 }
 
 #[tokio::test]

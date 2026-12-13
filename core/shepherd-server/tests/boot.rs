@@ -282,7 +282,7 @@ fn missing_replay_key_enters_diagnostic_only_mode() {
     let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
     let health = http(&daemon.addr, "GET /health HTTP/1.1\r\n", "");
     assert!(
-        health.contains("\"status\":\"fail\""),
+        health.starts_with("HTTP/1.1 503") && health.contains("integrity_failure"),
         "health must fail in diagnostic mode: {health}"
     );
     let api = http(&daemon.addr, "GET /api/v1/principal HTTP/1.1\r\n", "");
@@ -469,7 +469,7 @@ async fn a_dangling_reference_boots_into_diagnostic_mode() {
 
     let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
     let health = http(&daemon.addr, "GET /health HTTP/1.1\r\n", "");
-    assert!(health.contains("\"status\":\"fail\""), "{health}");
+    assert!(health.starts_with("HTTP/1.1 503"), "{health}");
     let api = http(&daemon.addr, "GET /api/v1/principal HTTP/1.1\r\n", "");
     assert!(api.starts_with("HTTP/1.1 503"), "{api}");
     assert!(

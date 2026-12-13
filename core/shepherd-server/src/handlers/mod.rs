@@ -23,18 +23,31 @@ use crate::{AppState, ServiceState, convert};
 
 #[async_trait::async_trait]
 impl SystemApi for AppState {
+    // plan/13: 503 on fail, so `curl -f` and supervisors see an unready daemon.
+    // The reason stays in the log; doctor reports the details.
     async fn get_health(&self) -> GetHealthResponse {
-        // Diagnostic mode is unhealthy for API purposes (plan/12); the reason
-        // stays in logs, the stable contract carries no free-text field.
-        let status = match self.service.as_ref() {
-            ServiceState::Normal(store) if store.ping().await.is_ok() => wire::HealthStatus::Pass,
-            ServiceState::Normal(_) | ServiceState::Diagnostic { .. } => wire::HealthStatus::Fail,
+        let unavailable = |code: &str, detail: &str| {
+            GetHealthResponse::ServiceUnavailable(crate::middleware::problem(
+                StatusCode::SERVICE_UNAVAILABLE,
+                code,
+                detail,
+                convert::request_id(),
+            ))
         };
-        GetHealthResponse::Ok(wire::Health {
-            status,
-            version: shepherd_core::version().to_string(),
-            schema_version: shepherd_core::storage::SCHEMA_VERSION as i32,
-        })
+        match self.service.as_ref() {
+            ServiceState::Diagnostic { .. } => unavailable(
+                "integrity_failure",
+                "the daemon is in diagnostic-only mode; see its log",
+            ),
+            ServiceState::Normal(store) if store.ping().await.is_err() => {
+                unavailable("storage_busy", "the database did not answer")
+            }
+            ServiceState::Normal(_) => GetHealthResponse::Ok(wire::Health {
+                status: wire::HealthStatus::Pass,
+                version: shepherd_core::version().to_string(),
+                schema_version: shepherd_core::storage::SCHEMA_VERSION as i32,
+            }),
+        }
     }
 }
 

@@ -32,7 +32,7 @@ All state lives in one directory: `--data-dir` / `SHEPHERD_DATA_DIR`, else `$XDG
 | `daemon.lock` | Held by whichever command owns the directory |
 | `recovery-*` | Files a restore replaced, kept for manual recovery |
 
-If the database fails its startup integrity check (`quick_check` and `foreign_key_check`) or an existing install has lost its `replay-key`, the daemon starts in diagnostic mode: `/health` reports `fail` and the API answers 503. A missing or mismatched `owner-token` stops startup instead; `serve --reissue-owner-token` writes a new one.
+If the database fails its startup integrity check (`quick_check` and `foreign_key_check`) or an existing install has lost its `replay-key`, the daemon starts in diagnostic mode: `/health` and every API call answer 503 `integrity_failure`, so `curl -f /health` fails. A missing or mismatched `owner-token` stops startup instead; `serve --reissue-owner-token` writes a new one.
 
 ## Backup and restore
 
