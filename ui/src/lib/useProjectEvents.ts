@@ -5,10 +5,7 @@ import { subscribeProjectEvents, type StreamState } from "./events";
 /** Follows the project's change feed while mounted; a new project starts out connecting. */
 export function useProjectEvents(projectId: string): StreamState {
   const queryClient = useQueryClient();
-  const [current, setCurrent] = useState<{ projectId: string; state: StreamState }>({
-    projectId,
-    state: "connecting",
-  });
+  const [current, setCurrent] = useState<{ projectId: string; state: StreamState } | null>(null);
 
   useEffect(
     () =>
@@ -20,5 +17,5 @@ export function useProjectEvents(projectId: string): StreamState {
     [projectId, queryClient],
   );
 
-  return current.projectId === projectId ? current.state : "connecting";
+  return current?.projectId === projectId ? current.state : "connecting";
 }
