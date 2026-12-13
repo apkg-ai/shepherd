@@ -127,8 +127,14 @@ async fn a_failing_sweep_is_logged_and_retried_until_it_succeeds() {
     };
     let shutdown = Shutdown::default();
     let sweeper = spawn_claim_sweeper(w.store.clone(), shutdown.clone(), schedule);
-    wait_until("a failure summary", async || {
-        !sweeper_lines(&capture, "claim sweep still failing").is_empty()
+    // A stalled tick can close a window after one repeat; wait for one that held several.
+    let summary_of_repeats = || {
+        sweeper_lines(&capture, "claim sweep still failing")
+            .into_iter()
+            .find(|line| line["failures"].as_u64().is_some_and(|n| n >= 2))
+    };
+    wait_until("a summary of repeated failures", async || {
+        summary_of_repeats().is_some()
     })
     .await;
     assert!(
@@ -145,12 +151,11 @@ async fn a_failing_sweep_is_logged_and_retried_until_it_succeeds() {
     assert_eq!(failures[0]["level"], "WARN");
     assert_eq!(failures[0]["code"], "integrity_failure");
     assert_eq!(failures[0]["cause"], "corrupt stored value");
-    let summary = &sweeper_lines(&capture, "claim sweep still failing")[0];
+    let summary = summary_of_repeats().unwrap();
     assert_eq!(summary["level"], "WARN");
     assert_eq!(summary["code"], "integrity_failure");
     assert_eq!(summary["cause"], "corrupt stored value");
     let summarized = summary["failures"].as_u64().unwrap();
-    assert!(summarized >= 2, "{summary}");
 
     w.store.failpoint.store(0, Ordering::Relaxed);
     wait_until("the recovery line", async || {
