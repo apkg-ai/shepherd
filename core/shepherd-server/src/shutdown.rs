@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use anyhow::Context;
 use axum::Router;
-use shepherd_core::storage::Store;
+use shepherd_core::storage::{DaemonLock, Store};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
@@ -114,7 +114,8 @@ pub fn on_signals(shutdown: &Shutdown) -> anyhow::Result<()> {
 }
 
 /// Serves until a stop, drains, then waits a bounded time for the sweeper and
-/// the store, so the caller can always release the daemon lock.
+/// the store. The lock is released once the store closed; if open work was
+/// abandoned instead, it stays held until the process exits.
 pub async fn serve_until_stopped(
     listener: TcpListener,
     app: Router,
@@ -122,6 +123,7 @@ pub async fn serve_until_stopped(
     drain: Drain,
     store: Option<Arc<Store>>,
     sweeper: Option<JoinHandle<()>>,
+    lock: DaemonLock,
 ) -> anyhow::Result<()> {
     let graceful = shutdown.clone();
     let served = axum::serve(listener, app)
@@ -151,16 +153,25 @@ pub async fn serve_until_stopped(
             store.close().await;
         }
     };
-    tokio::select! {
+    let closed = tokio::select! {
         biased;
         () = shutdown.forced() => {
             tracing::warn!("stopped without waiting for open database work");
+            false
         }
         released = tokio::time::timeout(drain.pool_close, release) => {
             if released.is_err() {
                 tracing::warn!("open database work outlived the drain; stopping without it");
             }
+            released.is_ok()
         }
+    };
+    if closed {
+        drop(lock);
+    } else {
+        // Abandoned connections may still write: no other process may take the
+        // directory until this one exits and the kernel drops the lock.
+        std::mem::forget(lock);
     }
     result
 }

@@ -2,6 +2,7 @@
 // a client holds open can keep the daemon from releasing its lock.
 
 mod common;
+mod daemon;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
@@ -13,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use axum::http::{Method, StatusCode};
 use common::{World, seed_hierarchy, world, world_with};
+use daemon::KillOnDrop;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use shepherd_core::storage::{DaemonLock, Store, failpoint, open, testing};
@@ -71,10 +73,35 @@ async fn shutdown_child() {
         requests: Duration::from_millis(300),
         pool_close: Duration::from_millis(300),
     };
-    shutdown::serve_until_stopped(listener, app, &stop, drain, Some(store), None)
+    shutdown::serve_until_stopped(listener, app, &stop, drain, Some(store), None, lock)
         .await
         .unwrap();
-    drop(lock);
+    assert!(
+        DaemonLock::acquire(&dir.join("daemon.lock")).is_err(),
+        "abandoned database work keeps the lock until the process exits"
+    );
+}
+
+#[tokio::test]
+async fn a_clean_stop_releases_the_lock_when_it_returns() {
+    let dir = tempfile::tempdir().unwrap();
+    let lock_path = dir.path().join("daemon.lock");
+    let lock = DaemonLock::acquire(&lock_path).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let stop = Shutdown::default();
+    stop.trigger();
+    shutdown::serve_until_stopped(
+        listener,
+        axum::Router::new(),
+        &stop,
+        Drain::DEFAULT,
+        None,
+        None,
+        lock,
+    )
+    .await
+    .unwrap();
+    drop(DaemonLock::acquire(&lock_path).expect("a clean stop frees the lock"));
 }
 
 fn post_report(addr: &str, fixture: &Value) {
@@ -154,6 +181,7 @@ fn wait_for_exit(child: &mut Child, limit: Duration) -> std::process::ExitStatus
         }
         if Instant::now() >= deadline {
             let _ = child.kill();
+            let _ = child.wait();
             panic!("the child did not exit within {limit:?}");
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -192,34 +220,37 @@ async fn sigterm_rolls_back_a_command_stuck_past_the_drain() {
     std::fs::write(dir.join(FIXTURE), fixture.to_string()).unwrap();
     w.store.close().await;
 
-    let mut child = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "shutdown_child",
-            "--nocapture",
-            "--test-threads=1",
-        ])
-        .env(CHILD_DIR, dir)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut stderr = child.stderr.take().unwrap();
+    // Killed and reaped on any panic, so a failed test leaves no daemon behind.
+    let mut child = KillOnDrop(
+        Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "shutdown_child",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env(CHILD_DIR, dir)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut stderr = child.0.stderr.take().unwrap();
     let stderr = std::thread::spawn(move || {
         let mut text = String::new();
         let _ = stderr.read_to_string(&mut text);
         text
     });
     wait_for_line(
-        &mut child,
+        &mut child.0,
         format!("{} {}", failpoint::PAUSED, failpoint::AFTER_TASK_UPDATE),
     );
     let terminated = Command::new("kill")
-        .args(["-TERM", &child.id().to_string()])
+        .args(["-TERM", &child.0.id().to_string()])
         .status()
         .unwrap();
     assert!(terminated.success());
-    let status = wait_for_exit(&mut child, Duration::from_secs(5));
+    let status = wait_for_exit(&mut child.0, Duration::from_secs(5));
     assert!(status.success(), "{status:?}: {}", stderr.join().unwrap());
 
     drop(DaemonLock::acquire(&dir.join("daemon.lock")).expect("the stopped daemon freed its lock"));

@@ -39,14 +39,18 @@ impl SystemApi for AppState {
                 "integrity_failure",
                 "the daemon is in diagnostic-only mode; see its log, or stop it and run `shepherd-server doctor`",
             ),
-            ServiceState::Normal(store) if store.ping().await.is_err() => {
-                unavailable("storage_busy", "the database did not answer")
-            }
-            ServiceState::Normal(_) => GetHealthResponse::Ok(wire::Health {
-                status: wire::HealthStatus::Pass,
-                version: shepherd_core::version().to_string(),
-                schema_version: shepherd_core::storage::SCHEMA_VERSION as i32,
-            }),
+            ServiceState::Normal(store) => match store.ping().await {
+                Ok(()) => GetHealthResponse::Ok(wire::Health {
+                    status: wire::HealthStatus::Pass,
+                    version: shepherd_core::version().to_string(),
+                    schema_version: shepherd_core::storage::SCHEMA_VERSION as i32,
+                }),
+                Err(err) => {
+                    let cause = DomainError::Storage(err).log_cause();
+                    crate::middleware::record_outcome(|outcome| outcome.cause = cause);
+                    unavailable("storage_busy", "the database did not answer")
+                }
+            },
         }
     }
 }

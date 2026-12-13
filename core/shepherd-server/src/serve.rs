@@ -78,11 +78,16 @@ pub async fn run(args: ServeArgs) -> anyhow::Result<()> {
     println!("database: {}", db_path.display());
     println!("ui dir: {}", args.ui_dir.display());
 
-    let served =
-        shutdown::serve_until_stopped(listener, app, &shutdown, Drain::DEFAULT, store, sweeper)
-            .await;
-    drop(lock);
-    served
+    shutdown::serve_until_stopped(
+        listener,
+        app,
+        &shutdown,
+        Drain::DEFAULT,
+        store,
+        sweeper,
+        lock,
+    )
+    .await
 }
 
 async fn bootstrap(

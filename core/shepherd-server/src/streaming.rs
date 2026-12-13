@@ -183,6 +183,18 @@ struct ChunkStream {
     ended: bool,
 }
 
+impl ChunkStream {
+    /// `Ready(None)` once the writer dropped its abort side unused.
+    fn poll_abort(&mut self, cx: &mut Context<'_>) -> Poll<Option<std::io::Error>> {
+        let Some(aborted) = self.aborted.as_mut() else {
+            return Poll::Ready(None);
+        };
+        let signal = std::task::ready!(Pin::new(aborted).poll(cx));
+        self.aborted = None;
+        Poll::Ready(signal.ok())
+    }
+}
+
 impl Stream for ChunkStream {
     type Item = Chunk;
 
@@ -190,16 +202,20 @@ impl Stream for ChunkStream {
         if self.ended {
             return Poll::Ready(None);
         }
-        if let Some(aborted) = self.aborted.as_mut()
-            && let Poll::Ready(signal) = Pin::new(aborted).poll(cx)
-        {
-            self.aborted = None;
-            if let Ok(err) = signal {
-                self.ended = true;
-                return Poll::Ready(Some(Err(err)));
-            }
-        }
-        self.rx.poll_recv(cx)
+        let abort = match self.rx.poll_recv(cx) {
+            // Clean only once the abort side settles: the writer's fields drop
+            // one by one, and an abort may land between this poll and that.
+            Poll::Ready(None) => match self.poll_abort(cx) {
+                Poll::Ready(abort) => abort,
+                Poll::Pending => return Poll::Pending,
+            },
+            polled => match self.poll_abort(cx) {
+                Poll::Ready(Some(err)) => Some(err),
+                _ => return polled,
+            },
+        };
+        self.ended = true;
+        Poll::Ready(abort.map(Err))
     }
 }
 
@@ -208,6 +224,43 @@ mod tests {
     use http_body_util::BodyExt;
 
     use super::*;
+
+    fn chunk_stream() -> (
+        mpsc::Sender<Chunk>,
+        oneshot::Sender<std::io::Error>,
+        ChunkStream,
+    ) {
+        let (tx, rx) = mpsc::channel(CHUNKS_IN_FLIGHT);
+        let (abort, aborted) = oneshot::channel();
+        let stream = ChunkStream {
+            rx,
+            aborted: Some(aborted),
+            ended: false,
+        };
+        (tx, abort, stream)
+    }
+
+    fn poll(stream: &mut ChunkStream) -> Poll<Option<Chunk>> {
+        Pin::new(stream).poll_next(&mut Context::from_waker(std::task::Waker::noop()))
+    }
+
+    #[test]
+    fn the_end_of_the_chunks_waits_for_the_abort_side() {
+        let (tx, abort, mut stream) = chunk_stream();
+        drop(tx);
+        assert!(poll(&mut stream).is_pending(), "the abort may still land");
+        abort.send(std::io::Error::other("shutting_down")).unwrap();
+        assert!(matches!(poll(&mut stream), Poll::Ready(Some(Err(_)))));
+        assert!(matches!(poll(&mut stream), Poll::Ready(None)));
+
+        let (tx, abort, mut stream) = chunk_stream();
+        drop(tx);
+        drop(abort);
+        assert!(
+            matches!(poll(&mut stream), Poll::Ready(None)),
+            "a clean end"
+        );
+    }
 
     fn limits(shutdown: &Shutdown) -> StreamLimits {
         StreamLimits {
