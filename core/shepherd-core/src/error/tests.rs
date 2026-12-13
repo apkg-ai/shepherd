@@ -171,6 +171,17 @@ fn busy_sqlite_codes_map_to_storage_busy() {
 }
 
 #[test]
+fn damaged_pages_read_as_integrity_failures() {
+    // SQLITE_CORRUPT (11), its extended form, and SQLITE_NOTADB (26).
+    for code in ["11", "267", "26"] {
+        let err = DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(Box::new(
+            FakeDatabaseError(code),
+        ))));
+        assert_eq!(err.code(), "integrity_failure", "code {code}");
+    }
+}
+
+#[test]
 fn log_causes_keep_sqlite_detail_and_drop_stored_values() {
     let locked = DomainError::Storage(StorageError::Sqlx(sqlx::Error::Database(Box::new(
         FakeDatabaseError("5"),
