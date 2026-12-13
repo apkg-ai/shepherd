@@ -19,8 +19,13 @@ pub const HOST: &str = "127.0.0.1:7437";
 /// test runtime polls every task on this thread, so a thread default sees them all.
 pub fn capture_logs() -> (Capture, tracing::subscriber::DefaultGuard) {
     let capture = Capture::default();
+    // With one live dispatcher, tracing takes a callsite's interest from whichever thread logs first.
+    static SECOND: std::sync::LazyLock<tracing::Dispatch> = std::sync::LazyLock::new(|| {
+        tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default())
+    });
+    std::sync::LazyLock::force(&SECOND);
     let logger = shepherd_server::logging::JsonLogger::new(capture.clone(), tracing::Level::INFO);
-    (capture.clone(), tracing::subscriber::set_default(logger))
+    (capture, tracing::subscriber::set_default(logger))
 }
 
 #[derive(Clone, Default)]

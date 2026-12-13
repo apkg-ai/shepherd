@@ -490,9 +490,6 @@ async fn a_read_over_a_damaged_row_is_integrity_failure() {
     )
     .await;
     let app = diagnostic(&w, "dangling reference").await;
-    // A parallel test that logged first without a subscriber cached the
-    // gate's callsite as disabled.
-    tracing::callsite::rebuild_interest_cache();
 
     let goals = |project: &str| format!("/api/v1/projects/{project}/goals");
     let (status, _, body) = w
