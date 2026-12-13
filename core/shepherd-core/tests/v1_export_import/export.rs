@@ -60,6 +60,24 @@ pub async fn export_all(s: &Setup, project: ProjectId) -> Exported {
 }
 
 #[tokio::test]
+async fn verify_reads_everything_then_rewinds_to_the_first_page() {
+    let s = setup().await;
+    let rich = rich_project(&s).await;
+    let expected = export_all(&s, rich.project).await;
+    let Ok(reader) = s.store.begin_export(&s.owner, &rich.project).await else {
+        panic!("export starts");
+    };
+    let mut reader = reader.with_page_size(1);
+    reader.verify().await.unwrap();
+    let mut exported = Exported {
+        project: Some(reader.project().clone()),
+        ..Exported::default()
+    };
+    drain(&mut reader, &mut exported).await;
+    assert_eq!(format!("{exported:?}"), format!("{expected:?}"));
+}
+
+#[tokio::test]
 async fn export_reads_one_snapshot_while_commands_write() {
     let s = setup().await;
     let project = create_project(&s, "P").await.id;

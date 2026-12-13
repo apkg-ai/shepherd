@@ -5,11 +5,11 @@ use shepherd_core::model::ProjectId;
 use shepherd_core::portability::{ExportBatch, ExportReader, Section};
 use shepherd_core::storage::EXPORT_VERSION;
 
-use crate::AppState;
 use crate::convert::{content, hierarchy, request_id, wire_actor};
 use crate::handlers::{invalid_path_uuid, streamed_caller};
 use crate::middleware::domain_response;
 use crate::streaming::{Halt, JsonChunks};
+use crate::{AppState, ServiceState};
 
 /// exportProject (plan/13): one read snapshot streamed as an ExportDocument.
 /// Authorization and the project lookup finish before the first byte.
@@ -27,6 +27,12 @@ pub(crate) async fn export_project(state: AppState, Path(project_id): Path<Strin
         Ok(reader) => reader,
         Err(err) => return domain_response(&err, request_id),
     };
+    // A diagnostic store failed its checks: find damage while 503 is still possible.
+    if matches!(state.service.as_ref(), ServiceState::Diagnostic { .. })
+        && let Err(err) = reader.verify().await
+    {
+        return domain_response(&err, request_id);
+    }
     let (mut writer, response) = JsonChunks::response(StatusCode::OK, state.stream_limits());
     tokio::spawn(async move {
         let outcome = write_document(&mut reader, &mut writer).await;

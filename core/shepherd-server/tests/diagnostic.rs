@@ -61,6 +61,15 @@ const DANGLING_GOAL: &str = "INSERT INTO goals (id, revision, created_at, update
      project_id, title, description, archived) \
      VALUES ('g1', 1, 'x', 'x', 'missing-project', 'g', '', 0)";
 
+fn damaged_goal(project: &str) -> String {
+    format!(
+        "INSERT INTO goals (id, revision, created_at, updated_at, project_id, title, \
+         description, archived) VALUES ('{}', 1, 'not-a-time', 'not-a-time', '{project}', \
+         'damaged', '', 0)",
+        uuid()
+    )
+}
+
 /// The world's data directory served again in diagnostic mode, as `serve`
 /// does when the startup checks fail.
 async fn diagnostic(w: &World, reason: &str) -> axum::Router {
@@ -435,10 +444,25 @@ async fn health_says_whether_reads_are_served() {
 }
 
 #[tokio::test]
-async fn diagnostic_mode_exports_an_intact_project() {
+async fn export_refuses_a_damaged_project_and_serves_an_intact_one() {
     let w = world().await;
+    let damaged = seed_hierarchy(&w).await;
     let intact = seed_hierarchy(&w).await;
+    edit(
+        &w._dir.path().join("shepherd.db"),
+        &damaged_goal(&damaged.project),
+    )
+    .await;
     let app = diagnostic(&w, "dangling reference").await;
+
+    let (status, _, body) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/export", damaged.project),
+        )
+        .send(&app)
+        .await;
+    assert!(is_refusal(status, &body), "{status} {body}");
 
     let (status, bytes) = w
         .owner(
@@ -460,16 +484,9 @@ async fn a_read_over_a_damaged_row_is_integrity_failure() {
     let w = world().await;
     let damaged = seed_hierarchy(&w).await;
     let intact = seed_hierarchy(&w).await;
-    let db = w._dir.path().join("shepherd.db");
     edit(
-        &db,
-        &format!(
-            "INSERT INTO goals (id, revision, created_at, updated_at, project_id, title, \
-             description, archived) VALUES ('{}', 1, 'not-a-time', 'not-a-time', '{}', \
-             'damaged', '', 0)",
-            uuid(),
-            damaged.project
-        ),
+        &w._dir.path().join("shepherd.db"),
+        &damaged_goal(&damaged.project),
     )
     .await;
     let app = diagnostic(&w, "dangling reference").await;
