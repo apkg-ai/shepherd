@@ -1,0 +1,94 @@
+name: Performance
+
+# plan/13 budget (A22): on demand, and on pull requests that touch what it measures.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - core/**
+      - ui/src/**
+      - ui/e2e/graph-scale.spec.ts
+      - tests/performance-v1.ts
+      - tests/lib/perf-*.ts
+      - scripts/performance-v1.sh
+      - .github/workflows/performance.yaml
+      - .github/actions/setup-playwright/**
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  performance:
+    name: Performance (20 projects × 2,000 tasks, 10 agents)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Parse pinned toolchain
+        id: toolchain
+        run: echo "channel=$(grep -m1 '^channel' "$GITHUB_WORKSPACE/rust-toolchain.toml" | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 2026-12-10
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+          components: rustfmt
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: core
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Generate wire types
+        uses: ./.github/actions/generate-wire-types
+
+      - name: Install Dependencies
+        working-directory: ui
+        run: npm ci --prefer-offline
+
+      - name: Generate API client
+        working-directory: ui
+        run: node --run generate:api
+
+      - name: Build UI
+        working-directory: ui
+        run: node --run build
+
+      - name: Setup Playwright
+        uses: ./.github/actions/setup-playwright
+
+      - name: Measure
+        run: scripts/performance-v1.sh
+        env:
+          PERF_OUT: ${{ runner.temp }}/performance
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/performance/summary.md" ]; then
+            cat "$RUNNER_TEMP/performance/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance
+          path: ${{ runner.temp }}/performance
+          retention-days: 30

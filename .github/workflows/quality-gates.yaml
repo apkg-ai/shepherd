@@ -686,18 +686,8 @@ jobs:
         env:
           E2E_COVERAGE: "1"
 
-      - name: Resolve Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('./ui/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-
-      - name: Install Playwright browsers
-        run: npx --prefix ui playwright install --with-deps chromium
+      - name: Setup Playwright
+        uses: ./.github/actions/setup-playwright
 
       - name: Run E2E suite
         run: scripts/playwright-e2e.sh
