@@ -78,11 +78,13 @@ Files:
 - `ui/e2e/v1-acceptance.spec.ts`.
 - `scripts/performance-v1.sh`, `tests/performance-v1.ts`, `tests/lib/perf-{http,seed,report}.ts`, and `ui/e2e/graph-scale.spec.ts`, which now writes its runs to `$SHEPHERD_PERF_OUT`.
 - `.github/workflows/performance.yaml` and `.github/actions/setup-playwright`, which `test-e2e` now uses too.
+- `core/shepherd-server/src/logging/queue.rs`, with `tests/log_stream.rs` and a queue test in `tests/logging.rs`.
 
 Product fixes found by these tests:
 
 - The reviewer-policy refusal repeated itself ("…review policy: caller does not match the review policy"); its reason now names the reviewer the submission needs.
 - At 320 px the goal graph's bordered canvas was 2 px wider than the viewport; it is now `border-box`.
+- The daemon wrote each log line to stderr while holding the logger's lock, so a parent that piped stderr and never read it froze every request, `/health` included, once the pipe filled. Lines now go through a bounded queue to a writer thread; past 1,024 waiting lines new ones are dropped and counted, a `WARN` line reports the count once the stream is read again, and exit waits at most 2 s for the queue. `a_daemon_whose_stderr_nobody_reads_keeps_answering` sends 4,000 requests with stderr unread and accounts for every line as written or dropped; with the old logger it fails within 5 s.
 
 | Acceptance sentence | Check |
 |---|---|
@@ -92,7 +94,7 @@ Product fixes found by these tests:
 | Backup/restore and reconnect scenarios pass | A15 and A19 rows |
 | Existing required coverage gates remain satisfied | Coverage results below |
 
-Generated sequences (`generated_command_sequences_keep_every_invariant`): 8 seeds × 200 steps over every task, epic, dependency, claim, document, report, review and withdrawal command. Every refusal leaves `table_contents` byte-identical; a same-key replay returns the same result and adds nothing; the invariants hold after each commit: owner chain, scope, acyclicity, one active claim, phase-matched claims, `listWork` soundness, terminal work never reopens, accepted plans cite the selected revision, revisions immutable, `attempt_count` equals execute reports, no agent self-review, epic completion. Removing `attempt_count + 1` from failed execute reports fails it at seed 0xacce0002 step 81.
+Generated sequences (`generated_command_sequences_keep_every_invariant`): 8 seeds × 200 steps over every task, epic, dependency, claim, document, report, review and withdrawal command. Every refusal leaves `table_contents` byte-identical; a same-key replay returns the same result and adds nothing; the invariants hold after each commit: owner chain, scope, acyclicity, one active claim, phase-matched claims, `listWork` soundness, terminal work never reopens, accepted plans cite the selected revision, revisions immutable, `attempt_count` equals execute reports, no agent self-review, epic completion. Removing the `attempt_count` increment from failed execute reports fails it at seed 0xacce0003, step 81; letting `completeEpic` accept an epic with an unfinished required task fails it at seed 0xacce0001, step 102.
 
 Cross-adapter parity: one table in `testing::parity` (stale revision, wrong actor, human-only review, missing resource, self-review, revoked token, expired lease) goes to REST over a raw socket and through each adapter. The CLI's stderr Problem and the MCP `isError` Problem equal the daemon's Problem except `request_id`, the CLI exits with the plan/09 code, and the history and claims are unchanged. Narrowing the CLI's `409 | 412 => 5` to `412` fails the lease row.
 
@@ -123,25 +125,26 @@ Cross-adapter parity: one table in `testing::parity` (stale revision, wrong acto
 
 Local results (Debian 13 x86_64, i7-7700K 8 CPUs, 62.5 GiB, NVMe; Node 26.13.0, Rust 1.100.1):
 
-- `core/`: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass. `cargo test --workspace` passes 1,109 tests in 72 suites, 0 failed; each new target runs its tests (core `v1_acceptance` 3, server `v1_acceptance` 10, CLI and MCP `parity` 2 each). Repeated runs of the server agent tests (5×), the core target (3×) and the race (3×, both orders observed every time) passed.
-- Coverage, as CI computes it with cargo-llvm-cov 0.9.4 and `scripts/coverage-report.ts --check`: core 96.8% unit, 94.2% integration, 95.9% union; UI 96.3% unit, 80.6% E2E, 95.7% union. All thresholds are met.
+- `core/`: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass. `cargo test --workspace` passes 1,111 tests in 73 suites, 0 failed; each new target runs its tests (core `v1_acceptance` 3, server `v1_acceptance` 10, CLI and MCP `parity` 2 each). Repeated runs of the server agent tests (5×), the kill-recovery test (5×), the core target (3×), the race (3×, both orders observed every time) and the log tests (3×) passed.
+- Coverage, as CI computes it with cargo-llvm-cov 0.9.4 and `scripts/coverage-report.ts --check`: core 96.9% unit, 94.3% integration, 95.9% union; UI 96.3% unit, 80.6% E2E, 95.7% union. All thresholds are met.
 - `ui/`: `node --run lint`, `fmt:check` and `typecheck` pass, and `test:unit:cov` passes 699 tests in 68 files. `scripts/playwright-e2e.sh` with `E2E_COVERAGE=1` passes 66 tests and skips 1, the opt-in maximum graph.
 - `scripts/hurl-e2e.sh` (Hurl 8.1.0) passes 5 files, 0 failed. `scripts/v1-agent-handoff-e2e.sh` and `scripts/smoke.sh` pass.
-- ShellCheck 0.12.0 on `scripts/*.sh`, the root `tsc --noEmit` and `python3 plan/validate.py` pass. Semgrep 1.189.0 with the CI rule sets reports 0 findings on 583 files.
+- ShellCheck 0.12.0 on `scripts/*.sh`, the root `tsc --noEmit` and `python3 plan/validate.py` pass. Semgrep 1.189.0 with the CI rule sets reports 0 findings on 584 files.
 
-Performance, local and not the reference runner (`scripts/performance-v1.sh`, release build, commit `4b6c518`):
+Performance, local and not the reference runner (`scripts/performance-v1.sh`, release build, commit `a6a6bde`):
 
-- Seeding took 11.7 s over REST, the export 0.2 s, and each of the 19 imports 0.51–0.66 s.
-- Load ran 51 s: 1,109 rounds, 1,660 claims won, 77 lost races, 1,081 reports and 579 independent reviews.
+- Seeding took 13.1 s over REST, the export 0.2 s, and each of the 19 imports 0.49–0.65 s.
+- Load ran 33 s: 1,109 rounds, 1,660 claims won, 92 lost races, 1,072 reports and 588 independent reviews.
 
 | Operation | Measured | p50 ms | p95 ms | p99 ms | Max ms |
 |---|---|---|---|---|---|
-| listWork (execute and review) | 2,118 | 16.8 | 54.6 | 77 | 135.5 |
-| listTasks pages | 1,009 | 13 | 36.9 | 56.6 | 80.1 |
-| listHistory pages | 1,009 | 9.2 | 27.5 | 42.7 | 79.5 |
+| listWork (execute and review) | 2,118 | 11.9 | 25.4 | 29.5 | 61.1 |
+| listTasks pages | 1,009 | 9.1 | 17.7 | 21.5 | 57.1 |
+| listHistory pages | 1,009 | 5.7 | 13 | 17.2 | 23.9 |
 
-- Graph of 2,000 nodes and 4,000 edges in Chromium, 3 runs: first content 277–307 ms, the side panel focused 1,085–1,124 ms after Enter, longest main-thread task 60–66 ms.
-- SIGTERM exited 0 and `doctor --json` passed. The invariant SQL over 42,000 tasks found 0 violations in all 8 rules.
+- Graph of 2,000 nodes and 4,000 edges in Chromium, 3 runs: interactive (the first node's panel focused after Enter) 1,066–1,112 ms after navigation, first content 281–292 ms, longest main-thread task 61–63 ms. The gate is interactive < 2 s and every main-thread task < 200 ms.
+- SIGTERM exited 0 and `doctor --json` passed. The invariant SQL over 42,000 tasks found 0 violations in all 8 rules. The daemon log has 20,253 lines and none dropped.
+- Before the log queue (commit `4b6c518`), the same run measured listWork p95 54.6 ms, listTasks 36.9 ms and listHistory 27.5 ms.
 - With `SHEPHERD_PERF_BUDGET_MS=1` the script exits non-zero and names each operation over budget.
 
 Limitation: the reference measurement is the `performance.yaml` run on `ubuntu-24.04-arm` for this PR; link it here once it has run. Before the step is marked complete, that run must pass.
