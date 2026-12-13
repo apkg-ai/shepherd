@@ -361,9 +361,6 @@
       "cited_other": "{{count}} cited document revisions",
       "revision": "{{title}}, revision {{number}}",
       "revisionUnavailable": "This revision could not be loaded."
-    },
-    "timeline": {
-      "title": "Timeline"
     }
   },
   "project": {
@@ -770,6 +767,9 @@
       "createDocumentRevision": "Document revised",
       "reviewSubmission": "Submission reviewed",
       "withdrawSubmission": "Submission withdrawn"
+    },
+    "timeline": {
+      "title": "Timeline"
     }
   }
 }

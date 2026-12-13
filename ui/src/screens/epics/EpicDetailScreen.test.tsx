@@ -21,6 +21,7 @@ import {
   makeGraph,
   makeGraphNode,
   makeDocument,
+  makeEvent,
 } from "../../test/fixtures";
 import { renderRoute } from "../../test/test-utils";
 
@@ -54,6 +55,26 @@ const baseHandlers = [
 ];
 
 describe("EpicDetailScreen", () => {
+  it("shows the epic's own history in its timeline", async () => {
+    const queries: string[] = [];
+    renderRoute("/projects/p1/epics/e1", {
+      handlers: [
+        ...baseHandlers,
+        http.get("*/api/v1/projects/:projectId/history", ({ request }) => {
+          queries.push(new URL(request.url).search);
+        }),
+        pagedListHandler("*/api/v1/projects/:projectId/history", [
+          makeEvent({ type: "epic.changed", project_id: "p1", action: "blockEpic", reason: "Art" }),
+        ]),
+      ],
+    });
+
+    const timeline = await screen.findByRole("region", { name: "Timeline" });
+    expect(await within(timeline).findByText("Epic blocked")).toBeInTheDocument();
+    expect(within(timeline).getByText("Art")).toBeInTheDocument();
+    expect(queries).toContain("?resource_id=e1");
+  });
+
   it("shows epic title and breadcrumbs", async () => {
     renderRoute("/projects/p1/epics/e1", { handlers: baseHandlers });
 

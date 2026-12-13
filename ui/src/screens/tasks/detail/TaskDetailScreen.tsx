@@ -14,11 +14,11 @@ import { ErrorState, LoadingState } from "../../../components/states";
 import { formatDateTime } from "../../../lib/format";
 import { useAllTaskTypes } from "../../../lib/paging";
 import { DocumentsSection } from "../../documents/DocumentsSection";
+import { Timeline } from "../../history/Timeline";
 import { SubmissionHistory } from "../../review/SubmissionHistory";
 import { TaskPlanSection } from "./TaskPlanSection";
 import { TaskActions } from "./TaskActions";
 import { TaskSessions } from "./TaskSessions";
-import { TaskTimeline } from "./TaskTimeline";
 import styles from "./TaskDetailScreen.module.css";
 
 function reviewLabel(t: (key: string) => string, policy: string): string {
@@ -180,7 +180,7 @@ export function TaskDetailScreen() {
 
       <TaskSessions projectId={projectId!} taskId={taskId!} />
 
-      <TaskTimeline projectId={projectId!} taskId={taskId!} />
+      <Timeline projectId={projectId!} resourceId={taskId!} />
     </>
   );
 }

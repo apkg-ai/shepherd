@@ -17,6 +17,7 @@ import { StatusBadge } from "../../components/StatusBadge";
 import type { FilterValue } from "../../components/StatusFilter";
 import { EmptyState, ErrorState, LoadingState } from "../../components/states";
 import { DocumentsSection } from "../documents/DocumentsSection";
+import { Timeline } from "../history/Timeline";
 import { cursorPaging, loadedItems } from "../../lib/paging";
 import { isClosed } from "../../lib/status";
 import styles from "./EpicDetailScreen.module.css";
@@ -135,6 +136,8 @@ export function EpicDetailScreen() {
         ownerId={epicId!}
         heading={t("document.section.title")}
       />
+
+      <Timeline projectId={projectId!} resourceId={epicId!} />
     </>
   );
 }
