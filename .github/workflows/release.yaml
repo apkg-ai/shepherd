@@ -100,7 +100,7 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' core/Cargo.toml | head -n 1)"
+          version="$(sed -n '/^version = "\(.*\)"$/{s//\1/p;q;}' core/Cargo.toml)"
           if [ "$TAG" != "v$version" ]; then
             echo "::error::release tag $TAG does not match the workspace version v$version"
             exit 1

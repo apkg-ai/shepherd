@@ -81,7 +81,8 @@ for bin in "$DEST"/bin/*; do
       [ "$highest" = "$GLIBC_CEILING" ] || fail "$(basename "$bin") needs glibc $newest, above the $GLIBC_CEILING minimum"
       ;;
     *-apple-darwin)
-      minos="$(otool -l "$bin" | awk '$1 == "minos" { print $2; exit }')"
+      # awk reads otool to the end: exiting early could SIGPIPE otool and fail the pipeline.
+      minos="$(otool -l "$bin" | awk '$1 == "minos" && !seen { print $2; seen = 1 }')"
       [ "$minos" = "$MACOS_MINIMUM" ] || fail "$(basename "$bin") targets macOS $minos, not $MACOS_MINIMUM"
       ;;
   esac
