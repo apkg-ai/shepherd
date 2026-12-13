@@ -401,6 +401,18 @@ async fn login_is_refused_and_an_existing_session_still_reads() {
             .await;
         assert!(is_refusal(status, &body), "{path}: {status} {body}");
     }
+    // The refusal names the reason before the CSRF and Origin checks can answer 403.
+    for origin in [None, Some(ORIGIN)] {
+        let mut request = w
+            .req(Method::POST, "/api/v1/projects")
+            .header("cookie", &cookie);
+        if let Some(origin) = origin {
+            request = request.header("origin", origin);
+        }
+        let (status, _, body) = request.json(json!({ "name": "P" })).send(&app).await;
+        assert!(is_refusal(status, &body), "{origin:?}: {status} {body}");
+        assert_eq!(body["detail"], "dangling reference");
+    }
 }
 
 #[tokio::test]
