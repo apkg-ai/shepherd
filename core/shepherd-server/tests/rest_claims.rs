@@ -753,7 +753,7 @@ async fn the_sweeper_stops_once_shutdown_fires() {
     let sweeper = shepherd_server::sweeper::spawn_claim_sweeper(
         w.store.clone(),
         shutdown.clone(),
-        shepherd_server::sweeper::SWEEP_INTERVAL,
+        shepherd_server::sweeper::SweepSchedule::DEFAULT,
     );
     shutdown.trigger();
     tokio::time::timeout(std::time::Duration::from_secs(5), sweeper)

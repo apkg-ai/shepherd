@@ -150,7 +150,7 @@ Deviations and limitations:
 
 Follow-ups, not in this step:
 
-- plan/13 says diagnostic mode should "reject mutation routes"; it still rejects every API call. Serving reads and project export would give a salvage path from a damaged database, but needs a store that cannot write.
-- Rate-limit repeated sweeper warnings during a persistent failure.
+- plan/13 says diagnostic mode should "reject mutation routes"; it still rejects every API call. Serving reads and project export would give a salvage path from a damaged database, but needs a store that cannot write. Tracked in #126.
+- Rate-limit repeated sweeper warnings during a persistent failure. Tracked in #127.
 
 Next eligible step: [026](026-release-packaging.md) (#17); its prerequisites 020, 022 and 023 are done and this step completes 025. [027](027-acceptance-and-performance.md) still waits on 026.
