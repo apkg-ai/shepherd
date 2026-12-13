@@ -49,9 +49,14 @@ pub fn spawn_daemon(data_dir: &Path, ui_dir: &Path, home: &Path, extra: &[&str])
     let data = data_dir.to_str().unwrap();
     let mut args = vec!["--data-dir", data, "serve", "--port", "0", "--ui-dir", ui];
     args.extend_from_slice(extra);
-    let child = Command::new(env!("CARGO_BIN_EXE_shepherd-server"))
-        .args(&args)
-        .env("HOME", home)
+    let mut command = Command::new(env!("CARGO_BIN_EXE_shepherd-server"));
+    command.args(&args).env("HOME", home);
+    spawn_command(command)
+}
+
+/// Spawns a prepared `serve` command and waits for its listen line.
+pub fn spawn_command(mut command: Command) -> Daemon {
+    let child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
