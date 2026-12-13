@@ -347,6 +347,23 @@
       "isSelected": "Selected",
       "use": "Use revision {{number}}",
       "latestLabel": "{{title}} (latest: revision {{number}})"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "empty": "No sessions reported yet. An agent reports one each time it finishes planning or executing this task.",
+      "plan": "Planning",
+      "execute": "Execution",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "meta": "{{actor}} · started {{date}} · took {{duration}}",
+      "failureReason": "Why it failed: {{reason}}",
+      "cited_one": "{{count}} cited document revision",
+      "cited_other": "{{count}} cited document revisions",
+      "revision": "{{title}}, revision {{number}}",
+      "revisionUnavailable": "This revision could not be loaded."
+    },
+    "timeline": {
+      "title": "Timeline"
     }
   },
   "project": {
@@ -376,7 +393,8 @@
       "newGoal": "New goal",
       "knowledge": "Knowledge",
       "review": "Review",
-      "settings": "Settings"
+      "settings": "Settings",
+      "history": "History"
     },
     "import": {
       "title": "Import a project",
@@ -690,6 +708,68 @@
       "description": "The token stops working at once and cannot be restored. The agent's active claims are released, so its tasks go back to the queue; its reports and reviews stay.",
       "confirm": "Revoke",
       "already": "This agent is already revoked."
+    }
+  },
+  "history": {
+    "page": {
+      "title": "History",
+      "description": "Every change in this project, newest first: who made it, when, and the reason they gave."
+    },
+    "list": {
+      "label": "Changes",
+      "empty": "No changes recorded yet.",
+      "system": "Shepherd (automatic)",
+      "meta": "{{actor}} · {{date}}"
+    },
+    "target": {
+      "project": "Open project",
+      "goal": "Open goal",
+      "epic": "Open epic",
+      "task": "Open task",
+      "document": "Open document",
+      "submission": "Open submission",
+      "settings": "Open settings"
+    },
+    "action": {
+      "createProject": "Project created",
+      "updateProject": "Project settings changed",
+      "archiveProject": "Project archived",
+      "importProject": "Project imported",
+      "systemImport": "Imported",
+      "createGoal": "Goal created",
+      "updateGoal": "Goal edited",
+      "archiveGoal": "Goal archived",
+      "createEpic": "Epic created",
+      "updateEpic": "Epic edited",
+      "archiveEpic": "Epic archived",
+      "acceptEpic": "Epic proposal accepted",
+      "blockEpic": "Epic blocked",
+      "unblockEpic": "Epic unblocked",
+      "cancelEpic": "Epic cancelled",
+      "completeEpic": "Epic completed",
+      "createTask": "Task created",
+      "updateTask": "Task edited",
+      "archiveTask": "Task archived",
+      "acceptTask": "Task proposal accepted",
+      "blockTask": "Task blocked",
+      "unblockTask": "Task unblocked",
+      "cancelTask": "Task cancelled",
+      "waiveTask": "Task waived",
+      "selectTaskPlan": "Plan selected",
+      "createDependency": "Dependency added",
+      "deleteDependency": "Dependency removed",
+      "createTaskType": "Task type added",
+      "updateTaskType": "Task type changed",
+      "claimTask": "Task claimed",
+      "renewClaim": "Claim renewed",
+      "releaseClaim": "Claim released",
+      "reportClaim": "Session reported",
+      "systemExpire": "Claim expired",
+      "revokeAgent": "Agent revoked",
+      "createDocument": "Document created",
+      "createDocumentRevision": "Document revised",
+      "reviewSubmission": "Submission reviewed",
+      "withdrawSubmission": "Submission withdrawn"
     }
   }
 }

@@ -26,12 +26,16 @@ describe("ProjectOverviewScreen", () => {
     expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
   });
 
-  it("links to the project settings", async () => {
+  it("links to the project settings and history", async () => {
     renderRoute("/projects/p1", { handlers: [...baseHandlers, goalListHandler([])] });
 
     expect(await screen.findByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
       "/projects/p1/settings",
+    );
+    expect(screen.getByRole("link", { name: "History" })).toHaveAttribute(
+      "href",
+      "/projects/p1/history",
     );
   });
 

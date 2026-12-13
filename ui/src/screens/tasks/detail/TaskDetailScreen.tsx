@@ -17,6 +17,8 @@ import { DocumentsSection } from "../../documents/DocumentsSection";
 import { SubmissionHistory } from "../../review/SubmissionHistory";
 import { TaskPlanSection } from "./TaskPlanSection";
 import { TaskActions } from "./TaskActions";
+import { TaskSessions } from "./TaskSessions";
+import { TaskTimeline } from "./TaskTimeline";
 import styles from "./TaskDetailScreen.module.css";
 
 function reviewLabel(t: (key: string) => string, policy: string): string {
@@ -175,6 +177,10 @@ export function TaskDetailScreen() {
       />
 
       <SubmissionHistory projectId={projectId!} taskId={taskId!} />
+
+      <TaskSessions projectId={projectId!} taskId={taskId!} />
+
+      <TaskTimeline projectId={projectId!} taskId={taskId!} />
     </>
   );
 }

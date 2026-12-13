@@ -75,6 +75,9 @@ export function ProjectOverviewScreen() {
             <LinkButton to={`/projects/${projectId}/knowledge`}>
               {t("project.overview.knowledge")}
             </LinkButton>
+            <LinkButton to={`/projects/${projectId}/history`}>
+              {t("project.overview.history")}
+            </LinkButton>
             <LinkButton to={`/projects/${projectId}/settings`}>
               {t("project.overview.settings")}
             </LinkButton>

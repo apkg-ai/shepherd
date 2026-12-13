@@ -8,8 +8,8 @@ import {
 } from "../../api/generated/sessions/sessions";
 import type { Submission } from "../../api/generated/model/submission";
 import { DocumentKindBadge } from "../../components/DocumentKindBadge";
+import { ExternalLinks } from "../../components/ExternalLinks";
 import { ErrorState, LoadingState } from "../../components/states";
-import { safeHref } from "../../lib/safeHref";
 import { useAllPages } from "../../lib/paging";
 import { documentPath } from "../documents/owner";
 import { RevisionView } from "../documents/RevisionView";
@@ -77,22 +77,7 @@ function ReportSummary({ projectId, submission }: { projectId: string; submissio
     <div className={styles.summary}>
       <p className={styles.summaryText}>{session.summary}</p>
       {session.links.length > 0 ? (
-        <ul className={styles.links}>
-          {session.links.map((link, i) => {
-            const href = safeHref(link);
-            return (
-              <li key={i}>
-                {href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer">
-                    {link} <span className="sr-only">{t("markdown.render.newTab")}</span>
-                  </a>
-                ) : (
-                  link
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <ExternalLinks links={session.links} className={styles.links} />
       ) : null}
     </div>
   );

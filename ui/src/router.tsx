@@ -18,6 +18,7 @@ import { ReviewQueueScreen } from "./screens/review/ReviewQueueScreen";
 import { SubmissionDetailScreen } from "./screens/review/SubmissionDetailScreen";
 import { ProjectSettingsScreen } from "./screens/settings/ProjectSettingsScreen";
 import { AgentsScreen } from "./screens/agents/AgentsScreen";
+import { HistoryScreen } from "./screens/history/HistoryScreen";
 import { NotFound } from "./screens/NotFound";
 import { RouteError } from "./screens/RouteError";
 
@@ -58,6 +59,7 @@ export const routes: RouteObject[] = [
               { path: "review", element: <ReviewQueueScreen /> },
               { path: "submissions/:submissionId", element: <SubmissionDetailScreen /> },
               { path: "settings", element: <ProjectSettingsScreen /> },
+              { path: "history", element: <HistoryScreen /> },
             ],
           },
         ],
