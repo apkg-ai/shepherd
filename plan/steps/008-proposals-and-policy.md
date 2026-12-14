@@ -1,6 +1,6 @@
 # 008 — Proposal and policy configuration
 
-Status: implemented on branch `v1-008-proposals-and-policy` (PR pending). Requirements: REVIEW-01 AUTH-01.
+Status: complete — merged in [#90](https://github.com/apkg-ai/shepherd/pull/90) as `a4c4978`. Requirements: REVIEW-01 AUTH-01.
 
 ## Objective and prerequisites
 

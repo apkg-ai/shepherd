@@ -275,21 +275,18 @@ fn gate_error_maps_the_review_reasons() {
         message: "claimed".into(),
     };
     assert!(matches!(
-        review_gate_error(&[policy.clone(), producer]),
+        review_refusal(&[policy.clone(), producer]),
         DomainError::ProducerCannotReview
     ));
     assert!(matches!(
-        review_gate_error(&[claimed.clone(), policy]),
+        review_refusal(&[claimed.clone(), policy]),
         DomainError::ReviewerPolicy(_)
     ));
     assert!(matches!(
-        review_gate_error(&[claimed]),
+        review_refusal(&[claimed]),
         DomainError::NotEligible(_)
     ));
-    assert!(matches!(
-        review_gate_error(&[]),
-        DomainError::NotEligible(_)
-    ));
+    assert!(matches!(review_refusal(&[]), DomainError::NotEligible(_)));
 }
 
 #[tokio::test]

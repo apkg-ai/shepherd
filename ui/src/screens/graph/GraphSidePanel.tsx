@@ -36,7 +36,19 @@ export const GraphSidePanel = forwardRef<HTMLElement, GraphSidePanelProps>(funct
     return () => document.removeEventListener("keydown", handler);
   }, [node, onClose]);
 
-  if (!node) return null;
+  // Always in place on wide screens: a panel appearing on select would cover the pointer and swallow a double-click.
+  if (!node) {
+    return (
+      <aside
+        aria-label={t("graph.panel.label")}
+        className={`${styles.panel} ${styles.idle}`}
+        ref={ref}
+        tabIndex={-1}
+      >
+        <p className={styles.hint}>{t("graph.panel.empty")}</p>
+      </aside>
+    );
+  }
 
   const detailPath =
     level === "epic"

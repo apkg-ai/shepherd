@@ -304,15 +304,13 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
                 proOptions={{ hideAttribution: true }}
               />
             </div>
-            {selectedNode && (
-              <GraphSidePanel
-                ref={sidePanelRef}
-                node={selectedNode}
-                level="epic"
-                projectId={projectId}
-                onClose={handleClosePanel}
-              />
-            )}
+            <GraphSidePanel
+              ref={sidePanelRef}
+              node={selectedNode}
+              level="epic"
+              projectId={projectId}
+              onClose={handleClosePanel}
+            />
           </div>
         </>
       )}

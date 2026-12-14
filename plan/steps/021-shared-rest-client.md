@@ -1,6 +1,6 @@
 # 021 — Shared Rust REST client
 
-Status: implemented on branch `v1/021-shared-rest-client` (PR pending). Requirements: API-01.
+Status: complete — merged in [#104](https://github.com/apkg-ai/shepherd/pull/104) as `d5985f3`. Requirements: API-01.
 
 ## Objective and prerequisites
 

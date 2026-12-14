@@ -1,6 +1,6 @@
 # 003 — Project and goal ownership
 
-Status: implemented on branch `v1-003-projects-and-goals` (PR pending). Requirements: HIER-01 HIER-02.
+Status: complete — merged in [#84](https://github.com/apkg-ai/shepherd/pull/84) as `7778657`. Requirements: HIER-01 HIER-02.
 
 ## Objective and prerequisites
 

@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use shepherd_core::commands::{CommandContext, IdentityPaths, Replay};
 use shepherd_core::model::{
-    Actor, ClaimInput, ClaimPhase, CommandId, EpicCreate, GoalCreate, ProjectCreate, ProjectId,
-    Task, TaskCreate, TestClock,
+    Actor, ClaimInput, ClaimPhase, CommandId, DocumentKind, EpicCreate, GoalCreate, ProjectCreate,
+    ProjectId, ReportInput, ReviewPolicy, SessionOutcome, Task, TaskCreate, TaskStatus, TestClock,
 };
 use shepherd_core::storage::maintenance::BackupManifest;
 use shepherd_core::storage::{
@@ -250,6 +250,76 @@ async fn backup_produces_no_wal_sidecars() {
 // Restore tests
 // ---------------------------------------------------------------------------
 
+/// Claim, document and report a new task through to done.
+async fn complete_a_task(store: &Store, f: &Fixture, seeded: &Seeded) -> Task {
+    f.clock.advance(chrono::TimeDelta::milliseconds(2));
+    let task = store
+        .create_task(
+            ctx(store, &seeded.owner),
+            seeded.project,
+            seeded.task.epic_id,
+            TaskCreate {
+                title: "finished task".into(),
+                type_key: "code".to_string(),
+                planning_required: Some(false),
+                work_review: Some(ReviewPolicy::None),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .value;
+    f.clock.advance(chrono::TimeDelta::milliseconds(2));
+    let grant = store
+        .claim_task(
+            CommandContext {
+                expected_revision: Some(task.revision.value()),
+                ..ctx(store, &seeded.owner)
+            },
+            seeded.project,
+            task.id,
+            ClaimInput {
+                phase: ClaimPhase::Execute,
+                submission_id: None,
+                ttl_seconds: None,
+            },
+            "finish-claim-hash",
+        )
+        .await
+        .unwrap()
+        .into_inner();
+    f.clock.advance(chrono::TimeDelta::milliseconds(2));
+    let work = testing::create_task_document(
+        store,
+        &seeded.owner,
+        seeded.project,
+        task.id,
+        DocumentKind::Finding,
+    )
+    .await;
+    f.clock.advance(chrono::TimeDelta::milliseconds(2));
+    store
+        .report_claim(
+            ctx(store, &seeded.owner),
+            seeded.project,
+            grant.claim.id,
+            &grant.lease_token,
+            ReportInput {
+                outcome: SessionOutcome::Succeeded,
+                summary: "finished".into(),
+                failure_reason: String::new(),
+                document_revision_ids: vec![work.latest_revision_id.as_uuid()],
+                links: serde_json::json!([]),
+            },
+            "finish-report-hash",
+        )
+        .await
+        .unwrap();
+    let done = store.get_task(&seeded.project, &task.id).await.unwrap();
+    assert_eq!(done.status, TaskStatus::Done);
+    done
+}
+
 #[tokio::test]
 async fn restore_preserves_completed_state_and_credentials() {
     let f = fixture().await;
@@ -293,7 +363,12 @@ async fn restore_preserves_completed_state_and_credentials() {
         Replay::Fresh(grant) => grant,
         Replay::Replayed(_) => panic!("first claim must be fresh"),
     };
+    let done = complete_a_task(&store, &f, &seeded).await;
     let events_before: i64 = sqlx::query_scalar("SELECT count(*) FROM events")
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+    let claims_before: i64 = sqlx::query_scalar("SELECT count(*) FROM claims")
         .fetch_one(store.pool())
         .await
         .unwrap();
@@ -315,6 +390,11 @@ async fn restore_preserves_completed_state_and_credentials() {
     let restored_key = std::fs::read(f.data_dir().join("replay-key")).unwrap();
     assert_eq!(restored_token, original_token);
     assert_eq!(restored_key, original_key);
+    for name in ["owner-token", "replay-key"] {
+        let path = f.data_dir().join(name);
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "restored {name} should be 0600");
+    }
 
     // The store opens on the restored data; ensure_owner must report the
     // persisted owner rather than bootstrapping a fresh identity.
@@ -339,6 +419,19 @@ async fn restore_preserves_completed_state_and_credentials() {
         .await
         .unwrap();
     assert_eq!(project_name, "backup-test");
+
+    let restored = store.get_task(&seeded.project, &done.id).await.unwrap();
+    assert_eq!(restored.status, TaskStatus::Done);
+    assert_eq!(restored.revision, done.revision);
+    assert_eq!(restored.attempt_count, 1);
+    let sessions: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM sessions WHERE task_id = ?1 AND outcome = 'succeeded'",
+    )
+    .bind(done.id.to_string())
+    .fetch_one(store.pool())
+    .await
+    .unwrap();
+    assert_eq!(sessions, 1, "the finished task's session must survive");
 
     // Retrying the claim command replays the original response: no new
     // claim row and no duplicate event.
@@ -365,7 +458,10 @@ async fn restore_preserves_completed_state_and_credentials() {
         .fetch_one(store.pool())
         .await
         .unwrap();
-    assert_eq!(claims, 1, "replay must not add a duplicate claim");
+    assert_eq!(
+        claims, claims_before,
+        "replay must not add a duplicate claim"
+    );
     let events_after: i64 = sqlx::query_scalar("SELECT count(*) FROM events")
         .fetch_one(store.pool())
         .await

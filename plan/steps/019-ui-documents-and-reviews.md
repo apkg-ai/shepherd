@@ -1,6 +1,6 @@
 # 019 — Document editor and review workflows
 
-Status: implemented on branch `v1/019-documents-and-reviews` (PR #118). Requirements: UI-01 CONTENT-01 REVIEW-02.
+Status: complete — merged in [#118](https://github.com/apkg-ai/shepherd/pull/118) as `718ed9f`. Requirements: UI-01 CONTENT-01 REVIEW-02.
 
 ## Objective and prerequisites
 

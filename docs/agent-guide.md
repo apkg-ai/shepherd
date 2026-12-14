@@ -10,7 +10,7 @@ Work only on a task you have claimed. An empty work list means wait. It never me
 - CLI: `export SHEPHERD_TOKEN_FILE=/path/to/your.token`. Add `--json` for JSON output. The daemon is at `http://127.0.0.1:7437` unless the owner tells you otherwise (`--url`).
 - MCP: the owner registers `shepherd-mcp --token-file /absolute/path/your.token` with your client. Tools are named `shepherd_` + the operation in snake_case. The MCP server keeps your leases, so you name a claim by its `claim_id` and never see a token.
 - Your identity comes from your credential, not from a name you give yourself. Planning, reviewing and executing can be separate agents, each with its own token.
-- Find your project with `shepherd api listProjects` or `shepherd_list_projects`. Building the tools and the CLI exit codes are covered in the [README](../README.md#agent-cli).
+- Find your project with `shepherd api listProjects` or `shepherd_list_projects`. Building the tools and the CLI exit codes are covered in [03 API](03-api.md#agent-cli).
 
 ## The work loop
 

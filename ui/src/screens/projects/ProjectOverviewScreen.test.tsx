@@ -1,13 +1,21 @@
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { makeProject, makeGoal } from "../../test/fixtures";
+import {
+  makeEpic,
+  makeGoal,
+  makeGraph,
+  makeGraphNode,
+  makePage,
+  makeProject,
+} from "../../test/fixtures";
 import {
   sessionHandler,
   projectHandler,
   goalListHandler,
   goalGraphHandler,
+  goalHandler,
   problemResponse,
 } from "../../test/msw";
 import { renderRoute } from "../../test/test-utils";
@@ -170,5 +178,49 @@ describe("ProjectOverviewScreen", () => {
       "href",
       "/projects/p1/knowledge",
     );
+  });
+  it("a project with two goals navigates to each goal and its own epics", async () => {
+    const user = userEvent.setup();
+    const goals = [
+      makeGoal({ id: "g1", project_id: "p1", title: "Combat system" }),
+      makeGoal({ id: "g2", project_id: "p1", title: "Economy" }),
+    ];
+    const epics = [
+      makeEpic({ id: "e1", project_id: "p1", goal_id: "g1", title: "Damage model" }),
+      makeEpic({ id: "e2", project_id: "p1", goal_id: "g2", title: "Trade routes" }),
+    ];
+    const ofGoal = (goalId: unknown) => epics.filter((epic) => epic.goal_id === goalId);
+    renderRoute("/projects/p1", {
+      handlers: [
+        ...baseHandlers,
+        goalListHandler(goals),
+        ...goals.map(goalHandler),
+        http.get("/api/v1/projects/:projectId/epics", ({ request }) =>
+          HttpResponse.json(makePage(ofGoal(new URL(request.url).searchParams.get("goal_id")))),
+        ),
+        http.get("*/api/v1/projects/:projectId/goals/:goalId/graph", ({ params }) =>
+          HttpResponse.json(
+            makeGraph({
+              nodes: ofGoal(params.goalId).map((epic) =>
+                makeGraphNode({ id: epic.id, title: epic.title }),
+              ),
+            }),
+          ),
+        ),
+      ],
+    });
+
+    for (const [goal, own, other] of [
+      ["Combat system", "Damage model", "Trade routes"],
+      ["Economy", "Trade routes", "Damage model"],
+    ]) {
+      await user.click(await screen.findByRole("button", { name: /Table view/ }));
+      await user.click(await screen.findByRole("link", { name: new RegExp(goal) }));
+      expect(await screen.findByRole("heading", { name: goal })).toBeInTheDocument();
+      await user.click(await screen.findByRole("button", { name: /List view/ }));
+      expect(await screen.findByRole("link", { name: new RegExp(own) })).toBeInTheDocument();
+      expect(screen.queryByText(other)).not.toBeInTheDocument();
+      await user.click(screen.getByRole("link", { name: "Space Game" }));
+    }
   });
 });

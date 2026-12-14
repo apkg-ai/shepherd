@@ -193,7 +193,7 @@ impl Store {
                 };
                 if !eligible {
                     if phase == ClaimPhase::Review {
-                        return Err(super::reviews::review_gate_error(&eligibility.reasons));
+                        return Err(super::reviews::review_refusal(&eligibility.reasons));
                     }
                     let reasons: Vec<&str> = eligibility
                         .reasons

@@ -1,6 +1,6 @@
 # 005 — Scoped dependencies and pure eligibility
 
-Status: complete (merged, PR #86). Requirements: DEP-01 FLOW-02.
+Status: complete — merged in [#86](https://github.com/apkg-ai/shepherd/pull/86) as `6d40d01`. Requirements: DEP-01 FLOW-02.
 
 ## Objective and prerequisites
 
@@ -59,12 +59,12 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Completion checklist
 
-- [ ] Referenced requirements and every acceptance sentence implemented.
-- [ ] Schemas, permissions, transitions and clients remain consistent.
-- [ ] Success and rejection behavior verified at the public boundary.
-- [ ] Required commands pass; material environmental limitation recorded accurately.
-- [ ] Temporary code and next-step dependencies documented.
-- [ ] Handoff below completed; next eligible step linked.
+- [x] Referenced requirements and every acceptance sentence implemented.
+- [x] Schemas, permissions, transitions and clients remain consistent.
+- [x] Success and rejection behavior verified at the public boundary.
+- [x] Required commands pass; material environmental limitation recorded accurately.
+- [x] Temporary code and next-step dependencies documented.
+- [x] Handoff below completed; next eligible step linked.
 
 ## Implementation handoff record
 

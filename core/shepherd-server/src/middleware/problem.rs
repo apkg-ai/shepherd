@@ -202,12 +202,9 @@ mod tests {
         assert_eq!(body_pointer("/query/limit"), "/query/limit");
     }
 
-    #[test]
-    fn problem_for_maps_every_domain_code_to_its_plan07_status() {
-        use shepherd_core::error::DomainError;
+    fn domain_cases() -> Vec<(DomainError, StatusCode)> {
         use shepherd_core::storage::StorageError;
-        let request_id = Uuid::nil();
-        let cases: Vec<(DomainError, StatusCode)> = vec![
+        vec![
             (DomainError::NotFound, StatusCode::NOT_FOUND),
             (DomainError::Unauthenticated, StatusCode::UNAUTHORIZED),
             (DomainError::Forbidden("x".into()), StatusCode::FORBIDDEN),
@@ -296,11 +293,21 @@ mod tests {
                 StatusCode::SERVICE_UNAVAILABLE,
             ),
             (
+                DomainError::Storage(StorageError::Sqlx(sqlx::Error::PoolTimedOut)),
+                StatusCode::SERVICE_UNAVAILABLE,
+            ),
+            (
                 DomainError::Storage(StorageError::Codec("boom".into())),
                 StatusCode::INTERNAL_SERVER_ERROR,
             ),
-        ];
-        for (err, expected) in cases {
+        ]
+    }
+
+    #[test]
+    fn problem_for_maps_every_domain_code_to_its_plan07_status() {
+        use shepherd_core::storage::StorageError;
+        let request_id = Uuid::nil();
+        for (err, expected) in domain_cases() {
             let (status, body) = problem_for(&err, request_id);
             assert_eq!(status, expected, "{}", err.code());
             assert_eq!(body.status, i32::from(expected.as_u16()), "{}", err.code());
@@ -313,5 +320,40 @@ mod tests {
             request_id,
         );
         assert_eq!(body.detail, "internal storage error");
+    }
+
+    #[test]
+    fn the_api_doc_lists_every_problem_code_under_its_status() {
+        let doc = include_str!("../../../../docs/03-api.md");
+        let mut documented: Vec<(u16, String)> = doc
+            .lines()
+            .filter_map(|line| {
+                let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+                let codes = cells.get(2).filter(|cell| cell.starts_with('`'))?;
+                let status: u16 = cells[1].parse().ok()?;
+                Some(
+                    codes
+                        .split(", ")
+                        .map(move |code| (status, code.trim_matches('`').to_string())),
+                )
+            })
+            .flatten()
+            .collect();
+        // Set by the request middleware and the import handler, not by a DomainError.
+        let transport = [
+            (400, "malformed_request"),
+            (408, "import_timeout"),
+            (413, "payload_too_large"),
+            (415, "unsupported_media_type"),
+        ];
+        let mut expected: Vec<(u16, String)> = domain_cases()
+            .iter()
+            .map(|(err, status)| (status.as_u16(), err.code().to_string()))
+            .chain(transport.map(|(status, code)| (status, code.to_string())))
+            .collect();
+        documented.sort();
+        expected.sort();
+        expected.dedup();
+        assert_eq!(documented, expected);
     }
 }

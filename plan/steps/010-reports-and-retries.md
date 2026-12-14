@@ -1,6 +1,6 @@
 # 010 — Atomic reports and failure recovery
 
-Status: implemented on branch `v1-010-reports-and-retries` (PR #92 pending). Requirements: DATA-01 CLAIM-01.
+Status: complete — merged in [#92](https://github.com/apkg-ai/shepherd/pull/92) as `60a10a6`. Requirements: DATA-01 CLAIM-01.
 
 ## Objective and prerequisites
 

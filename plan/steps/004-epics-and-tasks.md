@@ -1,6 +1,6 @@
 # 004 — Separate epic and task resources
 
-Status: implemented and merged (PR #85, squash commit f0722bb). Requirements: HIER-01 FLOW-01.
+Status: complete — merged in [#85](https://github.com/apkg-ai/shepherd/pull/85) as `f0722bb`. Requirements: HIER-01 FLOW-01.
 
 ## Objective and prerequisites
 
