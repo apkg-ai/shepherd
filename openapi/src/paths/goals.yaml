@@ -1,0 +1,172 @@
+/api/v1/projects/{project_id}/goals:
+  get:
+    operationId: listGoals
+    tags:
+      - goals
+    summary: List goals
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+      - $ref: ../parameters.yaml#/IncludeArchived
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageGoal"
+            example:
+              items: []
+  post:
+    operationId: createGoal
+    tags:
+      - goals
+    summary: Create goal
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Goal"
+            example:
+              $ref: ../examples/projects.yaml#/Goal
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/GoalCreate"
+          example:
+            title: Example
+/api/v1/projects/{project_id}/goals/{goal_id}:
+  get:
+    operationId: getGoal
+    tags:
+      - goals
+    summary: Get goal
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/GoalId
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Goal"
+            example:
+              $ref: ../examples/projects.yaml#/Goal
+        headers:
+          ETag:
+            description: Quoted resource revision for If-Match. Immutable document revisions have no edit operation.
+            schema:
+              type: string
+  patch:
+    operationId: updateGoal
+    tags:
+      - goals
+    summary: Update goal
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/GoalId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Goal"
+            example:
+              $ref: ../examples/projects.yaml#/Goal
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextPatch"
+          example: {}
+/api/v1/projects/{project_id}/goals/{goal_id}/archive:
+  post:
+    operationId: archiveGoal
+    tags:
+      - goals
+    summary: Archive goal
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/GoalId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Goal"
+            example:
+              id: 01994a00-0000-7000-8000-00000000000a
+              revision: 1
+              created_at: 2026-09-14T09:00:00Z
+              updated_at: 2026-09-14T09:00:00Z
+              project_id: 01994a00-0000-7000-8000-000000000001
+              title: Playable combat prototype
+              description: A standalone combat loop.
+              archived: true
+              epic_counts:
+                total: 4
+                done: 4
+                cancelled: 0
+                waived: 0
+              completed: false
+              archives:
+                - actor_id: 01994a00-0000-7000-8000-0000000000c8
+                  reason: Example
+                  created_at: 2026-09-14T09:00:00Z
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReasonInput"
+          example:
+            reason: Example
+/api/v1/projects/{project_id}/goals/{goal_id}/graph:
+  get:
+    operationId: getGoalGraph
+    tags:
+      - goals
+    summary: Get goal graph
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/GoalId
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Graph"
+            example:
+              $ref: ../examples/dependencies.yaml#/Graph

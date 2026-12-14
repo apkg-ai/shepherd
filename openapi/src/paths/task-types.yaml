@@ -1,0 +1,81 @@
+/api/v1/projects/{project_id}/task-types:
+  get:
+    operationId: listTaskTypes
+    tags:
+      - task-types
+    summary: List task types
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+      - $ref: ../parameters.yaml#/IncludeArchived
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageTaskType"
+            example:
+              items: []
+  post:
+    operationId: createTaskType
+    tags:
+      - task-types
+    summary: Create task type
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskType"
+            example:
+              $ref: ../examples/tasks.yaml#/TaskType
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TaskTypeCreate"
+          example:
+            key: code
+            label: Example
+/api/v1/projects/{project_id}/task-types/{type_id}:
+  patch:
+    operationId: updateTaskType
+    tags:
+      - task-types
+    summary: Update task type
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/TypeId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskType"
+            example:
+              $ref: ../examples/tasks.yaml#/TaskType
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TaskTypePatch"
+          example: {}

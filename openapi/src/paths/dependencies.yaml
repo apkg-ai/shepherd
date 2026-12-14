@@ -1,0 +1,99 @@
+/api/v1/projects/{project_id}/dependencies:
+  get:
+    operationId: listDependencies
+    tags:
+      - dependencies
+    summary: List dependencies
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - epic
+            - task
+        description: level
+      - name: scope_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+          minLength: 36
+          maxLength: 36
+        description: scope id
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageDependency"
+            example:
+              items: []
+  post:
+    operationId: createDependency
+    tags:
+      - dependencies
+    summary: Create dependency
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: writer
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Dependency"
+            example:
+              id: 01994a00-0000-7000-8000-000000000032
+              revision: 1
+              created_at: 2026-09-14T09:00:00Z
+              updated_at: 2026-09-14T09:00:00Z
+              project_id: 01994a00-0000-7000-8000-000000000001
+              level: epic
+              dependent_id: 01994a00-0000-7000-8000-000000000015
+              prerequisite_id: 01994a00-0000-7000-8000-000000000014
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/DependencyCreate"
+          example:
+            level: epic
+            dependent_id: 01994a00-0000-7000-8000-000000000015
+            prerequisite_id: 01994a00-0000-7000-8000-000000000014
+/api/v1/projects/{project_id}/dependencies/{dependency_id}:
+  delete:
+    operationId: deleteDependency
+    tags:
+      - dependencies
+    summary: Delete dependency
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/DependencyId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Ack"
+            example:
+              ok: false

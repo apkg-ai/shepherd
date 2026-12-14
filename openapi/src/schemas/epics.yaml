@@ -1,0 +1,118 @@
+Epic:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    revision:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: Revision. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+    created_at:
+      type: string
+      format: date-time
+      description: Created at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    updated_at:
+      type: string
+      format: date-time
+      description: Updated at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    project_id:
+      type: string
+      format: uuid
+      description: Project id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    goal_id:
+      type: string
+      format: uuid
+      description: Goal id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    title:
+      type: string
+      maxLength: 200
+      description: Title. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    description:
+      type: string
+      maxLength: 10000
+      description: Description. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    status:
+      $ref: "#/components/schemas/EntityStatus"
+    archived:
+      type: boolean
+      description: Archived. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    blocks:
+      type: array
+      items:
+        $ref: "#/components/schemas/Block"
+      maxItems: 1
+      description: Blocks. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    eligibility:
+      $ref: "#/components/schemas/Eligibility"
+    task_counts:
+      $ref: "#/components/schemas/Counts"
+    cancellations:
+      type: array
+      items:
+        $ref: "#/components/schemas/LifecycleRecord"
+      maxItems: 1
+      description: Cancellations. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    archives:
+      type: array
+      items:
+        $ref: "#/components/schemas/LifecycleRecord"
+      maxItems: 1
+      description: Archives. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - id
+    - revision
+    - created_at
+    - updated_at
+    - project_id
+    - goal_id
+    - title
+    - description
+    - status
+    - archived
+    - blocks
+    - eligibility
+    - task_counts
+    - cancellations
+    - archives
+  description: Epic contract; see the domain and workflow specifications for invariants.
+EpicCreate:
+  type: object
+  additionalProperties: false
+  properties:
+    goal_id:
+      type: string
+      format: uuid
+      description: Goal id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    title:
+      type: string
+      maxLength: 200
+      minLength: 1
+      description: Title. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    description:
+      type: string
+      maxLength: 10000
+      description: Description. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required:
+    - goal_id
+    - title
+  description: EpicCreate contract; see the domain and workflow specifications for invariants.

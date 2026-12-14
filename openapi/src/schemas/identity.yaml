@@ -1,0 +1,58 @@
+AgentToken:
+  type: object
+  additionalProperties: false
+  properties:
+    actor:
+      $ref: "#/components/schemas/Actor"
+    token:
+      type: string
+      maxLength: 100
+      description: Token. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required:
+    - actor
+    - token
+  description: AgentToken contract; see the domain and workflow specifications for invariants.
+BrowserSession:
+  type: object
+  additionalProperties: false
+  properties:
+    actor:
+      $ref: "#/components/schemas/Actor"
+    csrf_token:
+      type: string
+      maxLength: 100
+      description: Csrf token. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    expires_at:
+      type: string
+      format: date-time
+      description: Expires at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+  required:
+    - actor
+    - csrf_token
+    - expires_at
+  description: BrowserSession contract; see the domain and workflow specifications for invariants.
+AgentCreate:
+  type: object
+  additionalProperties: false
+  properties:
+    label:
+      type: string
+      maxLength: 100
+      minLength: 1
+      description: Label. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required:
+    - label
+  description: AgentCreate contract; see the domain and workflow specifications for invariants.
+SessionLogin:
+  type: object
+  additionalProperties: false
+  properties:
+    owner_token:
+      type: string
+      maxLength: 100
+      description: Owner token. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required:
+    - owner_token
+  description: SessionLogin contract; see the domain and workflow specifications for invariants.

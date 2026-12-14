@@ -1,0 +1,369 @@
+Claim:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    task_id:
+      type: string
+      format: uuid
+      description: Task id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    actor_id:
+      type: string
+      format: uuid
+      description: Actor id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    phase:
+      type: string
+      enum:
+        - plan
+        - execute
+        - review
+      description: Phase. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    submission_ids:
+      type: array
+      items:
+        type: string
+        format: uuid
+        minLength: 36
+        maxLength: 36
+      maxItems: 1
+      description: Submission ids. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    acquired_at:
+      type: string
+      format: date-time
+      description: Acquired at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    expires_at:
+      type: string
+      format: date-time
+      description: Expires at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    status:
+      type: string
+      enum:
+        - active
+        - released
+        - expired
+        - revoked
+        - reported
+      description: Status. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    task_revision:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: Task revision. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+    plan_revision_ids:
+      type: array
+      items:
+        type: string
+        format: uuid
+        minLength: 36
+        maxLength: 36
+      maxItems: 1
+      description: Plan revision ids. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - id
+    - task_id
+    - actor_id
+    - phase
+    - submission_ids
+    - acquired_at
+    - expires_at
+    - status
+    - task_revision
+    - plan_revision_ids
+  description: Claim contract; see the domain and workflow specifications for invariants.
+ClaimGrant:
+  type: object
+  additionalProperties: false
+  properties:
+    claim:
+      $ref: "#/components/schemas/Claim"
+    lease_token:
+      type: string
+      maxLength: 100
+      description: Lease token. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    context:
+      $ref: "#/components/schemas/ContextBundle"
+  required:
+    - claim
+    - lease_token
+    - context
+  description: ClaimGrant contract; see the domain and workflow specifications for invariants.
+Session:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    task_id:
+      type: string
+      format: uuid
+      description: Task id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    claim_id:
+      type: string
+      format: uuid
+      description: Claim id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    actor_id:
+      type: string
+      format: uuid
+      description: Actor id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    phase:
+      type: string
+      enum:
+        - plan
+        - execute
+      description: Phase. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    started_at:
+      type: string
+      format: date-time
+      description: Started at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    ended_at:
+      type: string
+      format: date-time
+      description: Ended at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    outcome:
+      type: string
+      enum:
+        - succeeded
+        - failed
+      description: Outcome. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    summary:
+      type: string
+      maxLength: 10000
+      description: Summary. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    failure_reason:
+      type: string
+      maxLength: 2000
+      description: Failure reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    document_revision_ids:
+      type: array
+      items:
+        type: string
+        format: uuid
+        minLength: 36
+        maxLength: 36
+      maxItems: 50
+      description: Document revision ids. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    links:
+      type: array
+      items:
+        type: string
+        format: uri
+        maxLength: 2048
+      maxItems: 50
+      description: Links. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - id
+    - task_id
+    - claim_id
+    - actor_id
+    - phase
+    - started_at
+    - ended_at
+    - outcome
+    - summary
+    - failure_reason
+    - document_revision_ids
+    - links
+  description: Session contract; see the domain and workflow specifications for invariants.
+ContextBundle:
+  type: object
+  additionalProperties: false
+  properties:
+    task:
+      $ref: "#/components/schemas/Task"
+    epic:
+      $ref: "#/components/schemas/Epic"
+    goal:
+      $ref: "#/components/schemas/Goal"
+    project:
+      $ref: "#/components/schemas/Project"
+    selected_plan:
+      type: array
+      items:
+        $ref: "#/components/schemas/DocumentRevision"
+      maxItems: 1
+      description: Selected plan. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    documents:
+      type: array
+      items:
+        $ref: "#/components/schemas/DocumentRevision"
+      maxItems: 100
+      description: Documents. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    submissions:
+      type: array
+      items:
+        $ref: "#/components/schemas/Submission"
+      maxItems: 20
+      description: Submissions. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    reviews:
+      type: array
+      items:
+        $ref: "#/components/schemas/Review"
+      maxItems: 20
+      description: Reviews. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    sessions:
+      type: array
+      items:
+        $ref: "#/components/schemas/Session"
+      maxItems: 20
+      description: Sessions. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    dependencies:
+      type: array
+      items:
+        $ref: "#/components/schemas/Dependency"
+      maxItems: 2000
+      description: Dependencies. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    sibling_claims:
+      type: array
+      items:
+        $ref: "#/components/schemas/Claim"
+      maxItems: 100
+      description: Sibling claims. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    truncated:
+      type: boolean
+      description: Truncated. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    continuation_paths:
+      type: array
+      items:
+        type: string
+        maxLength: 500
+      maxItems: 20
+      description: Continuation paths. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - task
+    - epic
+    - goal
+    - project
+    - selected_plan
+    - documents
+    - submissions
+    - reviews
+    - sessions
+    - dependencies
+    - sibling_claims
+    - truncated
+    - continuation_paths
+  description: ContextBundle contract; see the domain and workflow specifications for invariants.
+ClaimInput:
+  type: object
+  additionalProperties: false
+  properties:
+    phase:
+      type: string
+      enum:
+        - plan
+        - execute
+        - review
+      description: Phase. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    submission_id:
+      type: string
+      format: uuid
+      description: Submission id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    ttl_seconds:
+      type: integer
+      minimum: 30
+      maximum: 900
+      default: 300
+      description: Ttl seconds. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+  required:
+    - phase
+  description: ClaimInput contract; see the domain and workflow specifications for invariants.
+RenewInput:
+  type: object
+  additionalProperties: false
+  properties:
+    ttl_seconds:
+      type: integer
+      minimum: 30
+      maximum: 900
+      default: 300
+      description: Ttl seconds. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+  required: []
+  description: RenewInput contract; see the domain and workflow specifications for invariants.
+ReportInput:
+  type: object
+  additionalProperties: false
+  properties:
+    outcome:
+      type: string
+      enum:
+        - succeeded
+        - failed
+      description: Outcome. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    summary:
+      type: string
+      maxLength: 10000
+      minLength: 1
+      description: Summary. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    failure_reason:
+      type: string
+      maxLength: 2000
+      description: Failure reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    document_revision_ids:
+      type: array
+      items:
+        type: string
+        format: uuid
+        minLength: 36
+        maxLength: 36
+      maxItems: 50
+      description: Document revision ids. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    links:
+      type: array
+      items:
+        type: string
+        format: uri
+        maxLength: 2048
+      maxItems: 50
+      description: Links. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - outcome
+    - summary
+    - document_revision_ids
+    - links
+  description: ReportInput contract; see the domain and workflow specifications for invariants.

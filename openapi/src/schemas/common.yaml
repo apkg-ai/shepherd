@@ -1,0 +1,307 @@
+EntityStatus:
+  type: string
+  enum:
+    - proposed
+    - open
+    - active
+    - done
+    - cancelled
+  description: EntityStatus contract; see the domain and workflow specifications for invariants.
+TaskPhase:
+  type: string
+  enum:
+    - planning
+    - plan_review
+    - execution
+    - work_review
+    - complete
+  description: TaskPhase contract; see the domain and workflow specifications for invariants.
+ReviewPolicy:
+  type: string
+  enum:
+    - human
+    - agent
+    - none
+  description: ReviewPolicy contract; see the domain and workflow specifications for invariants.
+Actor:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    kind:
+      type: string
+      enum:
+        - human
+        - agent
+      description: Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    label:
+      type: string
+      maxLength: 100
+      description: Label. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    revoked:
+      type: boolean
+      description: Revoked. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required:
+    - id
+    - kind
+    - label
+    - revoked
+  description: Actor contract; see the domain and workflow specifications for invariants.
+Block:
+  type: object
+  additionalProperties: false
+  properties:
+    actor_id:
+      type: string
+      format: uuid
+      description: Actor id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    reason:
+      type: string
+      maxLength: 2000
+      minLength: 1
+      description: Reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    created_at:
+      type: string
+      format: date-time
+      description: Created at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+  required:
+    - actor_id
+    - reason
+    - created_at
+  description: Block contract; see the domain and workflow specifications for invariants.
+GateReason:
+  type: object
+  additionalProperties: false
+  properties:
+    code:
+      type: string
+      enum:
+        - proposal_required
+        - epic_proposal_required
+        - explicit_block
+        - epic_block
+        - epic_prerequisite
+        - task_prerequisite
+        - plan_required
+        - plan_review_required
+        - work_review_required
+        - claimed
+        - terminal
+        - archived
+        - wrong_phase
+        - reviewer_policy
+        - producer_cannot_review
+      description: Code. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    resource_id:
+      type: string
+      format: uuid
+      description: Resource id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    message:
+      type: string
+      maxLength: 500
+      description: Message. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required:
+    - code
+    - resource_id
+    - message
+  description: GateReason contract; see the domain and workflow specifications for invariants.
+Eligibility:
+  type: object
+  additionalProperties: false
+  properties:
+    can_plan:
+      type: boolean
+      description: Can plan. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    can_execute:
+      type: boolean
+      description: Can execute. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    can_review:
+      type: boolean
+      description: Can review. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    reasons:
+      type: array
+      items:
+        $ref: "#/components/schemas/GateReason"
+      maxItems: 1000
+      description: Reasons. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    allowed_actions:
+      type: array
+      items:
+        type: string
+        maxLength: 80
+      maxItems: 40
+      description: Allowed actions. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - can_plan
+    - can_execute
+    - can_review
+    - reasons
+    - allowed_actions
+  description: Eligibility contract; see the domain and workflow specifications for invariants.
+Counts:
+  type: object
+  additionalProperties: false
+  properties:
+    total:
+      type: integer
+      minimum: 0
+      maximum: 2147483647
+      description: Total. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+    done:
+      type: integer
+      minimum: 0
+      maximum: 2147483647
+      description: Done. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+    cancelled:
+      type: integer
+      minimum: 0
+      maximum: 2147483647
+      description: Cancelled. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+    waived:
+      type: integer
+      minimum: 0
+      maximum: 2147483647
+      description: Waived. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+  required:
+    - total
+    - done
+    - cancelled
+    - waived
+  description: Counts contract; see the domain and workflow specifications for invariants.
+Waiver:
+  type: object
+  additionalProperties: false
+  properties:
+    actor_id:
+      type: string
+      format: uuid
+      description: Actor id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    reason:
+      type: string
+      maxLength: 2000
+      minLength: 1
+      description: Reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    created_at:
+      type: string
+      format: date-time
+      description: Created at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+  required:
+    - actor_id
+    - reason
+    - created_at
+  description: Waiver contract; see the domain and workflow specifications for invariants.
+Health:
+  type: object
+  additionalProperties: false
+  properties:
+    status:
+      type: string
+      enum:
+        - pass
+        - fail
+      description: Status. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    version:
+      type: string
+      maxLength: 40
+      description: Version. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    schema_version:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: Schema version. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+  required:
+    - status
+    - version
+    - schema_version
+  description: Health contract; see the domain and workflow specifications for invariants.
+Ack:
+  type: object
+  additionalProperties: false
+  properties:
+    ok:
+      type: boolean
+      description: Ok. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required:
+    - ok
+  description: Ack contract; see the domain and workflow specifications for invariants.
+ReasonInput:
+  type: object
+  additionalProperties: false
+  properties:
+    reason:
+      type: string
+      maxLength: 2000
+      minLength: 1
+      description: Reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required:
+    - reason
+  description: ReasonInput contract; see the domain and workflow specifications for invariants.
+EmptyInput:
+  type: object
+  additionalProperties: false
+  properties: {}
+  required: []
+  description: EmptyInput contract; see the domain and workflow specifications for invariants.
+TextPatch:
+  type: object
+  additionalProperties: false
+  properties:
+    title:
+      type: string
+      maxLength: 200
+      minLength: 1
+      description: Title. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    description:
+      type: string
+      maxLength: 10000
+      description: Description. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required: []
+  description: TextPatch contract; see the domain and workflow specifications for invariants.
+LifecycleRecord:
+  type: object
+  additionalProperties: false
+  properties:
+    actor_id:
+      type: string
+      format: uuid
+      description: Actor id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      description: Reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    created_at:
+      type: string
+      format: date-time
+      description: Created at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+  required:
+    - actor_id
+    - reason
+    - created_at
+  description: LifecycleRecord contract; see the domain and workflow specifications for invariants.

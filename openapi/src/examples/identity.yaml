@@ -1,0 +1,8 @@
+BrowserSession:
+  actor:
+    id: 01994a00-0000-7000-8000-000000000001
+    kind: human
+    label: Example
+    revoked: false
+  csrf_token: Example
+  expires_at: 2026-09-14T09:00:00Z

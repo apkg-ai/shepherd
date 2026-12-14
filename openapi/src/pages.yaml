@@ -1,0 +1,35 @@
+# One paginated list schema per item type; {item} is replaced by the item schema's name.
+name: Page{item}
+items:
+  - Project
+  - Goal
+  - Epic
+  - Task
+  - TaskType
+  - Dependency
+  - Claim
+  - Document
+  - DocumentRevision
+  - Submission
+  - Review
+  - Session
+  - Actor
+  - Event
+template:
+  type: object
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/components/schemas/{item}"
+      maxItems: 200
+      description: Items. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    next_cursor:
+      type: string
+      maxLength: 1000
+      description: Next cursor. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required:
+    - items
+  description: Page{item} contract; see the domain and workflow specifications for invariants.

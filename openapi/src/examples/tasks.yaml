@@ -1,0 +1,39 @@
+Task:
+  id: 01994a00-0000-7000-8000-00000000001e
+  revision: 1
+  created_at: 2026-09-14T09:00:00Z
+  updated_at: 2026-09-14T09:00:00Z
+  project_id: 01994a00-0000-7000-8000-000000000001
+  epic_id: 01994a00-0000-7000-8000-000000000014
+  title: Research combat rules
+  description: Complete the named unit and record evidence.
+  type_key: research
+  status: open
+  phase: execution
+  planning_required: false
+  plan_review: human
+  work_review: none
+  selected_plan_revision_ids: []
+  accepted_plan_submission_ids: []
+  archived: false
+  blocks: []
+  waivers: []
+  attempt_count: 0
+  eligibility:
+    can_plan: false
+    can_execute: true
+    can_review: false
+    reasons: []
+    allowed_actions: []
+  archives: []
+  cancellations: []
+TaskType:
+  id: 01994a00-0000-7000-8000-000000000001
+  revision: 1
+  created_at: 2026-09-14T09:00:00Z
+  updated_at: 2026-09-14T09:00:00Z
+  project_id: 01994a00-0000-7000-8000-000000000001
+  key: code
+  label: Example
+  archived: false
+  builtin: false

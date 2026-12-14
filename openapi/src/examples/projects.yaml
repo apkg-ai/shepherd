@@ -1,0 +1,35 @@
+Project:
+  id: 01994a00-0000-7000-8000-000000000001
+  revision: 1
+  created_at: 2026-09-14T09:00:00Z
+  updated_at: 2026-09-14T09:00:00Z
+  name: Space Game
+  description: Build independent combat and colony prototypes.
+  settings:
+    proposal_gate: true
+    planning_required: false
+    plan_review: human
+    work_review: human
+  archived: false
+  epic_counts:
+    total: 6
+    done: 0
+    cancelled: 0
+    waived: 0
+  archives: []
+Goal:
+  id: 01994a00-0000-7000-8000-00000000000a
+  revision: 1
+  created_at: 2026-09-14T09:00:00Z
+  updated_at: 2026-09-14T09:00:00Z
+  project_id: 01994a00-0000-7000-8000-000000000001
+  title: Playable combat prototype
+  description: A standalone combat loop.
+  archived: false
+  epic_counts:
+    total: 4
+    done: 0
+    cancelled: 0
+    waived: 0
+  completed: false
+  archives: []

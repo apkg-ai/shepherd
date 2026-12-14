@@ -1,0 +1,238 @@
+/api/v1/projects/{project_id}/documents:
+  get:
+    operationId: listDocuments
+    tags:
+      - documents
+    summary: List documents
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+      - name: owner_kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - project
+            - epic
+            - task
+        description: owner kind
+      - name: owner_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+          minLength: 36
+          maxLength: 36
+        description: owner id
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - brief
+            - plan
+            - finding
+            - handoff
+            - note
+            - decision
+        description: kind
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageDocument"
+            example:
+              items: []
+  post:
+    operationId: createDocument
+    tags:
+      - documents
+    summary: Create document
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: writer
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Document"
+            example:
+              id: 01994a00-0000-7000-8000-000000000190
+              revision: 1
+              created_at: 2026-09-14T09:00:00Z
+              updated_at: 2026-09-14T09:00:00Z
+              project_id: 01994a00-0000-7000-8000-000000000001
+              owner_kind: task
+              owner_id: 01994a00-0000-7000-8000-000000000020
+              kind: plan
+              title: Targeting plan
+              latest_revision_id: 01994a00-0000-7000-8000-000000000191
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/DocumentCreate"
+          example:
+            owner_kind: task
+            owner_id: 01994a00-0000-7000-8000-000000000020
+            kind: plan
+            title: Targeting plan
+            body: Choose nearest valid target. Test empty and tied candidate sets.
+            links: []
+/api/v1/projects/{project_id}/documents/{document_id}:
+  get:
+    operationId: getDocument
+    tags:
+      - documents
+    summary: Get document
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/DocumentId
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Document"
+            example:
+              id: 01994a00-0000-7000-8000-000000000001
+              revision: 1
+              created_at: 2026-09-14T09:00:00Z
+              updated_at: 2026-09-14T09:00:00Z
+              project_id: 01994a00-0000-7000-8000-000000000001
+              owner_kind: project
+              owner_id: 01994a00-0000-7000-8000-000000000001
+              kind: brief
+              title: Example
+              latest_revision_id: 01994a00-0000-7000-8000-000000000001
+        headers:
+          ETag:
+            description: Quoted resource revision for If-Match. Immutable document revisions have no edit operation.
+            schema:
+              type: string
+/api/v1/projects/{project_id}/documents/{document_id}/revisions:
+  get:
+    operationId: listDocumentRevisions
+    tags:
+      - documents
+    summary: List document revisions
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/DocumentId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageDocumentRevision"
+            example:
+              items: []
+  post:
+    operationId: createDocumentRevision
+    tags:
+      - documents
+    summary: Create document revision
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: writer
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/DocumentId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentRevision"
+            example:
+              $ref: ../examples/documents.yaml#/DocumentRevision
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/RevisionCreate"
+          example:
+            body: Example
+            links: []
+/api/v1/projects/{project_id}/document-revisions/{revision_id}:
+  get:
+    operationId: getDocumentRevision
+    tags:
+      - documents
+    summary: Get document revision
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/RevisionId
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentRevision"
+            example:
+              $ref: ../examples/documents.yaml#/DocumentRevision
+        headers:
+          ETag:
+            description: Quoted resource revision for If-Match. Immutable document revisions have no edit operation.
+            schema:
+              type: string
+/api/v1/projects/{project_id}/tasks/{task_id}/plan:
+  post:
+    operationId: selectTaskPlan
+    tags:
+      - documents
+    summary: Select task plan
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: writer
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/TaskId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Task"
+            example:
+              $ref: ../examples/tasks.yaml#/Task
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SelectPlanInput"
+          example:
+            document_revision_id: 01994a00-0000-7000-8000-000000000001

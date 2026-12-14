@@ -1,0 +1,86 @@
+# Unified problem responses. Operations declare only their success and operation-specific statuses;
+# the bundler adds each rule's statuses: every to all operations, writes to non-GET ones, if_match to those taking If-Match.
+schemas:
+  Problem:
+    type: object
+    additionalProperties: false
+    properties:
+      type:
+        type: string
+        maxLength: 200
+        description: Type. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      title:
+        type: string
+        maxLength: 200
+        description: Title. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      status:
+        type: integer
+        minimum: 400
+        maximum: 599
+        description: Status. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+        format: int32
+      code:
+        type: string
+        maxLength: 80
+        description: Code. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      detail:
+        type: string
+        maxLength: 2000
+        description: Detail. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      request_id:
+        type: string
+        format: uuid
+        description: Request id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+        minLength: 36
+        maxLength: 36
+      errors:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          properties:
+            field:
+              type: string
+              maxLength: 200
+              description: Field. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+            message:
+              type: string
+              maxLength: 500
+              description: Message. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+          required:
+            - field
+            - message
+        maxItems: 16
+        description: Errors. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+        minItems: 0
+    required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      - request_id
+    description: Problem contract; see the domain and workflow specifications for invariants.
+response:
+  content:
+    application/problem+json:
+      schema:
+        $ref: "#/components/schemas/Problem"
+rules:
+  every:
+    400: Malformed request
+    401: Authentication required
+    403: Forbidden
+    404: Resource not found
+    409: Workflow or idempotency conflict
+    413: Body too large
+    422: Validation failed
+    500: Unexpected failure
+    503: Database unavailable
+  writes:
+    415: Unsupported media type
+    428: Required command header missing
+  if_match:
+    412: Stale resource revision
+# Status order in the bundle, kept from the published contract; a new status needs a place here.
+order: [400, 401, 403, 408, 404, 409, 412, 413, 422, 428, 500, 503, 415, 507]

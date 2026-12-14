@@ -1,0 +1,248 @@
+/api/v1/projects/{project_id}/tasks/{task_id}/claims:
+  post:
+    operationId: claimTask
+    tags:
+      - claims
+    summary: Claim task
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: worker
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/TaskId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimGrant"
+            example:
+              claim:
+                id: 01994a00-0000-7000-8000-00000000012c
+                task_id: 01994a00-0000-7000-8000-000000000020
+                actor_id: 01994a00-0000-7000-8000-0000000000c9
+                phase: plan
+                submission_ids: []
+                acquired_at: 2026-09-14T09:00:00Z
+                expires_at: 2026-09-14T09:05:00Z
+                status: active
+                task_revision: 2
+                plan_revision_ids: []
+              lease_token: Example
+              context:
+                task:
+                  id: 01994a00-0000-7000-8000-000000000020
+                  revision: 2
+                  created_at: 2026-09-14T09:00:00Z
+                  updated_at: 2026-09-14T09:00:00Z
+                  project_id: 01994a00-0000-7000-8000-000000000001
+                  epic_id: 01994a00-0000-7000-8000-000000000015
+                  title: Implement targeting
+                  description: Complete the named unit and record evidence.
+                  type_key: code
+                  status: active
+                  phase: planning
+                  planning_required: true
+                  plan_review: agent
+                  work_review: human
+                  selected_plan_revision_ids: []
+                  accepted_plan_submission_ids: []
+                  archived: false
+                  blocks: []
+                  waivers: []
+                  attempt_count: 0
+                  eligibility:
+                    can_plan: true
+                    can_execute: false
+                    can_review: false
+                    reasons: []
+                    allowed_actions: []
+                  archives: []
+                  cancellations: []
+                epic:
+                  id: 01994a00-0000-7000-8000-000000000015
+                  revision: 1
+                  created_at: 2026-09-14T09:00:00Z
+                  updated_at: 2026-09-14T09:00:00Z
+                  project_id: 01994a00-0000-7000-8000-000000000001
+                  goal_id: 01994a00-0000-7000-8000-00000000000a
+                  title: Targeting
+                  description: ""
+                  status: open
+                  archived: false
+                  blocks: []
+                  eligibility:
+                    can_plan: true
+                    can_execute: false
+                    can_review: false
+                    reasons: []
+                    allowed_actions: []
+                  task_counts:
+                    total: 1
+                    done: 0
+                    cancelled: 0
+                    waived: 0
+                  archives: []
+                  cancellations: []
+                goal:
+                  id: 01994a00-0000-7000-8000-00000000000a
+                  revision: 1
+                  created_at: 2026-09-14T09:00:00Z
+                  updated_at: 2026-09-14T09:00:00Z
+                  project_id: 01994a00-0000-7000-8000-000000000001
+                  title: Playable combat prototype
+                  description: A standalone combat loop.
+                  archived: false
+                  epic_counts:
+                    total: 4
+                    done: 0
+                    cancelled: 0
+                    waived: 0
+                  completed: false
+                  archives: []
+                project:
+                  id: 01994a00-0000-7000-8000-000000000001
+                  revision: 1
+                  created_at: 2026-09-14T09:00:00Z
+                  updated_at: 2026-09-14T09:00:00Z
+                  name: Space Game
+                  description: Build independent combat and colony prototypes.
+                  settings:
+                    proposal_gate: true
+                    planning_required: false
+                    plan_review: human
+                    work_review: human
+                  archived: false
+                  epic_counts:
+                    total: 6
+                    done: 0
+                    cancelled: 0
+                    waived: 0
+                  archives: []
+                selected_plan: []
+                documents: []
+                submissions: []
+                reviews: []
+                sessions: []
+                dependencies: []
+                sibling_claims: []
+                truncated: false
+                continuation_paths: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ClaimInput"
+          example:
+            phase: plan
+            ttl_seconds: 300
+/api/v1/projects/{project_id}/claims:
+  get:
+    operationId: listClaims
+    tags:
+      - claims
+    summary: List claims
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+      - $ref: ../parameters.yaml#/TaskIdFilter
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: active
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageClaim"
+            example:
+              items: []
+/api/v1/projects/{project_id}/claims/{claim_id}/renew:
+  post:
+    operationId: renewClaim
+    tags:
+      - claims
+    summary: Renew claim
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: claimant
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/ClaimId
+      - $ref: ../parameters.yaml#/LeaseToken
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Claim"
+            example:
+              id: 01994a00-0000-7000-8000-000000000001
+              task_id: 01994a00-0000-7000-8000-000000000001
+              actor_id: 01994a00-0000-7000-8000-000000000001
+              phase: plan
+              submission_ids: []
+              acquired_at: 2026-09-14T09:00:00Z
+              expires_at: 2026-09-14T09:05:00Z
+              status: active
+              task_revision: 1
+              plan_revision_ids: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/RenewInput"
+          example: {}
+/api/v1/projects/{project_id}/claims/{claim_id}/release:
+  post:
+    operationId: releaseClaim
+    tags:
+      - claims
+    summary: Release claim
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: claimant
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/ClaimId
+      - $ref: ../parameters.yaml#/LeaseToken
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Claim"
+            example:
+              id: 01994a00-0000-7000-8000-000000000001
+              task_id: 01994a00-0000-7000-8000-000000000001
+              actor_id: 01994a00-0000-7000-8000-000000000001
+              phase: plan
+              submission_ids: []
+              acquired_at: 2026-09-14T09:00:00Z
+              expires_at: 2026-09-14T09:00:00Z
+              status: released
+              task_revision: 1
+              plan_revision_ids: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/EmptyInput"
+          example: {}
