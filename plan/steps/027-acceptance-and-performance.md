@@ -1,6 +1,6 @@
 # 027 — Cross-interface and performance acceptance
 
-Status: implemented in [#131](https://github.com/apkg-ai/shepherd/pull/131); the performance budget is proven by that PR's [Performance run 49240399926](https://github.com/apkg-ai/shepherd/actions/runs/49240399926). Requirements: API-01 OPS-01 DATA-01.
+Status: implemented in [#131](https://github.com/apkg-ai/shepherd/pull/131); the performance budget is proven by that PR's [Performance run 49243851957](https://github.com/apkg-ai/shepherd/actions/runs/49243851957). Requirements: API-01 OPS-01 DATA-01.
 
 ## Objective and prerequisites
 
@@ -121,7 +121,7 @@ Cross-adapter parity: one table in `testing::parity` (stale revision, wrong acto
 | A19 | OPS-01 DATA-01 | `export::export_reads_one_snapshot_while_commands_write`, `import_invalid::invalid_imports_are_rejected_and_create_nothing`, `import_transform::imported_actors_are_revoked_and_cannot_authenticate_or_claim` (`v1_export_import`); `restore_preserves_completed_state_and_credentials` (`v1_portability`); `recovery::a_full_restore_keeps_credentials_and_streams_ask_clients_to_resync` |
 | A20 | OPS-01 | `sigterm_drains_the_in_flight_command_and_releases_the_lock`, `missing_owner_token_fails_loud_and_reissue_recovers`, `second_daemon_is_refused_by_the_advisory_lock` (`boot`); `doctor_fails_with_the_broken_row_and_what_to_do` (`doctor`); `recovery::a_kill_during_reports_leaves_each_whole_or_absent_and_retries_apply_once` |
 | A21 | OPS-01 | [Release run 49134012556](https://github.com/apkg-ai/shepherd/actions/runs/49134012556) (step 026) |
-| A22 | OPS-01 | `scripts/performance-v1.sh` (`tests/performance-v1.ts`, `ui/e2e/graph-scale.spec.ts`); [Performance run 49240399926](https://github.com/apkg-ai/shepherd/actions/runs/49240399926) |
+| A22 | OPS-01 | `scripts/performance-v1.sh` (`tests/performance-v1.ts`, `ui/e2e/graph-scale.spec.ts`); [Performance run 49243851957](https://github.com/apkg-ai/shepherd/actions/runs/49243851957) |
 
 Local results (Debian 13 x86_64, i7-7700K 8 CPUs, 62.5 GiB, NVMe; Node 26.13.0, Rust 1.100.1):
 
@@ -147,19 +147,19 @@ Performance, local and not the reference runner (`scripts/performance-v1.sh`, re
 - Before the log queue (commit `4b6c518`), the same run measured listWork p95 54.6 ms, listTasks 36.9 ms and listHistory 27.5 ms.
 - With `SHEPHERD_PERF_BUDGET_MS=1` the script exits non-zero and names each operation over budget.
 
-Performance, reference runner: [run 49240399926](https://github.com/apkg-ai/shepherd/actions/runs/49240399926) on `ubuntu-24.04-arm` (4 CPUs, 15.6 GiB, Linux 7.0 arm64; Node 26.14.0, Rust 1.100.1), on the PR's merge commit `e14dc7b` with head `22c450e`. Every step passed: api, graph, shutdown, doctor and invariants all exited 0.
+Performance, reference runner: [run 49243851957](https://github.com/apkg-ai/shepherd/actions/runs/49243851957) on `ubuntu-24.04-arm` (4 CPUs, 15.6 GiB, Linux 7.0 arm64; Node 26.14.0, Rust 1.100.1), on the PR's merge commit `8223204` with head `26e828a`. Every step passed: api, graph, shutdown, doctor and invariants all exited 0.
 
-- Seeding took 15.6 s over REST, the export 0.08 s, and each of the 19 imports 0.76–0.82 s.
-- Load: 1,109 rounds, 1,636 claims won, 86 lost races, 1,071 reports and 565 independent reviews.
+- Seeding took 14.4 s over REST, the export 0.08 s, and each of the 19 imports 0.79–0.83 s.
+- Load: 1,109 rounds, 1,683 claims won, 62 lost races, 1,095 reports and 588 independent reviews.
 
 | Operation | Measured | p50 ms | p95 ms | p99 ms | Max ms |
 |---|---|---|---|---|---|
-| listWork (execute and review) | 2,118 | 11.6 | 21 | 24.6 | 30.2 |
-| listTasks pages | 1,009 | 9.4 | 16.4 | 18.8 | 22.5 |
-| listHistory pages | 1,009 | 6.5 | 13.6 | 16.2 | 19.3 |
+| listWork (execute and review) | 2,118 | 11.9 | 21.2 | 25.8 | 82.1 |
+| listTasks pages | 1,009 | 9.8 | 16.8 | 18.5 | 24.3 |
+| listHistory pages | 1,009 | 7 | 13.8 | 16.1 | 127.7 |
 
-- Graph, 3 runs: interactive 1,306–1,391 ms after navigation, first content 304–346 ms, longest main-thread task 77–129 ms.
-- The invariant SQL found 0 violations in all 8 rules. The daemon wrote 20,175 JSON log lines and none were dropped.
+- Graph, 3 runs: interactive 1,369–1,422 ms after navigation, first content 317–352 ms, longest main-thread task 87–127 ms.
+- The invariant SQL found 0 violations in all 8 rules. The daemon wrote 20,318 JSON log lines and none were dropped.
 - The virtual machine reports no CPU model and a rotational `sda` disk.
 
 Next eligible step: [028](028-release-docs.md) ([#79](https://github.com/apkg-ai/shepherd/issues/79)) Documentation and release readiness.
