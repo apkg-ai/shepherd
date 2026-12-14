@@ -1,6 +1,6 @@
 # 026 — macOS and Linux packaging
 
-Status: implemented on branch `v1/026-release-packaging` (PR pending); the macOS archives are proven by that PR's Release run. Requirements: OPS-01.
+Status: implemented in [#129](https://github.com/apkg-ai/shepherd/pull/129); the macOS archives are proven by that PR's Release run. Requirements: OPS-01.
 
 ## Objective and prerequisites
 
@@ -89,6 +89,6 @@ Local results (Debian 13 x86_64, Node 26.13.0, Rust 1.100.1):
 - `scripts/smoke.sh`, `scripts/hurl-e2e.sh` (5 passed) and `scripts/v1-agent-handoff-e2e.sh` pass.
 - ShellCheck 0.12.0 on `scripts/*.sh`, `node --run typecheck` and `python3 plan/validate.py` pass. Semgrep 1.189.0 with the CI configuration reports 0 findings; `current_exe` carries a `nosemgrep` with its reason (it only locates the UI).
 
-Limitation: macOS cannot be built or run here, and the workflow has not run yet. The PR's Release run (three package jobs plus `checksums`) is the per-platform evidence; link it here before marking this step complete.
+Limitation: macOS cannot be built or run here. The PR's [Release run 49134012556](https://github.com/apkg-ai/shepherd/actions/runs/49134012556) is the per-platform evidence: the three package jobs and `Checksums` passed; `Attach to release` is skipped on pull requests.
 
 Next eligible step: [027](027-acceptance-and-performance.md) ([#18](https://github.com/apkg-ai/shepherd/issues/18)) Cross-interface and performance acceptance.

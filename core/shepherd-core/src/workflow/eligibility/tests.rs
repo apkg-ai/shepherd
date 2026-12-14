@@ -381,6 +381,10 @@ fn human_review_uses_can_review_directly() {
         codes(&verdict),
         vec!["work_review_required", "reviewer_policy"]
     );
+    assert_eq!(
+        verdict.reasons[1].message,
+        "the submission needs human review"
+    );
 }
 
 #[test]

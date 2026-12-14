@@ -87,9 +87,20 @@ pub struct Drain {
 impl Drain {
     pub const DEFAULT: Drain = Drain {
         requests: Duration::from_secs(10),
-        pool_close: Duration::from_secs(5),
+        pool_close: Duration::from_secs(4),
     };
 }
+
+/// How long the daemon waits for its last log lines before it exits.
+pub const LOG_FLUSH: Duration = Duration::from_secs(1);
+
+// The README promises an exit within 15 s of the first stop signal.
+const _: () = assert!(
+    Drain::DEFAULT.requests.as_millis()
+        + Drain::DEFAULT.pool_close.as_millis()
+        + LOG_FLUSH.as_millis()
+        == 15_000
+);
 
 /// The first SIGINT or SIGTERM drains; a second one stops at once.
 pub fn on_signals(shutdown: &Shutdown) -> anyhow::Result<()> {

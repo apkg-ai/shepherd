@@ -9,7 +9,8 @@ use std::process::ExitCode;
 use anyhow::Context;
 use clap::{Parser, Subcommand};
 use shepherd_core::storage::{self, maintenance};
-use shepherd_server::logging::JsonLogger;
+use shepherd_server::logging::{JsonLogger, LogQueue};
+use shepherd_server::shutdown;
 
 /// Local-first hub for agent-driven work.
 #[derive(Parser, Debug)]
@@ -69,12 +70,16 @@ enum Command {
 async fn main() -> anyhow::Result<ExitCode> {
     let cli = Cli::parse();
     // Logs go to stderr so stdout stays the CLI's own output.
-    tracing::subscriber::set_global_default(JsonLogger::new(
-        std::io::stderr(),
-        tracing::Level::INFO,
-    ))
-    .context("log subscriber")?;
+    let logs = LogQueue::spawn(std::io::stderr(), LogQueue::CAPACITY).context("log writer")?;
+    tracing::subscriber::set_global_default(JsonLogger::new(logs.clone(), tracing::Level::INFO))
+        .context("log subscriber")?;
+    let outcome = run(cli).await;
+    // Bounded, so a stderr nobody reads cannot hold the exit.
+    logs.flush_within(shutdown::LOG_FLUSH);
+    outcome
+}
 
+async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     match cli.command {
         Command::Version => println!("{}", version_metadata()),
         // Doctor reports a missing or loose directory instead of creating or refusing it.

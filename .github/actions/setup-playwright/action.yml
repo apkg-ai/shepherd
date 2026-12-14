@@ -1,0 +1,19 @@
+name: Setup Playwright
+description: Install Chromium for the Playwright version ui/ pins, cached per version; run after npm ci in ui/.
+runs:
+  using: composite
+  steps:
+    - name: Resolve Playwright version
+      id: playwright
+      shell: bash
+      run: echo "version=$(node -p "require('./ui/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Playwright browsers
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+
+    - name: Install Playwright browsers
+      shell: bash
+      run: npx --prefix ui playwright install --with-deps chromium

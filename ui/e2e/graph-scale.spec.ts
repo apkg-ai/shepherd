@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
 import { post } from "./helpers/api";
@@ -62,7 +63,8 @@ test("a graph above the inline limit lays out in a worker the CSP allows", async
   expect(consoleErrors).toEqual([]);
 });
 
-// Opt-in measurement, not a CI gate: SHEPHERD_PERF=1 scripts/playwright-e2e.sh e2e/graph-scale.spec.ts
+// Opt-in measurement: SHEPHERD_PERF=1 scripts/playwright-e2e.sh e2e/graph-scale.spec.ts, or
+// scripts/performance-v1.sh, which sets SHEPHERD_PERF_OUT to keep the runs.
 test("the maximum graph stays interactive", async ({ browser }) => {
   test.skip(!process.env["SHEPHERD_PERF"], "set SHEPHERD_PERF=1 to measure the maximum graph");
   test.setTimeout(600_000);
@@ -119,15 +121,18 @@ test("the maximum graph stays interactive", async ({ browser }) => {
   }
 
   const round = (ms?: number) => (ms === undefined ? "-" : Math.round(ms));
-  console.log("run | first content ms | first node ms | panel after Enter ms | longest task ms");
+  console.log("run | first content ms | first node ms | interactive ms | longest task ms");
   runs.forEach((r) => console.log("long tasks [start, ms]:", JSON.stringify(r.tasks)));
   runs.forEach((r, i) =>
     console.log(
       `${i + 1} | ${round(r.firstContent)} | ${round(r.firstNode)} | ${round(r.panel)} | ${round(r.longest)}`,
     ),
   );
+  const out = process.env["SHEPHERD_PERF_OUT"];
+  if (out) writeFileSync(out, `${JSON.stringify({ nodes: 2_000, edges: 4_000, runs }, null, 2)}\n`);
+  // Since navigation: the first node answered Enter by focusing its panel.
   for (const r of runs) {
-    expect(r.firstContent).toBeLessThan(2_000);
+    expect(r.panel).toBeLessThan(2_000);
     expect(r.longest).toBeLessThan(200);
   }
 });

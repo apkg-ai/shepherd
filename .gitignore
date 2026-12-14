@@ -102,3 +102,6 @@ ui/src/api/generated/
 # Asciinema terminal recordings
 *.cast
 *.mp4
+
+# scripts/performance-v1.sh results
+perf-results/

@@ -376,7 +376,7 @@ pub fn evaluate_task(snapshot: &TaskSnapshot, actor: &Actor, now: DateTime<Utc>)
                 reasons.push(GateReason::new(
                     GateCode::ReviewerPolicy,
                     pending.id,
-                    "caller does not match the review policy",
+                    &format!("the submission needs {} review", pending.policy.as_str()),
                 ));
             }
             if producer_conflict {

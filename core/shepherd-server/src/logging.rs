@@ -1,3 +1,5 @@
+mod queue;
+
 use std::io::Write;
 use std::sync::Mutex;
 
@@ -8,6 +10,8 @@ use tracing::field::{Field, Visit};
 use tracing::level_filters::LevelFilter;
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Level, Metadata, Subscriber};
+
+pub use queue::LogQueue;
 
 /// Writes each event as one JSON line (plan/13); spans are not tracked.
 pub struct JsonLogger<W> {
@@ -42,20 +46,9 @@ impl<W: Write + Send + 'static> Subscriber for JsonLogger<W> {
     fn record_follows_from(&self, _: &Id, _: &Id) {}
 
     fn event(&self, event: &Event<'_>) {
-        let mut line = Map::new();
-        line.insert(
-            "timestamp".into(),
-            SystemClock
-                .now()
-                .to_rfc3339_opts(SecondsFormat::Millis, true)
-                .into(),
-        );
-        line.insert("level".into(), event.metadata().level().as_str().into());
+        let mut line = stamped(*event.metadata().level());
         event.record(&mut Fields(&mut line));
-        // One write per line: stderr is unbuffered, and a formatted Value
-        // would reach it as one write(2) per JSON fragment.
-        let mut bytes = serde_json::to_vec(&Value::Object(line)).unwrap_or_default();
-        bytes.push(b'\n');
+        let bytes = encode(line);
         let mut out = self
             .out
             .lock()
@@ -67,6 +60,27 @@ impl<W: Write + Send + 'static> Subscriber for JsonLogger<W> {
     fn enter(&self, _: &Id) {}
 
     fn exit(&self, _: &Id) {}
+}
+
+fn stamped(level: Level) -> Map<String, Value> {
+    let mut line = Map::new();
+    line.insert(
+        "timestamp".into(),
+        SystemClock
+            .now()
+            .to_rfc3339_opts(SecondsFormat::Millis, true)
+            .into(),
+    );
+    line.insert("level".into(), level.as_str().into());
+    line
+}
+
+// One write per line: stderr is unbuffered, and a formatted Value would
+// reach it as one write(2) per JSON fragment.
+fn encode(line: Map<String, Value>) -> Vec<u8> {
+    let mut bytes = serde_json::to_vec(&Value::Object(line)).unwrap_or_default();
+    bytes.push(b'\n');
+    bytes
 }
 
 struct Fields<'a>(&'a mut Map<String, Value>);
