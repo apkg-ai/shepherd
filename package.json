@@ -4,7 +4,8 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "lint:spec": "spectral lint openapi/shepherd.yaml --fail-severity=error && spectral lint openapi/shepherd-events.asyncapi.yaml --ruleset .spectral-asyncapi.yaml --fail-severity=error",
+    "bundle:spec": "node scripts/openapi/bundle.ts",
+    "lint:spec": "node scripts/openapi/bundle.ts --check && spectral lint openapi/shepherd.yaml --fail-severity=error && spectral lint openapi/shepherd-events.asyncapi.yaml --ruleset .spectral-asyncapi.yaml --fail-severity=error",
     "lint:specs": "node --run lint:spec",
     "typecheck": "tsc --noEmit"
   },
