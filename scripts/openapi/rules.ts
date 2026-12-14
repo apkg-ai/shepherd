@@ -59,7 +59,7 @@ export function withProblems(method: string, operation: JsonMap, problems: Probl
 }
 
 function substitute(value: Json, item: string): Json {
-  if (typeof value === "string") return value.replaceAll("{item}", item);
+  if (typeof value === "string") return value.split("{item}").join(item);
   if (Array.isArray(value)) return value.map((entry) => substitute(entry, item));
   if (isMap(value)) return new Map([...value].map(([key, entry]) => [key, substitute(entry, item)]));
   return value;

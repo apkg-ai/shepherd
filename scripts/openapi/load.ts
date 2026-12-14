@@ -8,7 +8,10 @@ export type JsonMap = Map<string, Json>;
 
 export const isMap = (value: Json | undefined): value is JsonMap => value instanceof Map;
 
-export const show = (file: string): string => relative(process.cwd(), file);
+export function show(file: string): string {
+  const path = relative(process.cwd(), file);
+  return path.startsWith("..") ? file : path;
+}
 
 export function asMap(value: Json | undefined, where: string): JsonMap {
   if (!isMap(value)) throw new Error(`${where}: expected a mapping`);
@@ -47,7 +50,7 @@ export function readYaml(file: string): Json {
 export function follow(doc: Json, pointer: string, where: string): Json {
   let current = doc;
   for (const segment of pointer.split("/").slice(1)) {
-    const key = segment.replaceAll("~1", "/").replaceAll("~0", "~");
+    const key = segment.replace(/~1/g, "/").replace(/~0/g, "~");
     const next = isMap(current) ? current.get(key) : Array.isArray(current) ? current[Number(key)] : undefined;
     if (next === undefined) throw new Error(`${where}: ${pointer} not found`);
     current = next;
