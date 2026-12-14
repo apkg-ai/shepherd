@@ -1,4 +1,4 @@
-/** Checks that what docs/agent-guide.md names exists: CLI commands and flags, MCP tools, errors. */
+/** Checks that what a doc names exists: CLI commands and flags, MCP tools, errors. */
 import assert from "node:assert/strict";
 
 export interface Help {

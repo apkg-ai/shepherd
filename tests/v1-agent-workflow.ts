@@ -1,6 +1,7 @@
 /**
  * Proves docs/agent-guide.md against a live daemon: every command, tool and error it cites
  * exists, and its loop works with separate planner, reviewer and executor credentials.
+ * The commands and tools docs/03-api.md cites must exist too.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -298,11 +299,13 @@ async function main(): Promise<void> {
   );
 
   const guide = readFileSync(new URL("../docs/agent-guide.md", import.meta.url), "utf8");
+  const api = readFileSync(new URL("../docs/03-api.md", import.meta.url), "utf8");
   const planner = await McpSession.start(mcpBin, url, tokens.planner);
   try {
-    guideNamesExist(guide, new Set(await planner.toolNames()), (path) =>
-      run(cliBin, [...path, "--help"]),
-    );
+    const tools = new Set(await planner.toolNames());
+    for (const doc of [guide, api]) {
+      guideNamesExist(doc, tools, (path) => run(cliBin, [...path, "--help"]));
+    }
   } finally {
     assert.equal(await planner.close(), 0);
   }
