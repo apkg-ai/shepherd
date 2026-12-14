@@ -1,5 +1,7 @@
 # MVP audit and replacement map
 
+Historical: this audits the MVP codebase that step 000 removed; none of it describes the current code.
+
 Inspected 2026-09-14. Findings are source inspection, not measured load-test results.
 
 | Existing location | Current behavior | V1 treatment |

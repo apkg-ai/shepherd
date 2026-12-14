@@ -1,6 +1,6 @@
 # Shepherd stable v1 — implementation handbook
 
-**This folder is the complete target specification, not implemented application behavior.** The deliverable in this change is documentation. The existing repository remains the MVP. All implementation steps start not started; step 000 first removes the MVP product implementation while retaining a green engineering scaffold, then the application is built in the sequence below.
+**Historical build handbook.** Stable v1 was implemented from this folder, and every step is complete: its record in [steps/](steps/README.md) says what shipped and how it was tested. The shipped behavior is documented in [docs/](../docs/00-scope.md). The rest of this folder is kept as written before implementation: mentions of the MVP (its audit, epic-as-task, `review_gate`, decomposition) and of steps "not started" describe that time, not the current code.
 
 Shepherd is a local coordination hub for one human and multiple external agents. Hierarchy: **Project → Goal → Epic → Task**. Goals are independent outcomes. Epics and tasks have separate lifecycle and dependency rules; tasks can plan early, persist reviewed revisions, and hand execution to another agent. Browser UI, REST, CLI, MCP and an agent guide ship together. No agent spawning, hosted teams, Jira scheduling suite, recursive decomposition or MVP data converter.
 
