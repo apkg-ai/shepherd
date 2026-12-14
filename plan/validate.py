@@ -14,15 +14,35 @@ def load(path):
     return json.loads((ROOT / path).read_text())
 
 
+def broken_links(path):
+    for dest in re.findall(r'\[[^\]]*\]\(([^)]+)\)', path.read_text()):
+        if dest.startswith(('http:', 'https:', '#', 'mailto:')):
+            continue
+        dest = unquote(dest.split('#')[0])
+        if dest and not (path.parent / dest).exists():
+            yield dest
+
+
+def step_record_errors(name, text):
+    status = next(line for line in text.splitlines() if line.startswith('Status:'))
+    checklist = text.split('## Completion checklist')[1].split('## Implementation handoff record')[0]
+    handoff = text.split('## Implementation handoff record')[1]
+    if not status.startswith('Status: complete'):
+        yield f'Step not complete: {name}: {status}'
+    if '- [ ]' in checklist:
+        yield f'Unchecked completion item: {name}'
+    if 'Fill when implementing' in handoff or not re.search(r'cargo (test|clippy)|node --run|scripts/', handoff):
+        yield f'Handoff records no checks: {name}'
+
+
 def main():
     errors = []
     for path in ROOT.rglob('*.md'):
-        for dest in re.findall(r'\[[^\]]*\]\(([^)]+)\)', path.read_text()):
-            if dest.startswith(('http:', 'https:', '#', 'mailto:')):
-                continue
-            dest = unquote(dest.split('#')[0])
-            if dest and not (path.parent / dest).exists():
-                errors.append(f'Broken link: {path.relative_to(ROOT)} -> {dest}')
+        errors += [f'Broken link: {path.relative_to(ROOT)} -> {dest}' for dest in broken_links(path)]
+    repo = ROOT.parent
+    for path in [repo / 'README.md', *sorted((repo / 'docs').glob('*.md'))]:
+        if path.exists():
+            errors += [f'Broken link: {path.relative_to(repo)} -> {dest}' for dest in broken_links(path)]
     steps = load('steps/manifest.json')
     by_id = {s['id']: s for s in steps}
     assert len(by_id) == len(steps)
@@ -42,6 +62,7 @@ def main():
                         'Ordered implementation', 'Acceptance tests', 'Verification',
                         'Completion checklist', 'Implementation handoff record'):
             assert heading in text, (i, heading)
+        errors.extend(step_record_errors(step['file'], text))
         for dep in step['requires']:
             assert dep in by_id
             visit(dep)
@@ -134,7 +155,7 @@ def main():
         ast.parse(script.read_text(), filename=str(script))
     if errors:
         raise SystemExit('\n'.join(errors))
-    print(f'PASS: {len(steps)} step DAG; {len(actual)} operations; local links, schema refs, SQL baseline, fixture ownership/DAG, Python syntax.')
+    print(f'PASS: {len(steps)} step DAG, every step complete with checks recorded; {len(actual)} operations; local links in plan/, docs/ and README, schema refs, SQL baseline, fixture ownership/DAG, Python syntax.')
 
 
 if __name__ == '__main__':

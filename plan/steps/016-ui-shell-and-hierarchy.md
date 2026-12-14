@@ -83,6 +83,6 @@ Files: client foundation (`same-origin` credentials, `X-CSRF-Token` on writes, t
 | Fields never submit before defaults load | `shows no form until its defaults load, then submits them` (`src/screens/tasks/TaskFormScreen.test.tsx`, added in step 028); `AppLayout` renders no project page before the project, and its settings, load |
 | Scaffold shell/accessibility checks remain green and the new v1 route tests pass | `e2e/shell.spec.ts`, `e2e/a11y.spec.ts` |
 
-Checks at merge (PR description): Vitest 171 tests in 16 files, typecheck, lint and build clean. Step 028 re-ran the UI and E2E suites on the current tree; see its handoff.
+Checks at merge (PR description), in `ui/`: `node --run test:unit` (171 tests in 16 files), `node --run typecheck`, `node --run lint` and `node --run build`, all clean. Step 028 re-ran the UI and E2E suites on the current tree; see its handoff.
 
 Next eligible step: [017](017-ui-task-details.md).

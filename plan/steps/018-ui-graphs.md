@@ -81,6 +81,6 @@ Step 028 found that double-clicking a node that was not yet selected never drill
 | Cycles/active-work failures preserve selection | `a refused cycle keeps the selection and adds no edge` (`e2e/graph.spec.ts`); `keeps dialog open on error` (`GraphActions.test.tsx`) |
 | Large graph limit shows list fallback | `shows graph_too_large fallback when server rejects` (`src/screens/graph/GraphScreen.test.tsx`) |
 
-Checks at merge (PR description): Vitest 387 tests, 6 Playwright graph tests with WCAG AA audits, typecheck, lint and build clean. Step 028 re-ran the UI and E2E suites on the current tree; see its handoff.
+Checks at merge (PR description): in `ui/`, `node --run test:unit` (387 tests), `node --run typecheck`, `node --run lint` and `node --run build`; `scripts/playwright-e2e.sh` (6 graph tests with WCAG AA audits). Step 028 re-ran the UI and E2E suites on the current tree; see its handoff.
 
 Next eligible steps: [019](019-ui-documents-and-reviews.md), [020](020-ui-live-settings.md).

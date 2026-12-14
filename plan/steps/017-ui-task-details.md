@@ -80,6 +80,6 @@ Files (under `ui/src/`): `lib/useEntityForm.ts` and `components/ConflictView.tsx
 | Counts distinguish cancelled/waived | `distinguishes cancelled and waived` (`components/components.shared.test.tsx`) |
 | No claim or status action is inferred from old task statuses | `renders only allowed_actions buttons — no inference from status` (`TaskActions.test.tsx`) |
 
-Checks at merge (PR description): Vitest 322 tests at 95.31% line coverage, 19 Playwright tests with WCAG AA audits, typecheck, lint, format and build clean. Step 028 re-ran the UI and E2E suites on the current tree; see its handoff.
+Checks at merge (PR description): in `ui/`, `node --run test:unit:cov` (322 tests, 95.31% lines), `node --run typecheck`, `node --run lint`, `node --run fmt:check` and `node --run build`; `scripts/playwright-e2e.sh` (19 tests with WCAG AA audits). Step 028 re-ran the UI and E2E suites on the current tree; see its handoff.
 
 Next eligible steps: [018](018-ui-graphs.md), [019](019-ui-documents-and-reviews.md).
