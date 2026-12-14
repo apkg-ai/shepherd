@@ -1,0 +1,21 @@
+/health:
+  get:
+    operationId: getHealth
+    tags:
+      - system
+    summary: Get health
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: public
+    parameters: []
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Health"
+            example:
+              status: pass
+              version: 1.0.0
+              schema_version: 1
+    security: []

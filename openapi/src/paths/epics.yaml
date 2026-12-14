@@ -1,0 +1,425 @@
+/api/v1/projects/{project_id}/epics:
+  get:
+    operationId: listEpics
+    tags:
+      - epics
+    summary: List epics
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+      - name: goal_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+          minLength: 36
+          maxLength: 36
+        description: goal id
+      - $ref: ../parameters.yaml#/IncludeArchived
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: "#/components/schemas/EntityStatus"
+        description: Filter lifecycle status.
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageEpic"
+            example:
+              items: []
+  post:
+    operationId: createEpic
+    tags:
+      - epics
+    summary: Create epic
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: writer
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Epic"
+            example:
+              $ref: ../examples/epics.yaml#/Epic
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/EpicCreate"
+          example:
+            goal_id: 01994a00-0000-7000-8000-000000000001
+            title: Example
+/api/v1/projects/{project_id}/epics/{epic_id}:
+  get:
+    operationId: getEpic
+    tags:
+      - epics
+    summary: Get epic
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/EpicId
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Epic"
+            example:
+              $ref: ../examples/epics.yaml#/Epic
+        headers:
+          ETag:
+            description: Quoted resource revision for If-Match. Immutable document revisions have no edit operation.
+            schema:
+              type: string
+  patch:
+    operationId: updateEpic
+    tags:
+      - epics
+    summary: Update epic
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: writer
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/EpicId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Epic"
+            example:
+              $ref: ../examples/epics.yaml#/Epic
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextPatch"
+          example: {}
+/api/v1/projects/{project_id}/epics/{epic_id}/archive:
+  post:
+    operationId: archiveEpic
+    tags:
+      - epics
+    summary: Archive epic
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/EpicId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Epic"
+            example:
+              id: 01994a00-0000-7000-8000-000000000014
+              revision: 1
+              created_at: 2026-09-14T09:00:00Z
+              updated_at: 2026-09-14T09:00:00Z
+              project_id: 01994a00-0000-7000-8000-000000000001
+              goal_id: 01994a00-0000-7000-8000-00000000000a
+              title: Combat foundation
+              description: ""
+              status: done
+              archived: true
+              blocks: []
+              eligibility:
+                can_plan: true
+                can_execute: true
+                can_review: false
+                reasons: []
+                allowed_actions: []
+              task_counts:
+                total: 2
+                done: 0
+                cancelled: 0
+                waived: 0
+              archives:
+                - actor_id: 01994a00-0000-7000-8000-0000000000c8
+                  reason: Example
+                  created_at: 2026-09-14T09:00:00Z
+              cancellations: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReasonInput"
+          example:
+            reason: Example
+/api/v1/projects/{project_id}/epics/{epic_id}/accept:
+  post:
+    operationId: acceptEpic
+    tags:
+      - epics
+    summary: Accept epic
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/EpicId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Epic"
+            example:
+              $ref: ../examples/epics.yaml#/Epic
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/EmptyInput"
+          example: {}
+/api/v1/projects/{project_id}/epics/{epic_id}/block:
+  post:
+    operationId: blockEpic
+    tags:
+      - epics
+    summary: Block epic
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: writer
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/EpicId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Epic"
+            example:
+              id: 01994a00-0000-7000-8000-000000000014
+              revision: 1
+              created_at: 2026-09-14T09:00:00Z
+              updated_at: 2026-09-14T09:00:00Z
+              project_id: 01994a00-0000-7000-8000-000000000001
+              goal_id: 01994a00-0000-7000-8000-00000000000a
+              title: Combat foundation
+              description: ""
+              status: open
+              archived: false
+              blocks:
+                - actor_id: 01994a00-0000-7000-8000-0000000000c8
+                  reason: Example
+                  created_at: 2026-09-14T09:00:00Z
+              eligibility:
+                can_plan: true
+                can_execute: true
+                can_review: false
+                reasons: []
+                allowed_actions: []
+              task_counts:
+                total: 2
+                done: 0
+                cancelled: 0
+                waived: 0
+              archives: []
+              cancellations: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReasonInput"
+          example:
+            reason: Example
+/api/v1/projects/{project_id}/epics/{epic_id}/unblock:
+  post:
+    operationId: unblockEpic
+    tags:
+      - epics
+    summary: Unblock epic
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/EpicId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Epic"
+            example:
+              $ref: ../examples/epics.yaml#/Epic
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/EmptyInput"
+          example: {}
+/api/v1/projects/{project_id}/epics/{epic_id}/cancel:
+  post:
+    operationId: cancelEpic
+    tags:
+      - epics
+    summary: Cancel epic
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/EpicId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Epic"
+            example:
+              id: 01994a00-0000-7000-8000-000000000014
+              revision: 1
+              created_at: 2026-09-14T09:00:00Z
+              updated_at: 2026-09-14T09:00:00Z
+              project_id: 01994a00-0000-7000-8000-000000000001
+              goal_id: 01994a00-0000-7000-8000-00000000000a
+              title: Combat foundation
+              description: ""
+              status: cancelled
+              archived: false
+              blocks: []
+              eligibility:
+                can_plan: true
+                can_execute: true
+                can_review: false
+                reasons: []
+                allowed_actions: []
+              task_counts:
+                total: 2
+                done: 0
+                cancelled: 0
+                waived: 0
+              archives: []
+              cancellations:
+                - actor_id: 01994a00-0000-7000-8000-0000000000c8
+                  reason: Explicit owner decision for this example.
+                  created_at: 2026-09-14T09:00:00Z
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReasonInput"
+          example:
+            reason: Example
+/api/v1/projects/{project_id}/epics/{epic_id}/complete:
+  post:
+    operationId: completeEpic
+    tags:
+      - epics
+    summary: Complete epic
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/EpicId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Epic"
+            example:
+              id: 01994a00-0000-7000-8000-000000000014
+              revision: 1
+              created_at: 2026-09-14T09:00:00Z
+              updated_at: 2026-09-14T09:00:00Z
+              project_id: 01994a00-0000-7000-8000-000000000001
+              goal_id: 01994a00-0000-7000-8000-00000000000a
+              title: Combat foundation
+              description: ""
+              status: done
+              archived: false
+              blocks: []
+              eligibility:
+                can_plan: true
+                can_execute: true
+                can_review: false
+                reasons: []
+                allowed_actions: []
+              task_counts:
+                total: 0
+                done: 0
+                cancelled: 0
+                waived: 0
+              archives: []
+              cancellations: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReasonInput"
+          example:
+            reason: Example
+/api/v1/projects/{project_id}/epics/{epic_id}/graph:
+  get:
+    operationId: getEpicGraph
+    tags:
+      - epics
+    summary: Get epic graph
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/EpicId
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Graph"
+            example:
+              $ref: ../examples/dependencies.yaml#/Graph

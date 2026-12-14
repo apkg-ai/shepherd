@@ -1,5 +1,7 @@
 # Target contracts
 
+`openapi.yaml` is built from [openapi/src](../../openapi/src/) by `node --run bundle:spec`, together with `openapi/shepherd.yaml`; do not edit it by hand.
+
 These are v1 design artifacts; the running MVP does not implement them. The `.yaml` files use JSON syntax, which is valid YAML 1.2, to make local parsing and schema checks deterministic without adding dependencies. The OpenAPI file owns wire fields; the domain/workflow documents own their meaning. `operations.json` is a mechanically derived catalog used by step, CLI, and MCP mappings.
 
 Absence: response collections are always present. A singular optional relationship is represented by a bounded array of zero or one IDs/revisions; this avoids nullable-reference inconsistencies in the existing generators. Do not turn these into arbitrary multiple relationships. Optional request fields omitted on creation use documented defaults; patch omission preserves a value. Explicit null is invalid. Empty patch is 422.

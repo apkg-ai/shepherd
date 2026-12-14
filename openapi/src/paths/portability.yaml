@@ -1,0 +1,60 @@
+/api/v1/projects/{project_id}/export:
+  get:
+    operationId: exportProject
+    tags:
+      - portability
+    summary: Export project
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportDocument"
+            example:
+              $ref: ../examples/portability.yaml#/ExportDocument
+/api/v1/imports:
+  post:
+    operationId: importProject
+    tags:
+      - portability
+    summary: Import project
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportResult"
+            example:
+              project_id: 01994a00-0000-7000-8000-000000000001
+              id_map: []
+      408:
+        description: Import stream made no progress for 30 seconds; no project was committed.
+        content:
+          application/problem+json:
+            schema:
+              $ref: "#/components/schemas/Problem"
+      507:
+        description: Insufficient staging storage; no imported project committed.
+        content:
+          application/problem+json:
+            schema:
+              $ref: "#/components/schemas/Problem"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ExportDocument"
+          example:
+            $ref: ../examples/portability.yaml#/ExportDocument

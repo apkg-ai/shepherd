@@ -1,0 +1,30 @@
+/api/v1/projects/{project_id}/history:
+  get:
+    operationId: listHistory
+    tags:
+      - history
+    summary: List history
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+      - name: resource_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+          minLength: 36
+          maxLength: 36
+        description: resource id
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageEvent"
+            example:
+              items: []

@@ -121,6 +121,21 @@ node "$ROOT/scripts/contract-fixtures.ts" mutate renamed-operation "$TMP/renamed
 expect_failure negative-renamed-operation 'getHealthRenamed' \
   node "$ROOT/scripts/check-operation-freeze.ts" --spec "$TMP/renamed-op/contracts/openapi.yaml"
 
+# $1 = mutation, $2 = expected message; each runs the bundler on a mutated copy of openapi/src.
+expect_source_failure() {
+  cp -R "$ROOT/openapi/src" "$TMP/$1"
+  node "$ROOT/scripts/contract-fixtures.ts" mutate-source "$1" "$TMP/$1"
+  expect_failure "negative-$1" "$2" node "$ROOT/scripts/openapi/bundle.ts" --check --src "$TMP/$1"
+}
+
+step "negative-spec-source: stale bundle, redeclared problem, unindexed route, broken file ref, duplicate key and overlapping rule are detected"
+expect_source_failure stale-source 'differ from openapi/src'
+expect_source_failure redeclared-problem 'declares 400, which errors.yaml rule every adds'
+expect_source_failure unindexed-route 'route /health'
+expect_source_failure broken-file-ref '/NoSuchParameter not found'
+expect_source_failure duplicate-key 'duplicate key 200'
+expect_source_failure overlapping-rule '400 is in both rules every and writes'
+
 step "client-module: Rust-client wire models generate and compile from the same source"
 CLIENT="$TMP/client-crate"
 openapi-to-rust generate "$ROOT/plan/contracts/openapi.yaml" \

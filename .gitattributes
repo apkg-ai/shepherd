@@ -1,0 +1,3 @@
+# Built from openapi/src by node --run bundle:spec.
+openapi/shepherd.yaml linguist-generated=true
+plan/contracts/openapi.yaml linguist-generated=true

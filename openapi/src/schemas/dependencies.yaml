@@ -1,0 +1,149 @@
+Dependency:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    revision:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: Revision. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+    created_at:
+      type: string
+      format: date-time
+      description: Created at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    updated_at:
+      type: string
+      format: date-time
+      description: Updated at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    project_id:
+      type: string
+      format: uuid
+      description: Project id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    level:
+      type: string
+      enum:
+        - epic
+        - task
+      description: Level. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    dependent_id:
+      type: string
+      format: uuid
+      description: Dependent id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    prerequisite_id:
+      type: string
+      format: uuid
+      description: Prerequisite id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+  required:
+    - id
+    - revision
+    - created_at
+    - updated_at
+    - project_id
+    - level
+    - dependent_id
+    - prerequisite_id
+  description: Dependency contract; see the domain and workflow specifications for invariants.
+Graph:
+  type: object
+  additionalProperties: false
+  properties:
+    level:
+      type: string
+      enum:
+        - epic
+        - task
+      description: Level. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    scope_id:
+      type: string
+      format: uuid
+      description: Scope id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    nodes:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        properties:
+          id:
+            type: string
+            format: uuid
+            description: Id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+            minLength: 36
+            maxLength: 36
+          title:
+            type: string
+            maxLength: 200
+            description: Title. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+          status:
+            $ref: "#/components/schemas/EntityStatus"
+          eligibility:
+            $ref: "#/components/schemas/Eligibility"
+          counts:
+            $ref: "#/components/schemas/Counts"
+        required:
+          - id
+          - title
+          - status
+          - eligibility
+          - counts
+      maxItems: 2000
+      description: Nodes. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    dependencies:
+      type: array
+      items:
+        $ref: "#/components/schemas/Dependency"
+      maxItems: 4000
+      description: Dependencies. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - level
+    - scope_id
+    - nodes
+    - dependencies
+  description: Graph contract; see the domain and workflow specifications for invariants.
+DependencyCreate:
+  type: object
+  additionalProperties: false
+  properties:
+    level:
+      type: string
+      enum:
+        - epic
+        - task
+      description: Level. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    dependent_id:
+      type: string
+      format: uuid
+      description: Dependent id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    prerequisite_id:
+      type: string
+      format: uuid
+      description: Prerequisite id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+  required:
+    - level
+    - dependent_id
+    - prerequisite_id
+  description: DependencyCreate contract; see the domain and workflow specifications for invariants.

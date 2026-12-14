@@ -1,0 +1,186 @@
+# Root of the contract. `paths` and `components.schemas` list the bundle's order; each entry is defined once under paths/, schemas/, errors.yaml or pages.yaml.
+openapi: 3.1.0
+info:
+  title: Shepherd stable v1 planning contract
+  version: 1.0.0
+  description: "Target contract, not implemented by the MVP. Normative semantics: plan/04-workflow-state-machines.md and plan/07-rest-contract.md."
+  license:
+    name: MIT
+    identifier: MIT
+  contact:
+    name: Shepherd
+    url: https://github.com/apkg-ai/shepherd
+servers:
+  - url: http://127.0.0.1:7437
+    description: Local daemon only
+    x-internal: true
+security:
+  - bearerAuth: []
+  - ownerSession: []
+tags:
+  - name: claims
+    description: claims operations
+  - name: dependencies
+    description: dependencies operations
+  - name: documents
+    description: documents operations
+  - name: epics
+    description: epics operations
+  - name: events
+    description: events operations
+  - name: goals
+    description: goals operations
+  - name: history
+    description: history operations
+  - name: identity
+    description: identity operations
+  - name: portability
+    description: portability operations
+  - name: projects
+    description: projects operations
+  - name: reviews
+    description: reviews operations
+  - name: sessions
+    description: sessions operations
+  - name: system
+    description: system operations
+  - name: task-types
+    description: task-types operations
+  - name: tasks
+    description: tasks operations
+  - name: work
+    description: work operations
+paths:
+  - /health
+  - /api/v1/session
+  - /api/v1/agents
+  - /api/v1/agents/{agent_id}/revoke
+  - /api/v1/projects
+  - /api/v1/projects/{project_id}
+  - /api/v1/projects/{project_id}/archive
+  - /api/v1/projects/{project_id}/goals
+  - /api/v1/projects/{project_id}/goals/{goal_id}
+  - /api/v1/projects/{project_id}/goals/{goal_id}/archive
+  - /api/v1/projects/{project_id}/goals/{goal_id}/graph
+  - /api/v1/projects/{project_id}/epics
+  - /api/v1/projects/{project_id}/epics/{epic_id}
+  - /api/v1/projects/{project_id}/epics/{epic_id}/archive
+  - /api/v1/projects/{project_id}/epics/{epic_id}/accept
+  - /api/v1/projects/{project_id}/epics/{epic_id}/block
+  - /api/v1/projects/{project_id}/epics/{epic_id}/unblock
+  - /api/v1/projects/{project_id}/epics/{epic_id}/cancel
+  - /api/v1/projects/{project_id}/epics/{epic_id}/complete
+  - /api/v1/projects/{project_id}/epics/{epic_id}/graph
+  - /api/v1/projects/{project_id}/tasks
+  - /api/v1/projects/{project_id}/tasks/{task_id}
+  - /api/v1/projects/{project_id}/tasks/{task_id}/archive
+  - /api/v1/projects/{project_id}/tasks/{task_id}/accept
+  - /api/v1/projects/{project_id}/tasks/{task_id}/block
+  - /api/v1/projects/{project_id}/tasks/{task_id}/unblock
+  - /api/v1/projects/{project_id}/tasks/{task_id}/cancel
+  - /api/v1/projects/{project_id}/tasks/{task_id}/waive
+  - /api/v1/projects/{project_id}/task-types
+  - /api/v1/projects/{project_id}/task-types/{type_id}
+  - /api/v1/projects/{project_id}/dependencies
+  - /api/v1/projects/{project_id}/dependencies/{dependency_id}
+  - /api/v1/projects/{project_id}/work
+  - /api/v1/projects/{project_id}/tasks/{task_id}/context
+  - /api/v1/projects/{project_id}/tasks/{task_id}/claims
+  - /api/v1/projects/{project_id}/claims
+  - /api/v1/projects/{project_id}/claims/{claim_id}/renew
+  - /api/v1/projects/{project_id}/claims/{claim_id}/release
+  - /api/v1/projects/{project_id}/claims/{claim_id}/report
+  - /api/v1/projects/{project_id}/tasks/{task_id}/sessions
+  - /api/v1/projects/{project_id}/documents
+  - /api/v1/projects/{project_id}/documents/{document_id}
+  - /api/v1/projects/{project_id}/documents/{document_id}/revisions
+  - /api/v1/projects/{project_id}/document-revisions/{revision_id}
+  - /api/v1/projects/{project_id}/tasks/{task_id}/plan
+  - /api/v1/projects/{project_id}/submissions
+  - /api/v1/projects/{project_id}/submissions/{submission_id}
+  - /api/v1/projects/{project_id}/submissions/{submission_id}/withdraw
+  - /api/v1/projects/{project_id}/submissions/{submission_id}/reviews
+  - /api/v1/projects/{project_id}/history
+  - /api/v1/projects/{project_id}/export
+  - /api/v1/imports
+  - /api/v1/projects/{project_id}/events
+  - /api/v1/principal
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    ownerSession:
+      type: apiKey
+      in: cookie
+      name: shepherd_session
+  schemas:
+    - EntityStatus
+    - TaskPhase
+    - ReviewPolicy
+    - Actor
+    - Block
+    - GateReason
+    - Eligibility
+    - Counts
+    - ProjectSettings
+    - Project
+    - Goal
+    - Epic
+    - Waiver
+    - Task
+    - TaskType
+    - Dependency
+    - Claim
+    - ClaimGrant
+    - Document
+    - DocumentRevision
+    - Submission
+    - Review
+    - Session
+    - ContextBundle
+    - Event
+    - Problem
+    - Health
+    - Graph
+    - AgentToken
+    - BrowserSession
+    - Ack
+    - ReasonInput
+    - EmptyInput
+    - ProjectCreate
+    - ProjectPatch
+    - GoalCreate
+    - TextPatch
+    - EpicCreate
+    - TaskCreate
+    - TaskPatch
+    - TaskTypeCreate
+    - TaskTypePatch
+    - DependencyCreate
+    - ClaimInput
+    - RenewInput
+    - ReportInput
+    - DocumentCreate
+    - RevisionCreate
+    - SelectPlanInput
+    - ReviewInput
+    - AgentCreate
+    - SessionLogin
+    - ExportDocument
+    - ImportResult
+    - PageProject
+    - PageGoal
+    - PageEpic
+    - PageTask
+    - PageTaskType
+    - PageDependency
+    - PageClaim
+    - PageDocument
+    - PageDocumentRevision
+    - PageSubmission
+    - PageReview
+    - PageSession
+    - PageActor
+    - PageEvent
+    - LifecycleRecord

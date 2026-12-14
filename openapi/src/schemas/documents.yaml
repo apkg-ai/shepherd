@@ -1,0 +1,222 @@
+Document:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    revision:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: Revision. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+    created_at:
+      type: string
+      format: date-time
+      description: Created at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    updated_at:
+      type: string
+      format: date-time
+      description: Updated at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    project_id:
+      type: string
+      format: uuid
+      description: Project id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    owner_kind:
+      type: string
+      enum:
+        - project
+        - epic
+        - task
+      description: Owner kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    owner_id:
+      type: string
+      format: uuid
+      description: Owner id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    kind:
+      type: string
+      enum:
+        - brief
+        - plan
+        - finding
+        - handoff
+        - note
+        - decision
+      description: Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    title:
+      type: string
+      maxLength: 200
+      description: Title. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    latest_revision_id:
+      type: string
+      format: uuid
+      description: Latest revision id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+  required:
+    - id
+    - revision
+    - created_at
+    - updated_at
+    - project_id
+    - owner_kind
+    - owner_id
+    - kind
+    - title
+    - latest_revision_id
+  description: Document contract; see the domain and workflow specifications for invariants.
+DocumentRevision:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    document_id:
+      type: string
+      format: uuid
+      description: Document id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    number:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: Number. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+    body:
+      type: string
+      maxLength: 65536
+      description: Body. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    links:
+      type: array
+      items:
+        type: string
+        format: uri
+        maxLength: 2048
+      maxItems: 50
+      description: Links. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    actor_id:
+      type: string
+      format: uuid
+      description: Actor id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    created_at:
+      type: string
+      format: date-time
+      description: Created at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+  required:
+    - id
+    - document_id
+    - number
+    - body
+    - links
+    - actor_id
+    - created_at
+  description: DocumentRevision contract; see the domain and workflow specifications for invariants.
+DocumentCreate:
+  type: object
+  additionalProperties: false
+  properties:
+    owner_kind:
+      type: string
+      enum:
+        - project
+        - epic
+        - task
+      description: Owner kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    owner_id:
+      type: string
+      format: uuid
+      description: Owner id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    kind:
+      type: string
+      enum:
+        - brief
+        - plan
+        - finding
+        - handoff
+        - note
+        - decision
+      description: Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    title:
+      type: string
+      maxLength: 200
+      minLength: 1
+      description: Title. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    body:
+      type: string
+      maxLength: 65536
+      description: Body. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    links:
+      type: array
+      items:
+        type: string
+        format: uri
+        maxLength: 2048
+      maxItems: 50
+      description: Links. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - owner_kind
+    - owner_id
+    - kind
+    - title
+    - body
+    - links
+  description: DocumentCreate contract; see the domain and workflow specifications for invariants.
+RevisionCreate:
+  type: object
+  additionalProperties: false
+  properties:
+    body:
+      type: string
+      maxLength: 65536
+      description: Body. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    links:
+      type: array
+      items:
+        type: string
+        format: uri
+        maxLength: 2048
+      maxItems: 50
+      description: Links. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - body
+    - links
+  description: RevisionCreate contract; see the domain and workflow specifications for invariants.
+SelectPlanInput:
+  type: object
+  additionalProperties: false
+  properties:
+    document_revision_id:
+      type: string
+      format: uuid
+      description: Document revision id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+  required:
+    - document_revision_id
+  description: SelectPlanInput contract; see the domain and workflow specifications for invariants.

@@ -1,0 +1,150 @@
+/api/v1/projects:
+  get:
+    operationId: listProjects
+    tags:
+      - projects
+    summary: List projects
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+      - $ref: ../parameters.yaml#/IncludeArchived
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageProject"
+            example:
+              items: []
+  post:
+    operationId: createProject
+    tags:
+      - projects
+    summary: Create project
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Project"
+            example:
+              $ref: ../examples/projects.yaml#/Project
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ProjectCreate"
+          example:
+            name: Example
+/api/v1/projects/{project_id}:
+  get:
+    operationId: getProject
+    tags:
+      - projects
+    summary: Get project
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Project"
+            example:
+              $ref: ../examples/projects.yaml#/Project
+        headers:
+          ETag:
+            description: Quoted resource revision for If-Match. Immutable document revisions have no edit operation.
+            schema:
+              type: string
+  patch:
+    operationId: updateProject
+    tags:
+      - projects
+    summary: Update project
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Project"
+            example:
+              $ref: ../examples/projects.yaml#/Project
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ProjectPatch"
+          example: {}
+/api/v1/projects/{project_id}/archive:
+  post:
+    operationId: archiveProject
+    tags:
+      - projects
+    summary: Archive project
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Project"
+            example:
+              id: 01994a00-0000-7000-8000-000000000001
+              revision: 1
+              created_at: 2026-09-14T09:00:00Z
+              updated_at: 2026-09-14T09:00:00Z
+              name: Space Game
+              description: Build independent combat and colony prototypes.
+              settings:
+                proposal_gate: true
+                planning_required: false
+                plan_review: human
+                work_review: human
+              archived: true
+              epic_counts:
+                total: 6
+                done: 6
+                cancelled: 0
+                waived: 0
+              archives:
+                - actor_id: 01994a00-0000-7000-8000-0000000000c8
+                  reason: Example
+                  created_at: 2026-09-14T09:00:00Z
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReasonInput"
+          example:
+            reason: Example

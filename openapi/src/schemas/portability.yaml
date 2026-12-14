@@ -1,0 +1,136 @@
+ExportDocument:
+  type: object
+  additionalProperties: false
+  properties:
+    version:
+      type: string
+      enum:
+        - 2.0.0
+      description: Version. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    exported_at:
+      type: string
+      format: date-time
+      description: Exported at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    project:
+      $ref: "#/components/schemas/Project"
+    goals:
+      type: array
+      items:
+        $ref: "#/components/schemas/Goal"
+      description: Goals. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    epics:
+      type: array
+      items:
+        $ref: "#/components/schemas/Epic"
+      description: Epics. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    tasks:
+      type: array
+      items:
+        $ref: "#/components/schemas/Task"
+      description: Tasks. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    task_types:
+      type: array
+      items:
+        $ref: "#/components/schemas/TaskType"
+      description: Task types. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    dependencies:
+      type: array
+      items:
+        $ref: "#/components/schemas/Dependency"
+      description: Dependencies. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    documents:
+      type: array
+      items:
+        $ref: "#/components/schemas/Document"
+      description: Documents. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    document_revisions:
+      type: array
+      items:
+        $ref: "#/components/schemas/DocumentRevision"
+      description: Document revisions. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    sessions:
+      type: array
+      items:
+        $ref: "#/components/schemas/Session"
+      description: Sessions. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    submissions:
+      type: array
+      items:
+        $ref: "#/components/schemas/Submission"
+      description: Submissions. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    reviews:
+      type: array
+      items:
+        $ref: "#/components/schemas/Review"
+      description: Reviews. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+    actors:
+      type: array
+      items:
+        $ref: "#/components/schemas/Actor"
+      description: Actors. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - version
+    - exported_at
+    - project
+    - goals
+    - epics
+    - tasks
+    - task_types
+    - dependencies
+    - documents
+    - document_revisions
+    - sessions
+    - submissions
+    - reviews
+    - actors
+  description: ExportDocument contract; see the domain and workflow specifications for invariants.
+ImportResult:
+  type: object
+  additionalProperties: false
+  properties:
+    project_id:
+      type: string
+      format: uuid
+      description: Project id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    id_map:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        properties:
+          old_id:
+            type: string
+            format: uuid
+            description: Old id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+            minLength: 36
+            maxLength: 36
+          new_id:
+            type: string
+            format: uuid
+            description: New id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+            minLength: 36
+            maxLength: 36
+        required:
+          - old_id
+          - new_id
+      description: Id map. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - project_id
+    - id_map
+  description: ImportResult contract; see the domain and workflow specifications for invariants.

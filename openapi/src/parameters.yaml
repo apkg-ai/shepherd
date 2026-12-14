@@ -1,0 +1,199 @@
+AgentId:
+  name: agent_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: agent id
+ProjectId:
+  name: project_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: project id
+GoalId:
+  name: goal_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: goal id
+EpicId:
+  name: epic_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: epic id
+TaskId:
+  name: task_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: task id
+TypeId:
+  name: type_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: type id
+DependencyId:
+  name: dependency_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: dependency id
+ClaimId:
+  name: claim_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: claim id
+DocumentId:
+  name: document_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: document id
+RevisionId:
+  name: revision_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: revision id
+SubmissionId:
+  name: submission_id
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: submission id
+CsrfToken:
+  name: X-CSRF-Token
+  in: header
+  required: false
+  description: Required for cookie-authenticated mutations; bearer clients omit.
+  schema:
+    type: string
+    maxLength: 100
+IdempotencyKey:
+  name: Idempotency-Key
+  in: header
+  required: true
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: Idempotency-Key
+IfMatch:
+  name: If-Match
+  in: header
+  required: true
+  schema:
+    type: string
+    pattern: ^"[1-9][0-9]*"$
+  description: If-Match
+LeaseToken:
+  name: X-Lease-Token
+  in: header
+  required: true
+  schema:
+    type: string
+    maxLength: 100
+  description: X-Lease-Token
+Cursor:
+  name: cursor
+  in: query
+  required: false
+  schema:
+    type: string
+    maxLength: 1000
+  description: cursor
+Limit:
+  name: limit
+  in: query
+  required: false
+  schema:
+    type: integer
+    minimum: 1
+    maximum: 200
+    default: 50
+    format: int32
+  description: limit
+IncludeArchived:
+  name: include_archived
+  in: query
+  required: false
+  schema:
+    type: boolean
+    default: false
+  description: Include archived records.
+EpicIdFilter:
+  name: epic_id
+  in: query
+  required: false
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: epic id
+TypeKey:
+  name: type_key
+  in: query
+  required: false
+  schema:
+    type: string
+    maxLength: 40
+  description: type key
+TaskIdFilter:
+  name: task_id
+  in: query
+  required: false
+  schema:
+    type: string
+    format: uuid
+    minLength: 36
+    maxLength: 36
+  description: task id

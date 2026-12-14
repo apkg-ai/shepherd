@@ -1,0 +1,163 @@
+/api/v1/session:
+  post:
+    operationId: createBrowserSession
+    tags:
+      - identity
+    summary: Create browser session
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: public
+    parameters: []
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrowserSession"
+            example:
+              $ref: ../examples/identity.yaml#/BrowserSession
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SessionLogin"
+          example:
+            owner_token: Example
+    security: []
+  get:
+    operationId: getBrowserSession
+    tags:
+      - identity
+    summary: Get browser session
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters: []
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrowserSession"
+            example:
+              $ref: ../examples/identity.yaml#/BrowserSession
+  delete:
+    operationId: deleteBrowserSession
+    tags:
+      - identity
+    summary: Delete browser session
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Ack"
+            example:
+              ok: false
+/api/v1/agents:
+  get:
+    operationId: listAgents
+    tags:
+      - identity
+    summary: List agents
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageActor"
+            example:
+              items: []
+  post:
+    operationId: createAgent
+    tags:
+      - identity
+    summary: Create agent
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentToken"
+            example:
+              actor:
+                id: 01994a00-0000-7000-8000-000000000001
+                kind: human
+                label: Example
+                revoked: false
+              token: Example
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AgentCreate"
+          example:
+            label: Example
+/api/v1/agents/{agent_id}/revoke:
+  post:
+    operationId: revokeAgent
+    tags:
+      - identity
+    summary: Revoke agent
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: human
+    parameters:
+      - $ref: ../parameters.yaml#/AgentId
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Ack"
+            example:
+              ok: false
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReasonInput"
+          example:
+            reason: Example
+/api/v1/principal:
+  get:
+    operationId: getPrincipal
+    tags:
+      - identity
+    summary: Get authenticated principal
+    description: Return authenticated actor derived from credential, never caller labels.
+    x-role: reader
+    parameters: []
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Actor"
+            example:
+              id: 01994a00-0000-7000-8000-000000000001
+              kind: human
+              label: Example
+              revoked: false

@@ -1,0 +1,150 @@
+/api/v1/projects/{project_id}/work:
+  get:
+    operationId: listWork
+    tags:
+      - work
+    summary: List work
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - name: phase
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+            - plan
+            - execute
+            - review
+        description: phase
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+      - $ref: ../parameters.yaml#/EpicIdFilter
+      - $ref: ../parameters.yaml#/TypeKey
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageTask"
+            example:
+              items: []
+/api/v1/projects/{project_id}/tasks/{task_id}/context:
+  get:
+    operationId: getTaskContext
+    tags:
+      - work
+    summary: Get task context
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/TaskId
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContextBundle"
+            example:
+              task:
+                id: 01994a00-0000-7000-8000-000000000001
+                revision: 1
+                created_at: 2026-09-14T09:00:00Z
+                updated_at: 2026-09-14T09:00:00Z
+                project_id: 01994a00-0000-7000-8000-000000000001
+                epic_id: 01994a00-0000-7000-8000-000000000001
+                title: Example
+                description: Example
+                type_key: Example
+                status: proposed
+                phase: planning
+                planning_required: false
+                plan_review: human
+                work_review: human
+                selected_plan_revision_ids: []
+                accepted_plan_submission_ids: []
+                archived: false
+                blocks: []
+                waivers: []
+                attempt_count: 1
+                eligibility:
+                  can_plan: false
+                  can_execute: false
+                  can_review: false
+                  reasons: []
+                  allowed_actions: []
+                archives: []
+                cancellations: []
+              epic:
+                id: 01994a00-0000-7000-8000-000000000001
+                revision: 1
+                created_at: 2026-09-14T09:00:00Z
+                updated_at: 2026-09-14T09:00:00Z
+                project_id: 01994a00-0000-7000-8000-000000000001
+                goal_id: 01994a00-0000-7000-8000-000000000001
+                title: Example
+                description: Example
+                status: proposed
+                archived: false
+                blocks: []
+                eligibility:
+                  can_plan: false
+                  can_execute: false
+                  can_review: false
+                  reasons: []
+                  allowed_actions: []
+                task_counts:
+                  total: 1
+                  done: 1
+                  cancelled: 1
+                  waived: 1
+                archives: []
+                cancellations: []
+              goal:
+                id: 01994a00-0000-7000-8000-000000000001
+                revision: 1
+                created_at: 2026-09-14T09:00:00Z
+                updated_at: 2026-09-14T09:00:00Z
+                project_id: 01994a00-0000-7000-8000-000000000001
+                title: Example
+                description: Example
+                archived: false
+                epic_counts:
+                  total: 1
+                  done: 1
+                  cancelled: 1
+                  waived: 1
+                completed: false
+                archives: []
+              project:
+                id: 01994a00-0000-7000-8000-000000000001
+                revision: 1
+                created_at: 2026-09-14T09:00:00Z
+                updated_at: 2026-09-14T09:00:00Z
+                name: Example
+                description: Example
+                settings:
+                  proposal_gate: false
+                  planning_required: false
+                  plan_review: human
+                  work_review: human
+                archived: false
+                epic_counts:
+                  total: 1
+                  done: 1
+                  cancelled: 1
+                  waived: 1
+                archives: []
+              selected_plan: []
+              documents: []
+              submissions: []
+              reviews: []
+              sessions: []
+              dependencies: []
+              sibling_claims: []
+              truncated: false
+              continuation_paths: []

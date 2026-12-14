@@ -1,0 +1,24 @@
+/api/v1/projects/{project_id}/events:
+  get:
+    operationId: getEvents
+    tags:
+      - events
+    summary: Get events
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+        description: after
+    responses:
+      200:
+        description: SSE stream; see AsyncAPI and event protocol.
+        content:
+          text/event-stream:
+            schema:
+              type: string

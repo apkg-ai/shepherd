@@ -13,7 +13,7 @@ Install the toolchains and the pinned generator from the [README build steps](..
 | Property invariants | `cargo test --package shepherd-core --test v1_property_invariants` | `core/` |
 | Live contract | `cargo test --package shepherd-server --test api -- contract` | `core/` |
 | Contracts and handbook | `scripts/check-v1-contracts.sh` (runs `plan/validate.py`, which also checks every step is complete) | root |
-| Spec lint | `node --run lint:spec` | root |
+| Spec lint | `node --run lint:spec` (bundle freshness, then Spectral) | root |
 | UI | `node --run lint`, `node --run fmt:check`, `node --run typecheck`, `node --run test:unit:cov`, `node --run build` | `ui/` |
 | Hurl API suite | `scripts/hurl-e2e.sh` (needs `hurl`) | root |
 | Smoke | `scripts/smoke.sh` (needs `ui/dist`) | root |

@@ -1,0 +1,203 @@
+ProjectSettings:
+  type: object
+  additionalProperties: false
+  properties:
+    proposal_gate:
+      type: boolean
+      description: Proposal gate. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    planning_required:
+      type: boolean
+      description: Planning required. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    plan_review:
+      $ref: "#/components/schemas/ReviewPolicy"
+    work_review:
+      $ref: "#/components/schemas/ReviewPolicy"
+  required:
+    - proposal_gate
+    - planning_required
+    - plan_review
+    - work_review
+  description: ProjectSettings contract; see the domain and workflow specifications for invariants.
+Project:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    revision:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: Revision. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+    created_at:
+      type: string
+      format: date-time
+      description: Created at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    updated_at:
+      type: string
+      format: date-time
+      description: Updated at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    name:
+      type: string
+      maxLength: 200
+      description: Name. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    description:
+      type: string
+      maxLength: 10000
+      description: Description. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    settings:
+      $ref: "#/components/schemas/ProjectSettings"
+    archived:
+      type: boolean
+      description: Archived. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    epic_counts:
+      $ref: "#/components/schemas/Counts"
+    archives:
+      type: array
+      items:
+        $ref: "#/components/schemas/LifecycleRecord"
+      maxItems: 1
+      description: Archives. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - id
+    - revision
+    - created_at
+    - updated_at
+    - name
+    - description
+    - settings
+    - archived
+    - epic_counts
+    - archives
+  description: Project contract; see the domain and workflow specifications for invariants.
+Goal:
+  type: object
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    revision:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: Revision. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      format: int32
+    created_at:
+      type: string
+      format: date-time
+      description: Created at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    updated_at:
+      type: string
+      format: date-time
+      description: Updated at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 20
+      maxLength: 35
+    project_id:
+      type: string
+      format: uuid
+      description: Project id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minLength: 36
+      maxLength: 36
+    title:
+      type: string
+      maxLength: 200
+      description: Title. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    description:
+      type: string
+      maxLength: 10000
+      description: Description. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    archived:
+      type: boolean
+      description: Archived. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    epic_counts:
+      $ref: "#/components/schemas/Counts"
+    completed:
+      type: boolean
+      description: Completed. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    archives:
+      type: array
+      items:
+        $ref: "#/components/schemas/LifecycleRecord"
+      maxItems: 1
+      description: Archives. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
+  required:
+    - id
+    - revision
+    - created_at
+    - updated_at
+    - project_id
+    - title
+    - description
+    - archived
+    - epic_counts
+    - completed
+    - archives
+  description: Goal contract; see the domain and workflow specifications for invariants.
+ProjectCreate:
+  type: object
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      maxLength: 200
+      minLength: 1
+      description: Name. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    description:
+      type: string
+      maxLength: 10000
+      description: Description. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    settings:
+      $ref: "#/components/schemas/ProjectSettings"
+  required:
+    - name
+  description: ProjectCreate contract; see the domain and workflow specifications for invariants.
+ProjectPatch:
+  type: object
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      maxLength: 200
+      minLength: 1
+      description: Name. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    description:
+      type: string
+      maxLength: 10000
+      description: Description. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    settings:
+      $ref: "#/components/schemas/ProjectSettings"
+  required: []
+  description: ProjectPatch contract; see the domain and workflow specifications for invariants.
+GoalCreate:
+  type: object
+  additionalProperties: false
+  properties:
+    title:
+      type: string
+      maxLength: 200
+      minLength: 1
+      description: Title. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    description:
+      type: string
+      maxLength: 10000
+      description: Description. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+  required:
+    - title
+  description: GoalCreate contract; see the domain and workflow specifications for invariants.

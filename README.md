@@ -47,7 +47,7 @@ Every PR runs the full pipeline (`.github/workflows/`):
 | Core | `cargo fmt`, Clippy `-D warnings`, tests with llvm-cov |
 | Contract | Live responses validated against the served OpenAPI spec; `scripts/check-v1-contracts.sh` checks the contract examples, generator, operation freeze and `plan/validate.py` (handbook links, step DAG, every step complete) |
 | UI | oxlint + oxfmt, `tsc -b`, Vitest with coverage, Vite build |
-| Spec lint | Spectral (OAS + OWASP + IBM + APIs-You-Won't-Hate) |
+| Spec lint | The bundled contract matches `openapi/src`, then Spectral (OAS + OWASP + IBM + APIs-You-Won't-Hate) |
 | E2E / smoke | Hurl API checks, Playwright + axe WCAG-AA audit, boot smoke, and the agent handoff run that proves the agent guide and docs/03-api.md against a live daemon |
 | Coverage | Line-coverage thresholds per suite (`scripts/coverage-report.ts`) |
 | Shell | shellcheck 0.12.0 on `scripts/*.sh` |
@@ -56,4 +56,4 @@ Every PR runs the full pipeline (`.github/workflows/`):
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) for the working conventions. [plan/](plan/README.md) is the build handbook: the specification each step implemented, its contracts in [plan/contracts/](plan/contracts/), and one record per step of what shipped and how it was tested. Work after v1 is listed in [docs/06-roadmap.md](docs/06-roadmap.md#after-v1).
+Read [AGENTS.md](AGENTS.md) for the working conventions. [plan/](plan/README.md) is the build handbook: the specification each step implemented, its contracts in [plan/contracts/](plan/contracts/), and one record per step of what shipped and how it was tested. Work after v1 is listed in [docs/06-roadmap.md](docs/06-roadmap.md#after-v1). Change the REST contract in [openapi/src/](openapi/src/) and rebuild it with `node --run bundle:spec` ([layout](docs/01-architecture.md#contract)).

@@ -1,0 +1,170 @@
+/api/v1/projects/{project_id}/submissions:
+  get:
+    operationId: listSubmissions
+    tags:
+      - reviews
+    summary: List submissions
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+      - $ref: ../parameters.yaml#/TaskIdFilter
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - pending
+            - accepted
+            - rejected
+            - withdrawn
+        description: status
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - plan
+            - work
+        description: kind
+      - name: policy
+        in: query
+        required: false
+        schema:
+          $ref: "#/components/schemas/ReviewPolicy"
+        description: policy
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageSubmission"
+            example:
+              items: []
+/api/v1/projects/{project_id}/submissions/{submission_id}:
+  get:
+    operationId: getSubmission
+    tags:
+      - reviews
+    summary: Get submission
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/SubmissionId
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Submission"
+            example:
+              $ref: ../examples/reviews.yaml#/Submission
+        headers:
+          ETag:
+            description: Quoted resource revision for If-Match. Immutable document revisions have no edit operation.
+            schema:
+              type: string
+/api/v1/projects/{project_id}/submissions/{submission_id}/withdraw:
+  post:
+    operationId: withdrawSubmission
+    tags:
+      - reviews
+    summary: Withdraw submission
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: producer_or_human
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/SubmissionId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Submission"
+            example:
+              $ref: ../examples/reviews.yaml#/Submission
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReasonInput"
+          example:
+            reason: Example
+/api/v1/projects/{project_id}/submissions/{submission_id}/reviews:
+  post:
+    operationId: reviewSubmission
+    tags:
+      - reviews
+    summary: Review submission
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reviewer
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/SubmissionId
+      - $ref: ../parameters.yaml#/IfMatch
+      - $ref: ../parameters.yaml#/IdempotencyKey
+      - name: X-Lease-Token
+        in: header
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+        description: Required for agent review; omitted for human owner review.
+      - $ref: ../parameters.yaml#/CsrfToken
+    responses:
+      201:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Review"
+            example:
+              id: 01994a00-0000-7000-8000-0000000002bc
+              submission_id: 01994a00-0000-7000-8000-000000000258
+              actor_id: 01994a00-0000-7000-8000-0000000000ca
+              decision: reject
+              reason: Add deterministic tie-breaking tests.
+              created_at: 2026-09-14T09:00:00Z
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReviewInput"
+          example:
+            decision: reject
+            reason: Add deterministic tie-breaking tests.
+            claim_id: 01994a00-0000-7000-8000-00000000012c
+  get:
+    operationId: listSubmissionReviews
+    tags:
+      - reviews
+    summary: List submission reviews
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/SubmissionId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageReview"
+            example:
+              items: []
