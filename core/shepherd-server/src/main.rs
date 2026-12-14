@@ -5,12 +5,12 @@ mod ui_assets;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::Duration;
 
 use anyhow::Context;
 use clap::{Parser, Subcommand};
 use shepherd_core::storage::{self, maintenance};
 use shepherd_server::logging::{JsonLogger, LogQueue};
+use shepherd_server::shutdown;
 
 /// Local-first hub for agent-driven work.
 #[derive(Parser, Debug)]
@@ -75,7 +75,7 @@ async fn main() -> anyhow::Result<ExitCode> {
         .context("log subscriber")?;
     let outcome = run(cli).await;
     // Bounded, so a stderr nobody reads cannot hold the exit.
-    logs.flush_within(Duration::from_secs(2));
+    logs.flush_within(shutdown::LOG_FLUSH);
     outcome
 }
 

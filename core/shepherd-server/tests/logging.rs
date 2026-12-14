@@ -1,6 +1,6 @@
 mod common;
 
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -283,4 +283,44 @@ fn a_stalled_log_stream_drops_and_counts_lines_instead_of_blocking() {
         ]
     );
     assert_eq!(out.lines()[1]["level"], "WARN");
+}
+
+/// A stream whose writes or flushes fail, as a closed stderr's do.
+struct Failing {
+    write: bool,
+    flush: bool,
+}
+
+impl Write for Failing {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if self.write {
+            return Err(ErrorKind::BrokenPipe.into());
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        if self.flush {
+            return Err(ErrorKind::BrokenPipe.into());
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn a_flush_reports_whether_the_stream_took_every_line() {
+    for (write, flush, written) in [
+        (false, false, true),
+        (true, false, false),
+        (false, true, false),
+    ] {
+        let queue = LogQueue::spawn(Failing { write, flush }, 4).unwrap();
+        let logger = JsonLogger::new(queue.clone(), tracing::Level::INFO);
+        tracing::subscriber::with_default(logger, || tracing::info!("one line"));
+        assert_eq!(
+            queue.flush_within(Duration::from_secs(5)),
+            written,
+            "failing write {write}, failing flush {flush}"
+        );
+    }
 }

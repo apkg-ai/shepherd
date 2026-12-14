@@ -84,7 +84,7 @@ Product fixes found by these tests:
 
 - The reviewer-policy refusal repeated itself ("…review policy: caller does not match the review policy"); its reason now names the reviewer the submission needs.
 - At 320 px the goal graph's bordered canvas was 2 px wider than the viewport; it is now `border-box`.
-- The daemon wrote each log line to stderr while holding the logger's lock, so a parent that piped stderr and never read it froze every request, `/health` included, once the pipe filled. Lines now go through a bounded queue to a writer thread; past 1,024 waiting lines new ones are dropped and counted, a `WARN` line reports the count once the stream is read again, and exit waits at most 2 s for the queue. `a_daemon_whose_stderr_nobody_reads_keeps_answering` sends 4,000 requests with stderr unread and accounts for every line as written or dropped; with the old logger it fails within 5 s.
+- The daemon wrote each log line to stderr while holding the logger's lock, so a parent that piped stderr and never read it froze every request, `/health` included, once the pipe filled. Lines now go through a bounded queue to a writer thread; past 1,024 waiting lines new ones are dropped and counted, a `WARN` line reports the count once the stream is read again, and exit waits at most 1 s for the queue. That second comes out of the database close, now 4 s, so a stop still ends within 15 s; a compile-time assertion keeps the three windows at 15 s. `a_daemon_whose_stderr_nobody_reads_keeps_answering` sends 4,000 requests with stderr unread and accounts for every line as written or dropped; with the old logger it fails within 5 s.
 
 | Acceptance sentence | Check |
 |---|---|
@@ -125,7 +125,7 @@ Cross-adapter parity: one table in `testing::parity` (stale revision, wrong acto
 
 Local results (Debian 13 x86_64, i7-7700K 8 CPUs, 62.5 GiB, NVMe; Node 26.13.0, Rust 1.100.1):
 
-- `core/`: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass. `cargo test --workspace` passes 1,112 tests in 68 suites, 0 failed; each new target runs its tests (core `v1_acceptance` 3, server `v1_acceptance` 11, CLI and MCP `parity` 2 each). Repeated runs of the server agent tests (5×), the kill-recovery test (5×), the core target (3×), the race (3×, both orders observed every time) and the log tests (3×) passed.
+- `core/`: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass. `cargo test --workspace` passes 1,113 tests in 68 suites, 0 failed; each new target runs its tests (core `v1_acceptance` 3, server `v1_acceptance` 11, CLI and MCP `parity` 2 each). Repeated runs of the server agent tests (5×), the kill-recovery test (5×), the core target (3×), the race (3×, both orders observed every time) and the log tests (3×) passed.
 - Coverage, as CI computes it with cargo-llvm-cov 0.9.4 and `scripts/coverage-report.ts --check`: core 96.9% unit, 94.3% integration, 95.9% union; UI 96.3% unit, 80.6% E2E, 95.7% union. All thresholds are met.
 - `ui/`: `node --run lint`, `fmt:check` and `typecheck` pass, and `test:unit:cov` passes 699 tests in 68 files. `scripts/playwright-e2e.sh` with `E2E_COVERAGE=1` passes 66 tests and skips 1, the opt-in maximum graph.
 - `scripts/hurl-e2e.sh` (Hurl 8.1.0) passes 5 files, 0 failed. `scripts/v1-agent-handoff-e2e.sh` and `scripts/smoke.sh` pass.

@@ -157,6 +157,15 @@ fn prepared_reports(live: &Live, base: &str, tasks: &[String], agents: &[Agent])
         .collect()
 }
 
+/// Releases waiting workers when dropped.
+struct Release<'a>(&'a AtomicBool);
+
+impl Drop for Release<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
 fn doctor_passes(data: &Path, home: &Path) {
     let output = run_cli(data, home, home, &["doctor", "--json"]);
     let report: Value = serde_json::from_slice(&output.stdout).unwrap_or(Value::Null);
@@ -181,21 +190,21 @@ fn a_kill_during_reports_leaves_each_whole_or_absent_and_retries_apply_once() {
     // Every agent reports its four tasks while the daemon is killed mid-stream;
     // reports not yet sent at the fifth answer wait for the kill.
     let answered = AtomicUsize::new(0);
-    let killed = AtomicBool::new(false);
+    let released = AtomicBool::new(false);
     let client = live.client.clone();
     let mut outcomes: Vec<Option<Value>> = Vec::new();
     std::thread::scope(|scope| {
         let workers: Vec<_> = (0..agents.len())
             .map(|i| {
-                let (client, agents, pending, answered, killed) =
-                    (&client, &agents, &pending, &answered, &killed);
+                let (client, agents, pending, answered, released) =
+                    (&client, &agents, &pending, &answered, &released);
                 scope.spawn(move || {
                     pending
                         .iter()
                         .filter(|p| p.agent == i)
                         .map(|p| {
                             while answered.load(Ordering::SeqCst) >= 5
-                                && !killed.load(Ordering::SeqCst)
+                                && !released.load(Ordering::SeqCst)
                             {
                                 std::thread::yield_now();
                             }
@@ -219,13 +228,15 @@ fn a_kill_during_reports_leaves_each_whole_or_absent_and_retries_apply_once() {
                 })
             })
             .collect();
+        // Opens the gate on a panic too, before the scope joins the workers.
+        let gate = Release(&released);
         let deadline = Instant::now() + Duration::from_secs(30);
         while answered.load(Ordering::SeqCst) < 5 {
             assert!(Instant::now() < deadline, "no report was answered");
             std::thread::yield_now();
         }
         live.kill();
-        killed.store(true, Ordering::SeqCst);
+        drop(gate);
         let mut by_agent: Vec<_> = workers.into_iter().map(|w| w.join().unwrap()).collect();
         for p in &pending {
             outcomes.push(by_agent[p.agent].remove(0));

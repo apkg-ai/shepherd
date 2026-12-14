@@ -11,7 +11,7 @@ use super::{encode, stamped};
 
 enum Message {
     Line(Vec<u8>),
-    Flush(SyncSender<()>),
+    Flush(SyncSender<bool>),
 }
 
 /// Hands each line to a writer thread, so a log stream nobody reads never
@@ -36,7 +36,8 @@ impl LogQueue {
         Ok(Self { lines, dropped })
     }
 
-    /// Waits up to `limit` for every line queued so far to be written.
+    /// Waits up to `limit` for every line queued so far to be written; false
+    /// if one was not, in time or at all.
     pub fn flush_within(&self, limit: Duration) -> bool {
         let deadline = Instant::now() + limit;
         let (done, written) = mpsc::sync_channel(1);
@@ -53,7 +54,7 @@ impl LogQueue {
         }
         written
             .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-            .is_ok()
+            .unwrap_or(false)
     }
 }
 
@@ -71,24 +72,24 @@ impl Write for LogQueue {
 }
 
 fn write_lines<W: Write>(mut out: W, waiting: &Receiver<Message>, dropped: &AtomicU64) {
+    let mut intact = true;
     for message in waiting {
-        report_drops(&mut out, dropped);
+        intact &= report_drops(&mut out, dropped).is_ok();
         match message {
-            Message::Line(line) => {
-                let _ = out.write_all(&line);
-            }
+            Message::Line(line) => intact &= out.write_all(&line).is_ok(),
             Message::Flush(done) => {
-                let _ = out.flush();
-                let _ = done.send(());
+                intact &= out.flush().is_ok();
+                // The caller may have stopped waiting.
+                let _ = done.send(intact);
             }
         }
     }
 }
 
-fn report_drops<W: Write>(out: &mut W, dropped: &AtomicU64) {
+fn report_drops<W: Write>(out: &mut W, dropped: &AtomicU64) -> io::Result<()> {
     let count = dropped.swap(0, Ordering::Relaxed);
     if count == 0 {
-        return;
+        return Ok(());
     }
     let mut line = stamped(Level::WARN);
     line.insert(
@@ -96,5 +97,5 @@ fn report_drops<W: Write>(out: &mut W, dropped: &AtomicU64) {
         "log lines dropped while the log stream was not read".into(),
     );
     line.insert("dropped".into(), Value::from(count));
-    let _ = out.write_all(&encode(line));
+    out.write_all(&encode(line))
 }
