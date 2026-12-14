@@ -315,6 +315,11 @@ async fn restore_preserves_completed_state_and_credentials() {
     let restored_key = std::fs::read(f.data_dir().join("replay-key")).unwrap();
     assert_eq!(restored_token, original_token);
     assert_eq!(restored_key, original_key);
+    for name in ["owner-token", "replay-key"] {
+        let path = f.data_dir().join(name);
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "restored {name} should be 0600");
+    }
 
     // The store opens on the restored data; ensure_owner must report the
     // persisted owner rather than bootstrapping a fresh identity.
