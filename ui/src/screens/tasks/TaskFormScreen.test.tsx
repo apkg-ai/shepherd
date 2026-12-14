@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
@@ -197,6 +197,67 @@ describe("TaskFormScreen — create mode", () => {
         work_review: "none",
       });
     });
+  });
+
+  it("shows no form until its defaults load, then submits them", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    const loaded = new Promise<void>((resolve) => (release = resolve));
+    const strict = makeProject({
+      id: "p1",
+      name: "Space Game",
+      settings: {
+        proposal_gate: false,
+        planning_required: false,
+        plan_review: "agent",
+        work_review: "none",
+      },
+    });
+    const bodies: unknown[] = [];
+    let goalServed = false;
+    const created = makeTask({ id: "new-t3", project_id: "p1", epic_id: "e1" });
+    renderRoute("/projects/p1/epics/e1/tasks/new", {
+      handlers: [
+        projectHandler(strict),
+        http.get("/api/v1/projects/:projectId/task-types", async () => {
+          await loaded;
+          return HttpResponse.json(makePage(taskTypes));
+        }),
+        http.get("/api/v1/projects/:projectId/goals/:goalId", () => {
+          goalServed = true;
+          return HttpResponse.json(goal);
+        }),
+        ...baseHandlers,
+        http.post("/api/v1/projects/p1/tasks", async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(created, { status: 201 });
+        }),
+        http.get("/api/v1/projects/:projectId/tasks/new-t3", () => HttpResponse.json(created)),
+      ],
+    });
+
+    // The goal loads last (it waits on the epic), so only the task types are pending now.
+    await waitFor(() => expect(goalServed).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.getByRole("status")).toHaveTextContent("Loading");
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create task" })).not.toBeInTheDocument();
+
+    release();
+    await user.type(await screen.findByLabelText("Title"), "Defaults");
+    expect(screen.getByLabelText("Plan review")).toHaveValue("agent");
+    await user.click(screen.getByRole("button", { name: "Create task" }));
+
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        expect.objectContaining({
+          type_key: "code",
+          planning_required: false,
+          plan_review: "agent",
+          work_review: "none",
+        }),
+      ]),
+    );
   });
 
   it("shows field errors on 422", async () => {

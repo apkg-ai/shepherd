@@ -294,6 +294,54 @@ fn backup_accepts_relative_and_absolute_outputs() {
 }
 
 #[test]
+fn backup_and_restore_print_no_credential_content() {
+    let fake_home = tempfile::tempdir().unwrap();
+    let data_dir = private_dir();
+    let work = tempfile::tempdir().unwrap();
+    let ui_dist = ui_dir();
+    drop(spawn_daemon(
+        data_dir.path(),
+        ui_dist.path(),
+        fake_home.path(),
+        &[],
+    ));
+    let token = std::fs::read_to_string(data_dir.path().join("owner-token")).unwrap();
+    let key = std::fs::read(data_dir.path().join("replay-key")).unwrap();
+    let hex: String = key.iter().map(|b| format!("{b:02x}")).collect();
+    let listed = format!("{key:?}");
+
+    let backup = work.path().join("backup");
+    let mut printed = Vec::new();
+    for args in [
+        ["backup", "--output", backup.to_str().unwrap()],
+        ["restore", "--from", backup.to_str().unwrap()],
+    ] {
+        let run = run_cli(data_dir.path(), fake_home.path(), work.path(), &args);
+        assert!(
+            run.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        printed.extend(run.stdout);
+        printed.extend(run.stderr);
+    }
+    let text = String::from_utf8_lossy(&printed);
+    assert!(
+        text.contains("recovery"),
+        "restore names its recovery directory: {text}"
+    );
+    assert!(!text.contains(token.trim()), "owner token printed");
+    assert!(
+        !text.contains(&hex) && !text.contains(&listed),
+        "replay key printed"
+    );
+    assert!(
+        !printed.windows(key.len()).any(|w| w == key.as_slice()),
+        "raw replay key printed"
+    );
+}
+
+#[test]
 fn serve_finishes_an_interrupted_restore_instead_of_provisioning() {
     let fake_home = tempfile::tempdir().unwrap();
     let data_dir = private_dir();

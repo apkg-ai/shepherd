@@ -204,6 +204,29 @@ test.describe("dependency graph", () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  test("a refused cycle keeps the selection and adds no edge", async ({ page }) => {
+    await login(page);
+    await page.goto(`/#/projects/${projectId}/goals/${goalId}`);
+    const panel = page.getByRole("complementary", { name: "Selected item details" });
+    const edges = page.locator(".react-flow__edge");
+
+    await page.locator(`.react-flow__node[data-id="${epicIds[0]}"]`).click();
+    await expect(panel.getByText("Epic Alpha")).toBeVisible();
+    const before = await edges.count();
+    await page.getByRole("button", { name: "Add dependency" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add dependency" });
+    // Beta already requires Alpha, so Alpha requiring Beta closes a cycle.
+    await dialog.getByLabel("This item requires:").selectOption({ label: "Epic Beta" });
+    await dialog.getByRole("button", { name: "Add" }).click();
+
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(panel.getByText("Epic Alpha")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add dependency" })).toBeEnabled();
+    await expect(edges).toHaveCount(before);
+  });
+
   test("keyboard navigation: Enter on list view toggle works", async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on("console", (msg) => {
