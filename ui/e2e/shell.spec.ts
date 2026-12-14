@@ -1,7 +1,7 @@
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
 
-test.describe("scaffold shell", () => {
+test.describe("app shell", () => {
   test("home renders the project list after login", async ({ page }) => {
     await login(page);
     await page.goto("/#/");
