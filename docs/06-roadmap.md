@@ -4,8 +4,8 @@ Stable v1 is built: every step of the [implementation handbook](../plan/steps/RE
 
 ## Release checklist
 
-1. On the release commit of `main`, the Quality Gates, Dependency Scan and SAST workflows pass, and a Performance run started by hand (`workflow_dispatch`) passes.
-2. Set `version` under `[workspace.package]` in `core/Cargo.toml` to the release, for example `1.0.0`, build so `core/Cargo.lock` follows, and merge that change: the release workflow refuses a tag that differs from `v` + that version.
+1. Set `version` under `[workspace.package]` in `core/Cargo.toml` to the release, for example `1.0.0`, build so `core/Cargo.lock` follows, and merge that change: the release workflow refuses a tag that differs from `v` + that version.
+2. On that merge commit, check that the Quality Gates, Dependency Scan and SAST workflows passed (they run on every push to `main`), then start Performance by hand (`workflow_dispatch`) on `main` and check that it passes: it does not run on pushes.
 3. Publish a GitHub release tagged `v1.0.0` from that commit. The Release workflow builds the three archives, smoke-tests each from an unrelated directory, and attaches them with `SHA256SUMS`.
 4. Download one archive, verify it against `SHA256SUMS` and follow [install.md](install.md) from a clean machine or user.
 5. Close [#79 v1 028 Documentation and release readiness](https://github.com/apkg-ai/shepherd/issues/79), [#12](https://github.com/apkg-ai/shepherd/issues/12) and the milestone.

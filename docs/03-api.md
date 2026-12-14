@@ -44,7 +44,7 @@ echo '{"label": "planner"}' | shepherd api createAgent --token-file <data-dir>/o
 
 `shepherd api` calls any served operation under its contract name, as in `shepherd api listProjects`. Path and query parameters are kebab-case flags (`--project-id`), the request body comes from `--body-file PATH` (`-` for stdin), and `--if-match`, `--idempotency-key` and `--lease-file` supply the protocol headers; nothing is defaulted, so a missing header comes back as the daemon's 428. Body fields outside the contract are refused before anything is sent. `--json` prints the response as JSON; `--output PATH` writes it to a new file instead.
 
-The work-loop aliases (`work list`, `task get`, `task claim`, `task context`, `claim renew`, `claim release`, `claim report`, `document append`, `submission review`) and how an agent uses them are in the [agent guide](agent-guide.md). `shepherd api getEvents --project-id P` streams one event JSON per line.
+The work-loop aliases (`shepherd work list`, `shepherd task get`, `shepherd task claim`, `shepherd task context`, `shepherd claim renew`, `shepherd claim release`, `shepherd claim report`, `shepherd document append`, `shepherd submission review`) and how an agent uses them are in the [agent guide](agent-guide.md). `shepherd api getEvents --project-id P` streams one event JSON per line.
 
 | Exit | Meaning |
 |---|---|

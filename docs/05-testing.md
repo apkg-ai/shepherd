@@ -4,7 +4,7 @@ Every pull request runs the gates in the [README](../README.md#quality-gates). T
 
 ## Run the gates locally
 
-Use Node from [.nvmrc](../.nvmrc) and Rust from [rust-toolchain.toml](../rust-toolchain.toml), run `npm ci` at the root and in `ui/`, and generate the wire types and UI client once: `scripts/regen-generated.sh`, then `node --run generate:api` in `ui/`.
+Install the toolchains and the pinned generator from the [README build steps](../README.md#build-from-source): Node from [.nvmrc](../.nvmrc), Rust from [rust-toolchain.toml](../rust-toolchain.toml), and `cargo install openapi-to-rust --version 0.26.0 --locked`, which `scripts/regen-generated.sh` and `scripts/check-v1-contracts.sh` need. Then run `npm ci` at the root and in `ui/`, and generate the wire types and UI client once: `scripts/regen-generated.sh`, then `node --run generate:api` in `ui/`.
 
 | Gate | Command | Run from |
 |---|---|---|
