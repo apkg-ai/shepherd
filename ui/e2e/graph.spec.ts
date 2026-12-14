@@ -1,6 +1,6 @@
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
-import { post } from "./helpers/api";
+import { api, get, post } from "./helpers/api";
 
 test.describe("dependency graph", () => {
   let projectId: string;
@@ -249,6 +249,47 @@ test.describe("dependency graph", () => {
     await expect(panel.getByText("Epic Alpha")).toBeVisible();
     await expect(page.getByRole("button", { name: "Add dependency" })).toBeEnabled();
     await expect(edges).toHaveCount(before);
+  });
+
+  test("a dependency refused for active work keeps the selection and adds no edge", async ({
+    page,
+  }) => {
+    const goal = await post(`/api/v1/projects/${projectId}/goals`, { title: "Busy Goal" });
+    const busy = await post(`/api/v1/projects/${projectId}/epics`, {
+      goal_id: goal.id,
+      title: "Epic Busy",
+    });
+    await post(`/api/v1/projects/${projectId}/epics`, { goal_id: goal.id, title: "Epic Free" });
+    const task = await post(`/api/v1/projects/${projectId}/tasks`, {
+      epic_id: busy.id,
+      title: "Claimed work",
+      type_key: "code",
+    });
+    await api(
+      "POST",
+      `/api/v1/projects/${projectId}/tasks/${task.id}/claims`,
+      { phase: "execute" },
+      { ifMatch: task.revision },
+    );
+
+    await login(page);
+    await page.goto(`/#/projects/${projectId}/goals/${goal.id}`);
+    const panel = page.getByRole("complementary", { name: "Selected item details" });
+    const edges = page.locator(".react-flow__edge");
+    await page.locator(`.react-flow__node[data-id="${busy.id}"]`).click();
+    await expect(panel.getByText("Epic Busy")).toBeVisible();
+    const before = await edges.count();
+    await page.getByRole("button", { name: "Add dependency" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add dependency" });
+    await dialog.getByLabel("This item requires:").selectOption({ label: "Epic Free" });
+    await dialog.getByRole("button", { name: "Add" }).click();
+
+    await expect(page.getByRole("alert")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(panel.getByText("Epic Busy")).toBeVisible();
+    await expect(edges).toHaveCount(before);
+    const graph = await get(`/api/v1/projects/${projectId}/goals/${goal.id}/graph`);
+    expect(graph.dependencies).toEqual([]);
   });
 
   test("keyboard navigation: Enter on list view toggle works", async ({ page }) => {

@@ -81,6 +81,6 @@ Decisions at merge: review-phase claims were refused until step 012 enabled them
 | Block epic revokes planning/execution claims | `block_epic_revokes_planning_and_execution_claims` |
 | Lost claim response replay returns same lease; release does not erase saved output | `lost_claim_response_replay_returns_same_lease_release_does_not_erase_saved_output` |
 
-Checks at merge (PR description, from `core/`): `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --workspace` (444 passed); `python3 plan/validate.py`. Step 028 re-ran them on the current tree; see its handoff.
+Checks at merge (PR description): from `core/`, `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test --workspace` (444 passed); from the repository root, `python3 plan/validate.py`. Step 028 re-ran them on the current tree; see its handoff.
 
 Next eligible step: [010](010-reports-and-retries.md).

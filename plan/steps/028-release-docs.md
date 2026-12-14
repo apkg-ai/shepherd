@@ -81,7 +81,8 @@ Branch `v1/028-release-docs` from `main` at `28735ca`. Commits:
 | `cfee0bb` | `the_api_doc_lists_every_problem_code_under_its_status` (problem.rs); the agent handoff run checks the commands and tools docs/03-api.md cites |
 | `9612716` | `02-scaffold-boundary.hurl` → `02-catalog-boundary.hurl`; Playwright "scaffold shell" → "app shell" |
 | `0d685b2` | `ui/src/legacy.test.ts` also rejects `decomposition` |
-| this commit | `plan/validate.py` requires every step complete, no unchecked item and a handoff naming its checks, and link-checks docs/ and README.md; this record |
+| `dbf579c` | `plan/validate.py` requires every step complete, no unchecked item and a handoff naming its checks, and link-checks docs/ and README.md; this record |
+| review follow-up | From the #132 review: diagnostic mode, release order and generator setup corrected in docs; the 03-api.md aliases carry `shepherd` so the handoff run checks them; the 009 rejection tests check persisted state; the 014 restore test finishes a task before the backup; a new 018 E2E refuses a dependency for active work |
 
 The 001, 007 and 029 records still name `02-scaffold-boundary.hurl`, as it was when they merged.
 
@@ -103,7 +104,7 @@ Tests added for earlier steps' sentences: 014 `boot::backup_and_restore_print_no
 - `core/`: `cargo fmt --check` 0; `cargo clippy --workspace --all-targets -- -D warnings` 0; `cargo test --workspace` 0, 1,117 passed across 69 test targets, none ignored; `cargo test --workspace --doc` 0.
 - `ui/`: `node --run lint` 0, `node --run fmt:check` 0, `node --run typecheck` 0, `node --run test:unit:cov` 0 (701 tests in 68 files, 96.29% lines), `node --run build` 0.
 - Root: `node --run typecheck` 0; `node --run lint:spec` 0; `scripts/check-v1-contracts.sh` 0 with the pinned openapi-to-rust 0.26.0; `python3 plan/validate.py` PASS.
-- `scripts/hurl-e2e.sh` 0 (five suites) and `scripts/v1-agent-handoff-e2e.sh` 0, with hurl 8.1.0; `scripts/smoke.sh` 0; `scripts/playwright-e2e.sh` 0, 68 passed and 1 skipped (the graph-scale test runs only with `SHEPHERD_PERF`).
+- `scripts/hurl-e2e.sh` 0 (five suites) and `scripts/v1-agent-handoff-e2e.sh` 0, with hurl 8.1.0; `scripts/smoke.sh` 0; `scripts/playwright-e2e.sh` 0, 69 passed and 1 skipped (the graph-scale test runs only with `SHEPHERD_PERF`).
 - `shellcheck scripts/*.sh` 0 with the pinned 0.12.0; the semgrep scan from sast.yaml with semgrep 1.189.0: 0 findings over 591 files.
 
 Not run locally: the coverage-threshold job (`cargo-llvm-cov` is not installed here) and `scripts/performance-v1.sh`; the Quality Gates coverage-report job and the Performance workflow run them on the pull request, which touches `core/` and `ui/src/`.

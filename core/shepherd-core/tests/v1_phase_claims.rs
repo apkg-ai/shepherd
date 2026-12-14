@@ -181,6 +181,21 @@ async fn count_active_claims(store: &Store, task_id: TaskId) -> i64 {
         .unwrap()
 }
 
+async fn count_events(store: &Store) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM events")
+        .fetch_one(store.pool())
+        .await
+        .unwrap()
+}
+
+async fn claim_expiry(store: &Store, claim_id: Uuid) -> (String, String) {
+    sqlx::query_as("SELECT status, expires_at FROM claims WHERE id = ?1")
+        .bind(claim_id.to_string())
+        .fetch_one(store.pool())
+        .await
+        .unwrap()
+}
+
 async fn reload_task(s: &Setup, project: ProjectId, task_id: TaskId) -> Task {
     s.store.get_task(&project, &task_id).await.unwrap()
 }
@@ -330,6 +345,7 @@ async fn planning_claim_while_upstream_epic_waits_succeeds_execute_fails() {
 
     // Execute claim should fail: epic prerequisite unmet.
     let updated = reload_task(&s, project.id, task.id).await;
+    let events_before = count_events(&s.store).await;
     s.clock.advance(TimeDelta::milliseconds(1));
     let err = s
         .store
@@ -347,6 +363,11 @@ async fn planning_claim_while_upstream_epic_waits_succeeds_execute_fails() {
         matches!(err, DomainError::NotEligible(_)),
         "expected NotEligible, got: {err:?}"
     );
+    let after = reload_task(&s, project.id, task.id).await;
+    assert_eq!(after.revision, updated.revision);
+    assert_eq!(after.status, updated.status);
+    assert_eq!(count_active_claims(&s.store, task.id).await, 0);
+    assert_eq!(count_events(&s.store).await, events_before);
 }
 
 // --- Acceptance test 3 ---
@@ -397,6 +418,9 @@ async fn renew_at_exact_expiry_fails() {
     s.clock.advance(TimeDelta::seconds(60));
 
     // At exact expiry: renew must fail (expires_at <= now).
+    let claim_before = claim_expiry(&s.store, grant.claim.id).await;
+    let task_before = reload_task(&s, project.id, task.id).await;
+    let events_before = count_events(&s.store).await;
     let err = s
         .store
         .renew_claim(
@@ -416,6 +440,12 @@ async fn renew_at_exact_expiry_fails() {
         matches!(err, DomainError::LeaseInvalid),
         "expected LeaseInvalid at exact expiry, got: {err:?}"
     );
+    assert_eq!(claim_expiry(&s.store, grant.claim.id).await, claim_before);
+    assert_eq!(
+        reload_task(&s, project.id, task.id).await.revision,
+        task_before.revision
+    );
+    assert_eq!(count_events(&s.store).await, events_before);
 }
 
 // --- Acceptance test 4 ---

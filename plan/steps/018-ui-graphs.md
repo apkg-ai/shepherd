@@ -78,7 +78,7 @@ Step 028 found that double-clicking a node that was not yet selected never drill
 | Cross-scope candidates absent and server rejection displayed | `lists other nodes as prerequisite candidates` (`src/screens/graph/GraphActions.test.tsx`: candidates come from the scoped graph only); `a refused cycle keeps the selection and adds no edge` shows the refusal (`e2e/graph.spec.ts`, added in step 028) |
 | Double-click/Enter drills down, breadcrumb returns | `double-click and Enter drill into a node, and the breadcrumb returns` (`e2e/graph.spec.ts`, added in step 028) |
 | Claim heartbeat does not reset viewport | `claim-only change refreshes the graph without relayout` (`src/screens/graph/GraphLive.test.tsx`) |
-| Cycles/active-work failures preserve selection | `a refused cycle keeps the selection and adds no edge` (`e2e/graph.spec.ts`); `keeps dialog open on error` (`GraphActions.test.tsx`) |
+| Cycles/active-work failures preserve selection | `a refused cycle keeps the selection and adds no edge` and `a dependency refused for active work keeps the selection and adds no edge` (`e2e/graph.spec.ts`, against the real daemon); `keeps dialog open on error` (`GraphActions.test.tsx`) |
 | Large graph limit shows list fallback | `shows graph_too_large fallback when server rejects` (`src/screens/graph/GraphScreen.test.tsx`) |
 
 Checks at merge (PR description): in `ui/`, `node --run test:unit` (387 tests), `node --run typecheck`, `node --run lint` and `node --run build`; `scripts/playwright-e2e.sh` (6 graph tests with WCAG AA audits). Step 028 re-ran the UI and E2E suites on the current tree; see its handoff.
