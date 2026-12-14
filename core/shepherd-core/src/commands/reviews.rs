@@ -22,7 +22,7 @@ use super::{
 
 // plan/04: human-policy and self-review violations are 403, never a
 // retryable eligibility gate.
-pub(super) fn review_gate_error(reasons: &[GateReason]) -> DomainError {
+pub(super) fn review_refusal(reasons: &[GateReason]) -> DomainError {
     if reasons
         .iter()
         .any(|reason| reason.code == GateCode::ProducerCannotReview)
@@ -168,7 +168,7 @@ impl Store {
                         .ok_or_else(|| missing_after_write("task snapshot"))?;
                     let eligibility = evaluate_task(snapshot, &actor, now);
                     if !eligibility.can_review {
-                        return Err(review_gate_error(&eligibility.reasons));
+                        return Err(review_refusal(&eligibility.reasons));
                     }
                 }
 

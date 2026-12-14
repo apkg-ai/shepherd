@@ -172,7 +172,7 @@ async fn agent_cannot_create_or_revoke_agents() {
 // Acceptance: agent cannot weaken gates — neither per-task review policy nor
 // the registry (task types, project defaults). Resource revisions stay intact.
 #[tokio::test]
-async fn agent_cannot_weaken_review_gates_via_registry() {
+async fn agent_cannot_weaken_review_policies_via_registry() {
     let f = fixture().await;
     let owner = f.owner().await;
     let agent = f
