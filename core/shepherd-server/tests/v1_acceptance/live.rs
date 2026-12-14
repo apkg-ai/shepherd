@@ -1,5 +1,5 @@
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Command, ExitStatus};
 use std::sync::{Arc, Mutex};
@@ -64,17 +64,16 @@ impl Client {
             .nth(1)
             .and_then(|code| code.parse().ok())
             .ok_or_else(|| std::io::Error::other(format!("no status line: {raw:?}")))?;
-        let (head, payload) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
+        let cut_off =
+            || std::io::Error::new(ErrorKind::UnexpectedEof, format!("reply cut off: {raw:?}"));
+        let (head, payload) = raw.split_once("\r\n\r\n").ok_or_else(cut_off)?;
         let declared = head.lines().find_map(|line| {
             let (name, value) = line.split_once(':')?;
             name.eq_ignore_ascii_case("content-length")
                 .then(|| value.trim().parse::<usize>().ok())?
         });
         if declared.is_some_and(|length| payload.len() < length) {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::UnexpectedEof,
-                format!("reply cut off: {raw:?}"),
-            ));
+            return Err(cut_off());
         }
         Ok(Reply {
             status,
@@ -244,4 +243,30 @@ fn owner_token(data: &Path) -> String {
         .unwrap()
         .trim()
         .to_string()
+}
+
+#[test]
+fn a_reply_cut_off_in_its_headers_or_body_is_an_unknown_outcome() {
+    for partial in [
+        "HTTP/1.1 201 Created\r\ncontent-type: application/json\r\n",
+        "HTTP/1.1 201 Created\r\ncontent-length: 20\r\n\r\n{\"id\":",
+    ] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap().to_string();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut request = BufReader::new(&stream);
+            let mut line = String::new();
+            while request.read_line(&mut line).unwrap() > 2 {
+                line.clear();
+            }
+            (&stream).write_all(partial.as_bytes()).unwrap();
+        });
+        let reply = Client { addr }.try_send("token", "GET", "/", &[], None);
+        server.join().unwrap();
+        let err = reply
+            .err()
+            .unwrap_or_else(|| panic!("{partial:?} was accepted"));
+        assert_eq!(err.kind(), ErrorKind::UnexpectedEof, "{partial:?}: {err}");
+    }
 }

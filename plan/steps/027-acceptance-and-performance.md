@@ -125,7 +125,7 @@ Cross-adapter parity: one table in `testing::parity` (stale revision, wrong acto
 
 Local results (Debian 13 x86_64, i7-7700K 8 CPUs, 62.5 GiB, NVMe; Node 26.13.0, Rust 1.100.1):
 
-- `core/`: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass. `cargo test --workspace` passes 1,111 tests in 73 suites, 0 failed; each new target runs its tests (core `v1_acceptance` 3, server `v1_acceptance` 10, CLI and MCP `parity` 2 each). Repeated runs of the server agent tests (5×), the kill-recovery test (5×), the core target (3×), the race (3×, both orders observed every time) and the log tests (3×) passed.
+- `core/`: `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass. `cargo test --workspace` passes 1,112 tests in 68 suites, 0 failed; each new target runs its tests (core `v1_acceptance` 3, server `v1_acceptance` 11, CLI and MCP `parity` 2 each). Repeated runs of the server agent tests (5×), the kill-recovery test (5×), the core target (3×), the race (3×, both orders observed every time) and the log tests (3×) passed.
 - Coverage, as CI computes it with cargo-llvm-cov 0.9.4 and `scripts/coverage-report.ts --check`: core 96.9% unit, 94.3% integration, 95.9% union; UI 96.3% unit, 80.6% E2E, 95.7% union. All thresholds are met.
 - `ui/`: `node --run lint`, `fmt:check` and `typecheck` pass, and `test:unit:cov` passes 699 tests in 68 files. `scripts/playwright-e2e.sh` with `E2E_COVERAGE=1` passes 66 tests and skips 1, the opt-in maximum graph.
 - `scripts/hurl-e2e.sh` (Hurl 8.1.0) passes 5 files, 0 failed. `scripts/v1-agent-handoff-e2e.sh` and `scripts/smoke.sh` pass.

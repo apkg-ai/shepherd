@@ -6,8 +6,9 @@ import { join } from "node:path";
 
 import type { Json } from "./perf-http.ts";
 
-function command(program: string, args: string[]): string {
-  const result = spawnSync(program, args, { encoding: "utf8" });
+// From the repository root, so rustup reports the pinned toolchain that built the binaries.
+function command(root: string, program: string, args: string[]): string {
+  const result = spawnSync(program, args, { cwd: root, encoding: "utf8" });
   return result.status === 0 ? result.stdout.trim() : "unavailable";
 }
 
@@ -30,8 +31,8 @@ export function runner(root: string): Json {
     memory_gib: Math.round((os.totalmem() / 2 ** 30) * 10) / 10,
     disks: rotational(),
     node: process.version,
-    rust: command("rustc", ["--version"]),
-    commit: command("git", ["-C", root, "rev-parse", "HEAD"]),
+    rust: command(root, "rustc", ["--version"]),
+    commit: command(root, "git", ["rev-parse", "HEAD"]),
     ci_runner: process.env["RUNNER_NAME"] ?? null,
   };
 }
@@ -73,7 +74,7 @@ export function report(root: string, dir: string, exitCodes: Record<string, numb
   }
   if (graph) {
     lines.push(
-      "Milliseconds since navigation; interactive is the first node's panel focused after Enter.",
+      "First content, first node and interactive are milliseconds since navigation; interactive is the first node's panel focused after Enter. Longest task is the longest main-thread task, in milliseconds.",
       "",
       "| Graph run | First content | First node | Interactive | Longest task |",
       "| --- | --- | --- | --- | --- |",
