@@ -224,6 +224,7 @@
     },
     "panel": {
       "close": "Close panel",
+      "empty": "Select an item to see its details.",
       "label": "Selected item details",
       "openDetails": "Open details"
     },

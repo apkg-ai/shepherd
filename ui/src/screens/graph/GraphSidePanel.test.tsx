@@ -32,9 +32,12 @@ function renderPanel(props: GraphSidePanelProps) {
 const projectId = "p1";
 
 describe("GraphSidePanel", () => {
-  it("renders nothing when node is null", () => {
+  it("keeps its place with a hint when nothing is selected", () => {
     renderPanel({ node: null, level: "epic", projectId, onClose: vi.fn() });
-    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Selected item details" })).toHaveTextContent(
+      "Select an item to see its details.",
+    );
+    expect(screen.queryByRole("link", { name: "Open details" })).not.toBeInTheDocument();
   });
 
   it("renders node title and status", () => {

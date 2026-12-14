@@ -204,6 +204,30 @@ test.describe("dependency graph", () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  test("double-click and Enter drill into a node, and the breadcrumb returns", async ({ page }) => {
+    const graph = `#/projects/${projectId}/goals/${goalId}`;
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+    await login(page);
+    await page.goto(`/${graph}`);
+
+    await page.locator(`.react-flow__node[data-id="${epicIds[1]}"]`).dblclick();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${projectId}/epics/${epicIds[1]}$`));
+    await expect(page.getByRole("heading", { name: "Epic Beta" })).toBeVisible();
+    await crumbs.getByRole("link", { name: "Graph Goal" }).click();
+    await expect(page).toHaveURL(new RegExp(`${graph}$`));
+
+    await page.locator(`.react-flow__node[data-id="${epicIds[2]}"]`).focus();
+    await page.keyboard.press("Enter");
+    const panel = page.getByRole("complementary", { name: "Selected item details" });
+    await panel.getByRole("link", { name: "Open details" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Epic Gamma" })).toBeVisible();
+    await crumbs.getByRole("link", { name: "Graph Goal" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`${graph}$`));
+    await expect(page.locator(`.react-flow__node[data-id="${epicIds[2]}"]`)).toBeVisible();
+  });
+
   test("a refused cycle keeps the selection and adds no edge", async ({ page }) => {
     await login(page);
     await page.goto(`/#/projects/${projectId}/goals/${goalId}`);

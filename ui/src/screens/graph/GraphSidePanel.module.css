@@ -40,6 +40,12 @@
   background: var(--color-surface-raised);
 }
 
+.hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
 .content {
   display: flex;
   flex-direction: column;
@@ -58,5 +64,9 @@
     width: 100%;
     border-left: none;
     border-top: 1px solid var(--color-border);
+  }
+
+  .idle {
+    display: none;
   }
 }
