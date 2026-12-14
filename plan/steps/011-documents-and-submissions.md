@@ -1,6 +1,6 @@
 # 011 — Versioned documents and plan selection
 
-Status: implemented on branch `v1-011-documents-and-submissions` (PR pending). Requirements: CONTENT-01 REVIEW-02.
+Status: complete — merged in [#93](https://github.com/apkg-ai/shepherd/pull/93) as `d6277eb`. Requirements: CONTENT-01 REVIEW-02.
 
 ## Objective and prerequisites
 

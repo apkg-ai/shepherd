@@ -1,6 +1,6 @@
 # 002 — Fresh database and command infrastructure
 
-Status: implemented on branch `002-storage-foundation` (PR pending). Requirements: DATA-01.
+Status: complete — merged in [#83](https://github.com/apkg-ai/shepherd/pull/83) as `12c59cd`. Requirements: DATA-01.
 
 ## Objective and prerequisites
 

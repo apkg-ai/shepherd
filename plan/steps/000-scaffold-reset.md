@@ -1,6 +1,6 @@
 # 000 — Reset to a green v1 scaffold
 
-Status: complete (PR #81). Requirements: OPS-01.
+Status: complete — merged in [#81](https://github.com/apkg-ai/shepherd/pull/81) as `fb0ec7e`. Requirements: OPS-01.
 
 ## Objective and prerequisites
 

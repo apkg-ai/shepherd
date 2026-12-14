@@ -1,6 +1,6 @@
 # 020 — Settings, identities and real-time integration
 
-Status: implemented on branch `v1/020-ui-live-settings` (PR pending). Requirements: UI-01 AUTH-01 DATA-01.
+Status: complete — merged in [#123](https://github.com/apkg-ai/shepherd/pull/123) as `ea7f7b1`. Requirements: UI-01 AUTH-01 DATA-01.
 
 ## Objective and prerequisites
 

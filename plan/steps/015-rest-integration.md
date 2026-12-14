@@ -1,6 +1,6 @@
 # 015 — REST integration and resumable SSE
 
-Status: complete — REST and SSE delivered here; portability wiring delivered by step [029](029-project-export-import.md). Requirements: API-01 DATA-01.
+Status: complete — merged in [#100](https://github.com/apkg-ai/shepherd/pull/100) as `a0a4c6e`; portability wiring delivered by step [029](029-project-export-import.md) ([#119](https://github.com/apkg-ai/shepherd/pull/119)). Requirements: API-01 DATA-01.
 
 ## Objective and prerequisites
 
@@ -89,5 +89,6 @@ Limitations and temporary interfaces:
 - Replayed `claimTask` returns the original lease with a freshly assembled context bundle (the contract only guarantees the lease).
 - Replayed hierarchy mutations skip the If-Match revision check (the command does not run). The project/goal/task-type/dependency bodies return the sealed original; the task/epic bodies re-read the caller's fresh eligibility view over the sealed id, because the wire body carries caller-dependent fields the sealed core value cannot (`create_task_retry_replays_the_same_row_across_state_changes` pins the same-row guarantee).
 - The non-v1 refusal applies once the install is provisioned: with the replay key missing the daemon enters the plan/12 diagnostic-only mode before ever opening the database, so a foreign file plus missing key serves 503s instead of exiting (`boot.rs` covers the provisioned path).
+Checks at merge ([#100](https://github.com/apkg-ai/shepherd/pull/100) description), at every commit and at head: from `core/`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace` (28 suites); from the root, `python3 plan/validate.py`, `node --run lint:spec`, UI generate, typecheck, lint, unit tests and build, `scripts/hurl-e2e.sh` (4 files), `scripts/smoke.sh`, Playwright (7 passed).
 
 Next eligible steps: #97 (portability completion, finalizes 014/015), then 016 (UI shell and hierarchy).

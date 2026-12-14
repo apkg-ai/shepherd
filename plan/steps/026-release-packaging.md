@@ -1,6 +1,6 @@
 # 026 — macOS and Linux packaging
 
-Status: implemented in [#129](https://github.com/apkg-ai/shepherd/pull/129); the macOS archives are proven by that PR's Release run. Requirements: OPS-01.
+Status: complete — merged in [#129](https://github.com/apkg-ai/shepherd/pull/129) as `cddc432`; its Release run proves the macOS archives. Requirements: OPS-01.
 
 ## Objective and prerequisites
 

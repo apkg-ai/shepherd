@@ -1,6 +1,6 @@
 # 018 — Navigable scoped dependency graphs
 
-Status: not started. Requirements: UI-01 DEP-01.
+Status: complete — merged in [#106](https://github.com/apkg-ai/shepherd/pull/106) as `0a287ff`. Requirements: UI-01 DEP-01.
 
 ## Objective and prerequisites
 
@@ -57,13 +57,30 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Completion checklist
 
-- [ ] Referenced requirements and every acceptance sentence implemented.
-- [ ] Schemas, permissions, transitions and clients remain consistent.
-- [ ] Success and rejection behavior verified at the public boundary.
-- [ ] Required commands pass; material environmental limitation recorded accurately.
-- [ ] Temporary code and next-step dependencies documented.
-- [ ] Handoff below completed; next eligible step linked.
+- [x] Referenced requirements and every acceptance sentence implemented.
+- [x] Schemas, permissions, transitions and clients remain consistent.
+- [x] Success and rejection behavior verified at the public boundary.
+- [x] Required commands pass; material environmental limitation recorded accurately.
+- [x] Temporary code and next-step dependencies documented.
+- [x] Handoff below completed; next eligible step linked.
 
 ## Implementation handoff record
 
-Fill when implementing, not during planning: commit/branch; files changed; test commands and results; any reproduced limitation; temporary interfaces; next eligible step IDs. If an acceptance criterion cannot pass, leave this step incomplete and explain the concrete blocker. Do not mark complete for code that merely compiles.
+Back-filled in step 028 from [#106](https://github.com/apkg-ai/shepherd/pull/106) (squash `0a287ff`) and the current tree.
+
+Files (under `ui/src/`): `screens/graph/` (`GraphScreen`, `GraphNode`, `GraphSidePanel`, `GraphActions`, `GraphToolbar`), `lib/graphLayout.ts` (Dagre layout recomputed only on topology change), the goal and epic detail screens' graph/list toggle. Dependencies `@xyflow/react` and `@dagrejs/dagre`.
+
+Step 028 found that double-clicking a node that was not yet selected never drilled down: the first click opened the side panel under the pointer, so the second click landed on the panel. The panel's column now stays in place on wide screens, with a hint when nothing is selected.
+
+| Acceptance sentence | Test (under `ui/`) |
+|---|---|
+| Branch/join/disconnected graphs render | `lays prerequisites above their dependents`, `places disconnected nodes at finite positions` (`src/lib/graphLayout.test.ts`); the branching fixture of `e2e/graph.spec.ts` |
+| Cross-scope candidates absent and server rejection displayed | `lists other nodes as prerequisite candidates` (`src/screens/graph/GraphActions.test.tsx`: candidates come from the scoped graph only); `a refused cycle keeps the selection and adds no edge` shows the refusal (`e2e/graph.spec.ts`, added in step 028) |
+| Double-click/Enter drills down, breadcrumb returns | `double-click and Enter drill into a node, and the breadcrumb returns` (`e2e/graph.spec.ts`, added in step 028) |
+| Claim heartbeat does not reset viewport | `claim-only change refreshes the graph without relayout` (`src/screens/graph/GraphLive.test.tsx`) |
+| Cycles/active-work failures preserve selection | `a refused cycle keeps the selection and adds no edge` (`e2e/graph.spec.ts`); `keeps dialog open on error` (`GraphActions.test.tsx`) |
+| Large graph limit shows list fallback | `shows graph_too_large fallback when server rejects` (`src/screens/graph/GraphScreen.test.tsx`) |
+
+Checks at merge (PR description): Vitest 387 tests, 6 Playwright graph tests with WCAG AA audits, typecheck, lint and build clean. Step 028 re-ran the UI and E2E suites on the current tree; see its handoff.
+
+Next eligible steps: [019](019-ui-documents-and-reviews.md), [020](020-ui-live-settings.md).

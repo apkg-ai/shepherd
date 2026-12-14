@@ -1,6 +1,6 @@
 # 012 — Human and independent agent review
 
-Status: implemented on branch `v1-012-reviews` (PR pending). Requirements: REVIEW-01 REVIEW-02.
+Status: complete — merged in [#94](https://github.com/apkg-ai/shepherd/pull/94) as `c488b87`. Requirements: REVIEW-01 REVIEW-02.
 
 ## Objective and prerequisites
 

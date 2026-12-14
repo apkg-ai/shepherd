@@ -1,6 +1,6 @@
 # 007 — Local owner and agent credentials
 
-Status: implemented on branch `v1-007-identity-and-permissions` (PR pending). Requirements: AUTH-01.
+Status: complete — merged in [#89](https://github.com/apkg-ai/shepherd/pull/89) as `fb9b6ea`. Requirements: AUTH-01.
 
 ## Objective and prerequisites
 

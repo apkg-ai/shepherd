@@ -1,6 +1,6 @@
 # 009 — Planning and execution leases
 
-Status: not started. Requirements: CLAIM-01 FLOW-02.
+Status: complete — merged in [#91](https://github.com/apkg-ai/shepherd/pull/91) as `53dd4fe`. Requirements: CLAIM-01 FLOW-02.
 
 ## Objective and prerequisites
 
@@ -58,13 +58,29 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Completion checklist
 
-- [ ] Referenced requirements and every acceptance sentence implemented.
-- [ ] Schemas, permissions, transitions and clients remain consistent.
-- [ ] Success and rejection behavior verified at the public boundary.
-- [ ] Required commands pass; material environmental limitation recorded accurately.
-- [ ] Temporary code and next-step dependencies documented.
-- [ ] Handoff below completed; next eligible step linked.
+- [x] Referenced requirements and every acceptance sentence implemented.
+- [x] Schemas, permissions, transitions and clients remain consistent.
+- [x] Success and rejection behavior verified at the public boundary.
+- [x] Required commands pass; material environmental limitation recorded accurately.
+- [x] Temporary code and next-step dependencies documented.
+- [x] Handoff below completed; next eligible step linked.
 
 ## Implementation handoff record
 
-Fill when implementing, not during planning: commit/branch; files changed; test commands and results; any reproduced limitation; temporary interfaces; next eligible step IDs. If an acceptance criterion cannot pass, leave this step incomplete and explain the concrete blocker. Do not mark complete for code that merely compiles.
+Back-filled in step 028 from [#91](https://github.com/apkg-ai/shepherd/pull/91) (squash `53dd4fe`) and the current tree; the step merged without its record.
+
+Files: `core/shepherd-core/src/lease.rs` (random 32-byte lease, SHA-256 at rest, constant-time comparison), `src/model/claim.rs`, `src/commands/claims.rs` (`claim_task`, `renew_claim`, `release_claim`), `src/queries/claims.rs` (`list_claims`; expiry is computed on read, never written), `src/error.rs` (`lease_invalid`, `not_eligible`), `tests/v1_phase_claims.rs`.
+
+Decisions at merge: review-phase claims were refused until step 012 enabled them; `attempt_count` counts execute reports only (step 010); a planning claim does not activate its epic; If-Match is required to claim, not to renew or release.
+
+| Acceptance sentence | Test (`core/shepherd-core/tests/v1_phase_claims.rs`) |
+|---|---|
+| Ten simultaneous claims yield one active winner | `ten_simultaneous_claims_yield_one_active_winner` |
+| Planning claim while upstream epic waits succeeds; execute fails | `planning_claim_while_upstream_epic_waits_succeeds_execute_fails` |
+| Renew at exact expiry fails | `renew_at_exact_expiry_fails` |
+| Block epic revokes planning/execution claims | `block_epic_revokes_planning_and_execution_claims` |
+| Lost claim response replay returns same lease; release does not erase saved output | `lost_claim_response_replay_returns_same_lease_release_does_not_erase_saved_output` |
+
+Checks at merge (PR description, from `core/`): `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --workspace` (444 passed); `python3 plan/validate.py`. Step 028 re-ran them on the current tree; see its handoff.
+
+Next eligible step: [010](010-reports-and-retries.md).

@@ -1,6 +1,6 @@
 # 016 — Browser session and hierarchy navigation
 
-Status: not started. Requirements: UI-01 AUTH-01.
+Status: complete — merged in [#101](https://github.com/apkg-ai/shepherd/pull/101) as `471e255`. Requirements: UI-01 AUTH-01.
 
 ## Objective and prerequisites
 
@@ -61,13 +61,28 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Completion checklist
 
-- [ ] Referenced requirements and every acceptance sentence implemented.
-- [ ] Schemas, permissions, transitions and clients remain consistent.
-- [ ] Success and rejection behavior verified at the public boundary.
-- [ ] Required commands pass; material environmental limitation recorded accurately.
-- [ ] Temporary code and next-step dependencies documented.
-- [ ] Handoff below completed; next eligible step linked.
+- [x] Referenced requirements and every acceptance sentence implemented.
+- [x] Schemas, permissions, transitions and clients remain consistent.
+- [x] Success and rejection behavior verified at the public boundary.
+- [x] Required commands pass; material environmental limitation recorded accurately.
+- [x] Temporary code and next-step dependencies documented.
+- [x] Handoff below completed; next eligible step linked.
 
 ## Implementation handoff record
 
-Fill when implementing, not during planning: commit/branch; files changed; test commands and results; any reproduced limitation; temporary interfaces; next eligible step IDs. If an acceptance criterion cannot pass, leave this step incomplete and explain the concrete blocker. Do not mark complete for code that merely compiles.
+Back-filled in step 028 from [#101](https://github.com/apkg-ai/shepherd/pull/101) (squash `471e255`) and the current tree.
+
+Files: client foundation (`same-origin` credentials, `X-CSRF-Token` on writes, transport retry, `src/lib/idempotency.ts`); `src/screens/identity/AuthBoundary.tsx` and `LoginScreen.tsx`; `src/components/Breadcrumbs.tsx`; `src/screens/AppLayout.tsx`; `src/screens/projects/ProjectListScreen.tsx` and `ProjectOverviewScreen.tsx`; `src/screens/goals/GoalDetailScreen.tsx` and `GoalFormScreen.tsx`, all under `ui/`.
+
+| Acceptance sentence | Test (under `ui/`) |
+|---|---|
+| Deep links resolve | `Space Game: plan early, unlock, review and watch it update live` opens goal, epic and review pages by URL (`e2e/v1-acceptance.spec.ts`); `unknown routes show NotFound with a way back home` (`e2e/shell.spec.ts`) |
+| Login expires cleanly | `an ended session asks to sign in over the page and keeps the draft` (`e2e/session.spec.ts`); `redirects to /login on 401` (`src/screens/identity/AuthBoundary.test.tsx`) |
+| A project with two goals navigates independently | `a project with two goals navigates to each goal and its own epics` (`src/screens/projects/ProjectOverviewScreen.test.tsx`, added in step 028) |
+| Empty hierarchy has the correct CTA | `shows the empty state with CTA when no projects exist` (`src/screens/shell.test.tsx`); `shows empty state with CTA when no goals` (`ProjectOverviewScreen.test.tsx`) |
+| Fields never submit before defaults load | `shows no form until its defaults load, then submits them` (`src/screens/tasks/TaskFormScreen.test.tsx`, added in step 028); `AppLayout` renders no project page before the project, and its settings, load |
+| Scaffold shell/accessibility checks remain green and the new v1 route tests pass | `e2e/shell.spec.ts`, `e2e/a11y.spec.ts` |
+
+Checks at merge (PR description): Vitest 171 tests in 16 files, typecheck, lint and build clean. Step 028 re-ran the UI and E2E suites on the current tree; see its handoff.
+
+Next eligible step: [017](017-ui-task-details.md).

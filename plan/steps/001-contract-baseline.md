@@ -1,6 +1,6 @@
 # 001 — Contract baseline and generation scaffolding
 
-Status: complete (PR #82). Requirements: API-01.
+Status: complete — merged in [#82](https://github.com/apkg-ai/shepherd/pull/82) as `b936d11`. Requirements: API-01.
 
 ## Objective and prerequisites
 

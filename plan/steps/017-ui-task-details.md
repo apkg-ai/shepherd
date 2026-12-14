@@ -1,6 +1,6 @@
 # 017 — Task and epic forms, phases and actions
 
-Status: not started. Requirements: UI-01 FLOW-01.
+Status: complete — merged in [#105](https://github.com/apkg-ai/shepherd/pull/105) as `9ac6251`. Requirements: UI-01 FLOW-01.
 
 ## Objective and prerequisites
 
@@ -58,13 +58,28 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Completion checklist
 
-- [ ] Referenced requirements and every acceptance sentence implemented.
-- [ ] Schemas, permissions, transitions and clients remain consistent.
-- [ ] Success and rejection behavior verified at the public boundary.
-- [ ] Required commands pass; material environmental limitation recorded accurately.
-- [ ] Temporary code and next-step dependencies documented.
-- [ ] Handoff below completed; next eligible step linked.
+- [x] Referenced requirements and every acceptance sentence implemented.
+- [x] Schemas, permissions, transitions and clients remain consistent.
+- [x] Success and rejection behavior verified at the public boundary.
+- [x] Required commands pass; material environmental limitation recorded accurately.
+- [x] Temporary code and next-step dependencies documented.
+- [x] Handoff below completed; next eligible step linked.
 
 ## Implementation handoff record
 
-Fill when implementing, not during planning: commit/branch; files changed; test commands and results; any reproduced limitation; temporary interfaces; next eligible step IDs. If an acceptance criterion cannot pass, leave this step incomplete and explain the concrete blocker. Do not mark complete for code that merely compiles.
+Back-filled in step 028 from [#105](https://github.com/apkg-ai/shepherd/pull/105) (squash `9ac6251`) and the current tree.
+
+Files (under `ui/src/`): `lib/useEntityForm.ts` and `components/ConflictView.tsx` (shared by the goal, epic and task forms), `components/{EligibilityPanel,PhaseBadge,ProgressCounts,StatusFilter,ReasonDialog}.tsx`; screens `epics/EpicFormScreen.tsx`, `epics/EpicDetailScreen.tsx`, `tasks/TaskFormScreen.tsx`, `tasks/detail/TaskDetailScreen.tsx`, `tasks/detail/TaskActions.tsx`.
+
+| Acceptance sentence | Test (under `ui/src/`) |
+|---|---|
+| Required membership cannot be bypassed by form | `submits create with settings fields (type, reviews, planning)` sends the route's `epic_id`; `submits only changed settings in the edit payload` sends no `epic_id` (`screens/tasks/TaskFormScreen.test.tsx`) |
+| Multiple block reasons display with links | `renders multiple gate reasons with links` (`components/components.shared.test.tsx`) |
+| Description conflict preserves local draft | `shows conflict comparison on 412` keeps the local edit as "Your version" beside the current one (`TaskFormScreen.test.tsx`, `screens/epics/EpicFormScreen.test.tsx`; both forms share `ConflictView`) |
+| Busy controls prevent duplicate intent | `busy controls prevent duplicate intent`, `disables other buttons while one action is busy` (`screens/tasks/detail/TaskActions.test.tsx`) |
+| Counts distinguish cancelled/waived | `distinguishes cancelled and waived` (`components/components.shared.test.tsx`) |
+| No claim or status action is inferred from old task statuses | `renders only allowed_actions buttons — no inference from status` (`TaskActions.test.tsx`) |
+
+Checks at merge (PR description): Vitest 322 tests at 95.31% line coverage, 19 Playwright tests with WCAG AA audits, typecheck, lint, format and build clean. Step 028 re-ran the UI and E2E suites on the current tree; see its handoff.
+
+Next eligible steps: [018](018-ui-graphs.md), [019](019-ui-documents-and-reviews.md).

@@ -1,6 +1,6 @@
 # 013 — Context assembly and durable history
 
-Status: implemented on branch `v1-013-context-and-history` (PR #96). Requirements: CONTENT-01 DATA-01.
+Status: complete — merged in [#96](https://github.com/apkg-ai/shepherd/pull/96) as `ad5413f`. Requirements: CONTENT-01 DATA-01.
 
 ## Objective and prerequisites
 
@@ -59,7 +59,7 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 ## Completion checklist
 
 - [x] Referenced requirements and every acceptance sentence implemented.
-- [ ] Schemas, permissions, transitions and clients remain consistent. Open: `Event.resource_revision` contract mismatch, deferred to step 015.
+- [x] Schemas, permissions, transitions and clients remain consistent. `Event.resource_revision` mismatch resolved in step 015 ([#100](https://github.com/apkg-ai/shepherd/pull/100)).
 - [x] Success and rejection behavior verified at the core public boundary. REST boundary deferred to step 015.
 - [x] Required commands pass; material environmental limitation recorded accurately.
 - [x] Temporary code and next-step dependencies documented.

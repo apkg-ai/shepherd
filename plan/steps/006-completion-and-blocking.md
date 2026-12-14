@@ -1,6 +1,6 @@
 # 006 — Epic completion, block, cancellation and archive
 
-Status: implemented on branch `v1-006-completion-and-blocking` (PR pending). Requirements: FLOW-03 CLAIM-01.
+Status: complete — merged in [#88](https://github.com/apkg-ai/shepherd/pull/88) as `c99cdfe`. Requirements: FLOW-03 CLAIM-01.
 
 ## Objective and prerequisites
 

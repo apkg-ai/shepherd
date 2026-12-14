@@ -1,6 +1,6 @@
 # 024 — Runnable agent handoff guide
 
-Status: implemented on branch `v1/024-agent-guide` (PR #124). Requirements: API-01 CONTENT-01.
+Status: complete — merged in [#124](https://github.com/apkg-ai/shepherd/pull/124) as `9ad40a7`. Requirements: API-01 CONTENT-01.
 
 ## Objective and prerequisites
 

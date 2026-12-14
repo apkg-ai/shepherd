@@ -1,6 +1,6 @@
 # 025 — Integrity diagnostics and graceful shutdown
 
-Status: implemented on branch `v1-025-diagnostics` (PR #125). Requirements: OPS-01.
+Status: complete — merged in [#125](https://github.com/apkg-ai/shepherd/pull/125) as `9638ebe`. Requirements: OPS-01.
 
 ## Objective and prerequisites
 

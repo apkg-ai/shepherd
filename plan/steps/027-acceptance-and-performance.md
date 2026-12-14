@@ -1,6 +1,6 @@
 # 027 — Cross-interface and performance acceptance
 
-Status: implemented in [#131](https://github.com/apkg-ai/shepherd/pull/131); the performance budget is proven by that PR's [Performance run 49243851957](https://github.com/apkg-ai/shepherd/actions/runs/49243851957). Requirements: API-01 OPS-01 DATA-01.
+Status: complete — merged in [#131](https://github.com/apkg-ai/shepherd/pull/131) as `28735ca`; its [Performance run 49243851957](https://github.com/apkg-ai/shepherd/actions/runs/49243851957) proves the performance budget. Requirements: API-01 OPS-01 DATA-01.
 
 ## Objective and prerequisites
 

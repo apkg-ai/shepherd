@@ -1,6 +1,6 @@
 # 014 — Snapshot export and full backup/restore
 
-Status: backup/restore delivered in [#98](https://github.com/apkg-ai/shepherd/pull/98); snapshot export/import delivered by step [029](029-project-export-import.md) ([#114](https://github.com/apkg-ai/shepherd/issues/114)) in `core/shepherd-core/src/portability/` instead of the `export.rs` listed below. Requirements: OPS-01 DATA-01.
+Status: complete — merged in [#98](https://github.com/apkg-ai/shepherd/pull/98) as `9ddf9f5`; snapshot export/import delivered by step [029](029-project-export-import.md) ([#119](https://github.com/apkg-ai/shepherd/pull/119)) in `core/shepherd-core/src/portability/` instead of the `export.rs` listed below. Requirements: OPS-01 DATA-01.
 
 ## Objective and prerequisites
 
@@ -58,13 +58,29 @@ Expected: zero exit status, all named acceptance cases pass, no changes outside 
 
 ## Completion checklist
 
-- [ ] Referenced requirements and every acceptance sentence implemented.
-- [ ] Schemas, permissions, transitions and clients remain consistent.
-- [ ] Success and rejection behavior verified at the public boundary.
-- [ ] Required commands pass; material environmental limitation recorded accurately.
-- [ ] Temporary code and next-step dependencies documented.
-- [ ] Handoff below completed; next eligible step linked.
+- [x] Referenced requirements and every acceptance sentence implemented.
+- [x] Schemas, permissions, transitions and clients remain consistent.
+- [x] Success and rejection behavior verified at the public boundary.
+- [x] Required commands pass; material environmental limitation recorded accurately.
+- [x] Temporary code and next-step dependencies documented.
+- [x] Handoff below completed; next eligible step linked.
 
 ## Implementation handoff record
 
-Fill when implementing, not during planning: commit/branch; files changed; test commands and results; any reproduced limitation; temporary interfaces; next eligible step IDs. If an acceptance criterion cannot pass, leave this step incomplete and explain the concrete blocker. Do not mark complete for code that merely compiles.
+Back-filled in step 028 from [#98](https://github.com/apkg-ai/shepherd/pull/98) (squash `9ddf9f5`), step [029](029-project-export-import.md) ([#119](https://github.com/apkg-ai/shepherd/pull/119)) and the current tree.
+
+Backup and restore ([#98](https://github.com/apkg-ai/shepherd/pull/98)): offline `shepherd-server backup --output` and `restore --from` subcommands in `core/shepherd-core/src/storage/maintenance/` (`backup.rs`, `restore.rs`, `journal.rs`); `VACUUM INTO` snapshot, 0700 directory and 0600 files, a manifest of version, creation time, file names and SHA-256 digests only, staged restore with a recovery directory and a journal that the next `serve`, `backup` or `restore` completes. Export and import shipped in step 029 under `core/shepherd-core/src/portability/`.
+
+| Acceptance sentence | Test |
+|---|---|
+| Concurrent exporter sees one valid snapshot | `export_reads_one_snapshot_while_commands_write` (shepherd-core `v1_export_import`) |
+| Bad scope/cycle/revision refs cause atomic import failure | `invalid_imports_are_rejected_and_create_nothing` (cases include "dependency across goals", "dependency cycle", "revision numbering gap"), `failure_during_merge_commits_nothing` (`v1_export_import`) |
+| Import never reactivates claims/credentials | `imported_actors_are_revoked_and_cannot_authenticate_or_claim`, `import_keeps_terminal_and_active_work_unclaimed_and_recomputes_views` (`v1_export_import`) |
+| Full backup restores completed state, credential contents and modes, identities and idempotent replay | `restore_preserves_completed_state_and_credentials` (shepherd-core `v1_portability`; step 028 added the 0600 check on the restored files); `a_full_restore_keeps_credentials_and_streams_ask_clients_to_resync` (shepherd-server `v1_acceptance`: owner and agent tokens still authenticate) |
+| Wrong checksum or group/world-readable credential files fail before replacement | `restore_rejects_wrong_checksum`, `restore_rejects_group_readable_credential` (`v1_portability`) |
+| Backup manifests and logs contain no token content | `backup_manifest_contains_valid_checksums_no_secrets` (`v1_portability`); `backup_and_restore_print_no_credential_content` (shepherd-server `boot`, added in step 028) |
+| Backup directories/files are created with 0700/0600 modes | `backup_creates_directory_and_files_with_correct_modes` (`v1_portability`) |
+
+Checks at merge (PR description, from `core/`): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace` (669 passed); `python3 plan/validate.py`. Step 028 re-ran them on the current tree; see its handoff.
+
+Next eligible step: [015](015-rest-integration.md).
