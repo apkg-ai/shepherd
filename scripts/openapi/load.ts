@@ -25,6 +25,8 @@ function normalize(value: unknown, file: string): Json {
       if (typeof key !== "string" && typeof key !== "number") {
         throw new Error(`${show(file)}: unsupported key ${String(key)}`);
       }
+      // YAML keeps 200 and "200" apart; the bundle cannot.
+      if (out.has(String(key))) throw new Error(`${show(file)}: duplicate key ${String(key)}`);
       out.set(String(key), normalize(item, file));
     }
     return out;

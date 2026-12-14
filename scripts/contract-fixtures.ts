@@ -2,7 +2,7 @@
 // Fixtures for scripts/check-v1-contracts.sh.
 // Usage:
 //   node scripts/contract-fixtures.ts mutate <broken-ref|corrupt-example|invalid-timestamp|renamed-operation> <plan-copy-dir>
-//   node scripts/contract-fixtures.ts mutate-source <stale-source|redeclared-problem|unindexed-route|broken-file-ref> <openapi-src-copy>
+//   node scripts/contract-fixtures.ts mutate-source <stale-source|redeclared-problem|unindexed-route|broken-file-ref|duplicate-key|overlapping-rule> <openapi-src-copy>
 //   node scripts/contract-fixtures.ts server-config <repo-root> <out-toml> <output-dir>
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -78,6 +78,12 @@ if (command === "mutate") {
     edit("paths/projects.yaml", (doc) =>
       doc.setIn(["/api/v1/projects/{project_id}", "get", "parameters", 0, "$ref"], "../parameters.yaml#/NoSuchParameter"),
     );
+  } else if (mutation === "duplicate-key") {
+    edit("paths/system.yaml", (doc) =>
+      doc.setIn(["/health", "get", "responses", "200"], doc.createNode({ description: "Second 200" })),
+    );
+  } else if (mutation === "overlapping-rule") {
+    edit("errors.yaml", (doc) => doc.setIn(["rules", "writes", 400], "Malformed request"));
   } else {
     throw new Error(`unknown mutation: ${mutation}`);
   }

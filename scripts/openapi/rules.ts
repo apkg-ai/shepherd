@@ -31,6 +31,8 @@ export function problemRules(errors: JsonMap, where: string): Problems {
     if (!Object.hasOwn(ruleApplies, name)) throw new Error(`${where}: unknown rule ${name}`);
     for (const status of asMap(statuses, `${where} rules.${name}`).keys()) {
       if (!problems.order.includes(status)) throw new Error(`${where}: ${status} is missing from order`);
+      const earlier = [...problems.rules].find(([, added]) => added.has(status));
+      if (earlier) throw new Error(`${where}: ${status} is in both rules ${earlier[0]} and ${name}`);
     }
     problems.rules.set(name, statuses as JsonMap);
   }
