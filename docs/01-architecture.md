@@ -23,6 +23,12 @@ The served contract is [openapi/shepherd.yaml](../openapi/shepherd.yaml), with e
 
 Writes are serialized: each command takes the database's command lock before reading, commits its changes and their events in one transaction, and only then notifies event-stream subscribers. The database runs in WAL mode.
 
+## Contract
+
+The contract is written in [openapi/src/](../openapi/src/) and built by `node --run bundle:spec` into `openapi/shepherd.yaml` and its copy `plan/contracts/openapi.yaml`. Edit the sources, never the bundle: `node --run lint:spec` fails while the bundle is stale.
+
+Routes live in `paths/`, one file per tag, and schemas in `schemas/`, one file per resource family; [shepherd.yaml](../openapi/src/shepherd.yaml) lists their order in the bundle. Shared parameters, shared examples and the paginated list template have their own files. [errors.yaml](../openapi/src/errors.yaml) holds the `Problem` schema and the rules that add problem responses: 400, 401, 403, 404, 409, 413, 422, 500 and 503 on every operation, 415 and 428 on every non-GET one, and 412 on those taking `If-Match`. An operation declares only its success responses and statuses of its own, such as 408 and 507 on `importProject`.
+
 ## Data directory
 
 All state lives in one directory: `--data-dir` / `SHEPHERD_DATA_DIR`, else `$XDG_DATA_HOME/shepherd/v1` (absolute values only), else `~/.local/share/shepherd/v1` (macOS: `~/Library/Application Support/Shepherd/v1`). A missing directory is created 0700; an existing one that group or others can reach is refused, never re-permissioned.

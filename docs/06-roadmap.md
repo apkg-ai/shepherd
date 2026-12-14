@@ -28,5 +28,4 @@ Stable v1 is built: every step of the [implementation handbook](../plan/steps/RE
 | [#95 Content-addressed file store for large agent traces](https://github.com/apkg-ai/shepherd/issues/95) | Storing traces larger than a 65,536-character document revision. |
 | [#97 Portable export/import and backup enhancements](https://github.com/apkg-ai/shepherd/issues/97) | The backup and portability improvements still listed there. |
 | [#121 Move timestamps from chrono to time](https://github.com/apkg-ai/shepherd/issues/121) | Clears the RUSTSEC-2026-0543 unmaintained-crate advisory. |
-| [#103 Split openapi/shepherd.yaml into modular files](https://github.com/apkg-ai/shepherd/issues/103) | Easier contract review, with no change to the API. |
 | [#29 Evaluate Spectral replacement](https://github.com/apkg-ai/shepherd/issues/29) | Keeps contract linting on a maintained tool. |
