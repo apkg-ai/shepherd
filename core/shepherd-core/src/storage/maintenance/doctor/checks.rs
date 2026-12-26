@@ -145,7 +145,15 @@ pub(super) async fn replay_key(
     pool: &SqlitePool,
     identity: &IdentityPaths,
 ) -> Result<Option<IntegrityIssue>, StorageError> {
-    match replay_key_file(&identity.replay_key()) {
+    replay_key_problem(pool, &identity.replay_key()).await
+}
+
+/// The replay-key check against an explicit key file, for callers outside the data directory.
+pub(in crate::storage::maintenance) async fn replay_key_problem(
+    pool: &SqlitePool,
+    key_path: &Path,
+) -> Result<Option<IntegrityIssue>, StorageError> {
+    match replay_key_file(key_path) {
         Ok(provider) => {
             let codec = AesGcmCodec::new(Arc::new(provider));
             replay_key_issue(&mut *pool.acquire().await?, &codec).await
@@ -178,7 +186,7 @@ fn replay_key_file(key_path: &Path) -> Result<FileReplayKeyProvider, IntegrityIs
     })
 }
 
-async fn owner_token_problem(
+pub(in crate::storage::maintenance) async fn owner_token_problem(
     pool: &SqlitePool,
     token_path: &Path,
 ) -> Result<Option<String>, StorageError> {

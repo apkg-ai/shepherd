@@ -3,6 +3,8 @@
 
 mod checks;
 
+pub(super) use checks::{owner_token_problem, replay_key_problem};
+
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 

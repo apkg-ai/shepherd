@@ -13,7 +13,7 @@ flowchart LR
 | Component | Path | Role |
 |---|---|---|
 | `shepherd-core` | `core/shepherd-core` | Domain commands, eligibility, storage, migrations, backup/restore, export/import. No HTTP types. |
-| `shepherd-server` | `core/shepherd-server` | The daemon (`serve`) and offline maintenance (`backup`, `restore`, `doctor`): REST and SSE handlers, authentication, logging, the claim sweeper, UI assets. |
+| `shepherd-server` | `core/shepherd-server` | The daemon (`serve`) and maintenance (`backup` online or offline; `restore`, `doctor` offline): REST and SSE handlers, authentication, logging, the claim sweeper, UI assets. |
 | `shepherd-client` | `core/shepherd-client` | Typed Rust REST client shared by the CLI and the MCP server. |
 | `shepherd-cli` | `core/shepherd-cli` | The `shepherd` binary: every operation plus work-loop aliases. |
 | `shepherd-mcp` | `core/shepherd-mcp` | MCP stdio server exposing the agent operations as tools. |
@@ -47,14 +47,14 @@ If the database fails its startup checks (`quick_check`, `foreign_key_check`, ev
 
 ## Backup and restore
 
-Both commands are offline: stop the daemon first, since they take `daemon.lock`.
+Backup runs whether or not the daemon holds `daemon.lock`; against a running daemon it snapshots the live database and verifies the copied owner-token and replay-key against that snapshot, failing and leaving no output when they changed mid-backup. Restore is offline: stop the daemon first, since it takes `daemon.lock`.
 
 ```sh
 shepherd-server backup --output <new-dir>      # database snapshot, owner-token, replay-key, manifest.json
 shepherd-server restore --from <backup-dir>    # verify, then swap into the data directory
 ```
 
-A backup requires both credential files. Restore checks the backup's checksums, integrity and foreign keys before any live file moves, keeps the replaced files in a `recovery-*` directory it prints, and journals the swap: an interrupted restore is completed by the next `serve`, `backup` or `restore`.
+A backup requires both credential files. Restore checks the backup's checksums, integrity and foreign keys before any live file moves, keeps the replaced files in a `recovery-*` directory it prints, and journals the swap: an interrupted restore is completed by the next `serve`, `restore` or offline `backup`.
 
 ## Diagnostics
 

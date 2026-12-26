@@ -420,6 +420,9 @@ async fn probe_schema_meta(path: &Path) -> SchemaProbe {
     probe
 }
 
+/// Shared by the daemon pool and the online backup snapshot so a checkpoint delays a copy instead of failing with SQLITE_BUSY.
+pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_millis(5000);
+
 async fn build_pool(path: &Path) -> Result<SqlitePool, StorageError> {
     let options = SqliteConnectOptions::new()
         .filename(path)
@@ -427,7 +430,7 @@ async fn build_pool(path: &Path) -> Result<SqlitePool, StorageError> {
         .journal_mode(SqliteJournalMode::Wal)
         .synchronous(SqliteSynchronous::Full)
         .foreign_keys(true)
-        .busy_timeout(Duration::from_millis(5000));
+        .busy_timeout(BUSY_TIMEOUT);
     Ok(SqlitePoolOptions::new()
         .max_connections(8)
         .acquire_timeout(Duration::from_secs(5))

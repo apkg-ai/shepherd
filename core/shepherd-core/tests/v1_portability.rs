@@ -8,8 +8,10 @@ use shepherd_core::model::{
 };
 use shepherd_core::storage::maintenance::BackupManifest;
 use shepherd_core::storage::{
-    FileReplayKeyProvider, StorageError, Store, maintenance, open, testing,
+    AesGcmCodec, FileReplayKeyProvider, StorageError, Store, StoreOptions, maintenance, open,
+    testing,
 };
+use sqlx::ConnectOptions;
 
 struct Fixture {
     dir: tempfile::TempDir,
@@ -133,6 +135,19 @@ async fn seed_data(f: &Fixture) -> Seeded {
     }
 }
 
+/// A store whose codec is the data directory's own replay-key file, so the online backup's credential verification can open the rows this store seals.
+async fn open_with_file_key(dir: &std::path::Path, clock: Arc<TestClock>) -> Store {
+    let provider = FileReplayKeyProvider::load(&IdentityPaths::new(dir).replay_key()).unwrap();
+    open(StoreOptions {
+        db_path: dir.join("shepherd.db"),
+        mvp_db_path: Some(dir.join("mvp").join("shepherd.db")),
+        clock,
+        codec: Arc::new(AesGcmCodec::new(Arc::new(provider))),
+    })
+    .await
+    .unwrap()
+}
+
 // ---------------------------------------------------------------------------
 // Backup tests
 // ---------------------------------------------------------------------------
@@ -211,20 +226,182 @@ async fn backup_refuses_existing_output_directory() {
 }
 
 #[tokio::test]
-async fn backup_refuses_when_daemon_lock_held() {
+async fn backup_succeeds_while_the_daemon_lock_is_held() {
+    let f = fixture().await;
+    FileReplayKeyProvider::provision(&f.paths().replay_key()).unwrap();
+    let store = open_with_file_key(f.data_dir(), f.clock.clone()).await;
+    let owner = store.ensure_owner(&f.paths()).await.unwrap().actor;
+    store
+        .create_project(
+            ctx(&store, &owner),
+            ProjectCreate {
+                name: "backup-test".into(),
+                description: None,
+                settings: None,
+            },
+        )
+        .await
+        .unwrap();
+    store.pool().close().await;
+
+    let lock =
+        shepherd_core::storage::DaemonLock::acquire(&f.data_dir().join("daemon.lock")).unwrap();
+    let backup = f.backup_dir();
+    maintenance::backup(f.data_dir(), &backup).await.unwrap();
+    drop(lock);
+
+    let fresh = tempfile::Builder::new()
+        .permissions(std::fs::Permissions::from_mode(0o700))
+        .tempdir()
+        .unwrap();
+    maintenance::restore(fresh.path(), &backup).await.unwrap();
+
+    let store = open_with_file_key(fresh.path(), f.clock.clone()).await;
+    let bootstrapped = store
+        .ensure_owner(&IdentityPaths::new(fresh.path()))
+        .await
+        .unwrap();
+    assert_eq!(bootstrapped.actor.id, owner.id);
+    assert!(
+        !bootstrapped.created,
+        "restore must not bootstrap a new owner over the persisted one"
+    );
+    let project_name: String = sqlx::query_scalar("SELECT name FROM projects LIMIT 1")
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+    assert_eq!(project_name, "backup-test");
+    store.pool().close().await;
+}
+
+#[tokio::test]
+async fn an_online_backup_is_consistent_under_concurrent_writes() {
+    let f = fixture().await;
+    FileReplayKeyProvider::provision(&f.paths().replay_key()).unwrap();
+    let store = open_with_file_key(f.data_dir(), f.clock.clone()).await;
+    let owner = store.ensure_owner(&f.paths()).await.unwrap().actor;
+    store
+        .create_project(
+            ctx(&store, &owner),
+            ProjectCreate {
+                name: "seed".into(),
+                description: None,
+                settings: None,
+            },
+        )
+        .await
+        .unwrap();
+
+    let _lock =
+        shepherd_core::storage::DaemonLock::acquire(&f.data_dir().join("daemon.lock")).unwrap();
+    let before: i64 = sqlx::query_scalar("SELECT count(*) FROM projects")
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let commits = Arc::new(std::sync::atomic::AtomicI64::new(0));
+    let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+    let writer = {
+        let store = open_with_file_key(f.data_dir(), f.clock.clone()).await;
+        let stop = stop.clone();
+        let commits = commits.clone();
+        let owner = owner.clone();
+        tokio::spawn(async move {
+            let mut written = 0i64;
+            let mut first = Some(tx);
+            while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                store
+                    .create_project(
+                        ctx(&store, &owner),
+                        ProjectCreate {
+                            name: format!("concurrent-{written}"),
+                            description: None,
+                            settings: None,
+                        },
+                    )
+                    .await
+                    .unwrap();
+                written += 1;
+                commits.store(written, std::sync::atomic::Ordering::Relaxed);
+                if let Some(tx) = first.take() {
+                    let _ = tx.send(());
+                }
+            }
+            written
+        })
+    };
+    rx.await.unwrap();
+
+    let commits_before_backup = commits.load(std::sync::atomic::Ordering::Relaxed);
+    let backup = f.backup_dir();
+    maintenance::backup(f.data_dir(), &backup).await.unwrap();
+    let commits_after_backup = commits.load(std::sync::atomic::Ordering::Relaxed);
+
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    writer.await.unwrap();
+    assert!(
+        commits_after_backup > commits_before_backup,
+        "writes must commit during the backup: before={commits_before_backup}, after={commits_after_backup}"
+    );
+    let after: i64 = sqlx::query_scalar("SELECT count(*) FROM projects")
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+    store.pool().close().await;
+
+    let mut conn = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(backup.join("shepherd.db"))
+        .read_only(true)
+        .immutable(true)
+        .connect()
+        .await
+        .unwrap();
+    let integrity: String = sqlx::query_scalar("PRAGMA integrity_check")
+        .fetch_one(&mut conn)
+        .await
+        .unwrap();
+    assert_eq!(integrity, "ok", "snapshot must pass integrity_check");
+    let violations = sqlx::query("PRAGMA foreign_key_check")
+        .fetch_all(&mut conn)
+        .await
+        .unwrap();
+    assert!(
+        violations.is_empty(),
+        "snapshot has foreign-key violations: {violations:?}"
+    );
+    let snapshotted: i64 = sqlx::query_scalar("SELECT count(*) FROM projects")
+        .fetch_one(&mut conn)
+        .await
+        .unwrap();
+    assert!(
+        before <= snapshotted && snapshotted <= after,
+        "snapshot count {snapshotted} outside [{before}, {after}]"
+    );
+}
+
+#[tokio::test]
+async fn an_online_backup_refuses_credentials_that_do_not_match_its_snapshot() {
     let f = fixture().await;
     seed_data(&f).await;
 
     let _lock =
         shepherd_core::storage::DaemonLock::acquire(&f.data_dir().join("daemon.lock")).unwrap();
 
+    shepherd_core::storage::write_secret_file(&f.paths().owner_token(), b"rotated-owner-token")
+        .unwrap();
+
     let backup = f.backup_dir();
     let err = maintenance::backup(f.data_dir(), &backup)
         .await
         .unwrap_err();
     assert!(
-        matches!(err, StorageError::DaemonLocked { .. }),
-        "expected DaemonLocked, got: {err}"
+        matches!(err, StorageError::CredentialsChangedDuringBackup(_)),
+        "expected CredentialsChangedDuringBackup, got: {err}"
+    );
+    assert!(
+        !backup.exists(),
+        "a failed backup leaves no output directory behind"
     );
 }
 

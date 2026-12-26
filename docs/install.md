@@ -35,7 +35,7 @@ The first start creates the data directory (`~/Library/Application Support/Sheph
 
 ## Back up and upgrade
 
-Backup and restore run offline: stop the daemon first.
+Backup runs whether or not the daemon is running; restore needs the daemon stopped.
 
 ```sh
 shepherd-server backup --output <new-dir>

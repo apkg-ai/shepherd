@@ -44,7 +44,7 @@ enum Command {
         #[arg(long)]
         reissue_owner_token: bool,
     },
-    /// Create an offline backup of the data directory.
+    /// Create a backup of the data directory, whether or not the daemon is running.
     Backup {
         /// Directory to write the backup into (must not already exist).
         #[arg(long)]

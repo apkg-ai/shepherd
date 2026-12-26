@@ -10,7 +10,7 @@ mod transaction;
 pub use connect::{
     APPLICATION_ID, EXPORT_VERSION, SCHEMA_VERSION, StoreOptions, open, open_diagnostic,
 };
-pub(crate) use connect::{HeaderProbe, migrator, probe_header, read_only_pool};
+pub(crate) use connect::{BUSY_TIMEOUT, HeaderProbe, migrator, probe_header, read_only_pool};
 pub use transaction::{
     AesGcmCodec, DaemonLock, FileReplayKeyProvider, TxFuture, UnavailableCodec,
     verify_secret_file_mode, write_secret_file,
@@ -138,6 +138,8 @@ pub enum StorageError {
     CredentialFile(String),
     #[error("another daemon holds the lock at {path}")]
     DaemonLocked { path: PathBuf },
+    #[error("the daemon's credentials changed while this backup ran ({0}); run the backup again")]
+    CredentialsChangedDuringBackup(String),
     #[error("checksum mismatch for {file}: expected {expected}, got {actual}")]
     ChecksumMismatch {
         file: String,
