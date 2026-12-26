@@ -294,6 +294,59 @@ fn backup_accepts_relative_and_absolute_outputs() {
 }
 
 #[test]
+fn backup_runs_while_the_daemon_serves() {
+    let fake_home = tempfile::tempdir().unwrap();
+    let data_dir = private_dir();
+    let work = tempfile::tempdir().unwrap();
+    let ui_dist = ui_dir();
+
+    let daemon = spawn_daemon(data_dir.path(), ui_dist.path(), fake_home.path(), &[]);
+
+    // The daemon holds the lock; the backup still succeeds.
+    let backup = work.path().join("backup");
+    let run = run_cli(
+        data_dir.path(),
+        fake_home.path(),
+        work.path(),
+        &["backup", "--output", backup.to_str().unwrap()],
+    );
+    assert!(
+        run.status.success(),
+        "online backup failed: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+
+    // Restore into a fresh data directory once the daemon has stopped.
+    drop(daemon);
+    let restored = private_dir();
+    let restore = run_cli(
+        restored.path(),
+        fake_home.path(),
+        work.path(),
+        &["restore", "--from", backup.to_str().unwrap()],
+    );
+    assert!(
+        restore.status.success(),
+        "restore failed: {}",
+        String::from_utf8_lossy(&restore.stderr)
+    );
+
+    // The copied credentials belong to the snapshot, so the restored owner token authenticates.
+    let token = std::fs::read_to_string(restored.path().join("owner-token")).unwrap();
+    let revived = spawn_daemon(restored.path(), ui_dist.path(), fake_home.path(), &[]);
+    let login = http(
+        &revived.addr,
+        "POST /api/v1/session HTTP/1.1\r\nContent-Type: application/json\r\n",
+        &format!("{{\"owner_token\":\"{}\"}}", token.trim()),
+    );
+    assert!(
+        login.starts_with("HTTP/1.1 201"),
+        "login with the restored owner token failed: {login}"
+    );
+    drop(revived);
+}
+
+#[test]
 fn backup_and_restore_print_no_credential_content() {
     let fake_home = tempfile::tempdir().unwrap();
     let data_dir = private_dir();

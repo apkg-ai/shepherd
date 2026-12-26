@@ -6,18 +6,28 @@ use chrono::{SecondsFormat, Utc};
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{ConnectOptions, Connection};
 
+use super::doctor::{owner_token_problem, replay_key_problem};
 use super::{
     BACKUP_FILES, BackupManifest, CREDENTIAL_FILES, DB_FILE, LOCK_FILE, MANIFEST_FILE,
     MANIFEST_VERSION, ManifestFile, create_dir_restricted, finish_interrupted_restore, parent_dir,
     sha256_file, sync_dir, write_file_restricted,
 };
-use crate::storage::{DaemonLock, StorageError, write_secret_file};
+use crate::storage::{BUSY_TIMEOUT, DaemonLock, StorageError, read_only_pool, write_secret_file};
 
-/// Writes an offline backup into the new directory `output`. The daemon must
-/// be stopped; a failed backup leaves no partial output behind.
+/// Writes a backup into `output`, whether the daemon is stopped or running; a failed backup leaves no partial output.
 pub async fn backup(data_dir: &Path, output: &Path) -> Result<(), StorageError> {
-    let lock = DaemonLock::acquire(&data_dir.join(LOCK_FILE))?;
-    finish_interrupted_restore(data_dir, &lock)?;
+    match DaemonLock::acquire(&data_dir.join(LOCK_FILE)) {
+        Ok(lock) => {
+            finish_interrupted_restore(data_dir, &lock)?;
+            run_backup(data_dir, output, false).await
+        }
+        // The running daemon owns the journal; the online path must not touch it.
+        Err(StorageError::DaemonLocked { .. }) => run_backup(data_dir, output, true).await,
+        Err(err) => Err(err),
+    }
+}
+
+async fn run_backup(data_dir: &Path, output: &Path, online: bool) -> Result<(), StorageError> {
     require_source_files(data_dir)?;
     if output.exists() {
         return Err(StorageError::InvalidManifest(format!(
@@ -27,7 +37,7 @@ pub async fn backup(data_dir: &Path, output: &Path) -> Result<(), StorageError> 
     }
 
     create_dir_restricted(output)?;
-    let result = write_backup(data_dir, output).await;
+    let result = write_backup(data_dir, output, online).await;
     if result.is_err() {
         let _ = fs::remove_dir_all(output);
     }
@@ -57,10 +67,14 @@ fn require_source_files(data_dir: &Path) -> Result<(), StorageError> {
     Ok(())
 }
 
-async fn write_backup(data_dir: &Path, output: &Path) -> Result<(), StorageError> {
+async fn write_backup(data_dir: &Path, output: &Path, online: bool) -> Result<(), StorageError> {
     snapshot_database(&data_dir.join(DB_FILE), &output.join(DB_FILE)).await?;
     for name in CREDENTIAL_FILES {
         write_secret_file(&output.join(name), &fs::read(data_dir.join(name))?)?;
+    }
+    // Before the manifest: if cleanup fails, restore still refuses what is left.
+    if online {
+        verify_copied_credentials(output).await?;
     }
 
     // Digests only: the manifest never carries credential contents.
@@ -86,8 +100,25 @@ async fn write_backup(data_dir: &Path, output: &Path) -> Result<(), StorageError
     sync_dir(parent_dir(output))
 }
 
-// VACUUM INTO writes one consistent file with no WAL sidecars. It inherits
-// the umask, but the 0700 output directory keeps other users out meanwhile.
+// A daemon restart mid-backup can pair the snapshot with newer credentials; verify both files against the snapshot.
+async fn verify_copied_credentials(output: &Path) -> Result<(), StorageError> {
+    let [token_name, key_name] = CREDENTIAL_FILES;
+    let pool = read_only_pool(&output.join(DB_FILE), 1).await?;
+    let verified = async {
+        if let Some(problem) = owner_token_problem(&pool, &output.join(token_name)).await? {
+            return Err(StorageError::CredentialsChangedDuringBackup(problem));
+        }
+        if let Some(issue) = replay_key_problem(&pool, &output.join(key_name)).await? {
+            return Err(StorageError::CredentialsChangedDuringBackup(issue.detail));
+        }
+        Ok(())
+    }
+    .await;
+    pool.close().await;
+    verified
+}
+
+// VACUUM INTO writes one consistent file; the source can have a live WAL, so never immutable and wait out checkpoints with the busy timeout.
 async fn snapshot_database(source: &Path, target: &Path) -> Result<(), StorageError> {
     let target_str = target
         .to_str()
@@ -95,6 +126,7 @@ async fn snapshot_database(source: &Path, target: &Path) -> Result<(), StorageEr
     let mut conn = SqliteConnectOptions::new()
         .filename(source)
         .read_only(true)
+        .busy_timeout(BUSY_TIMEOUT)
         .connect()
         .await?;
     let vacuumed = sqlx::query("VACUUM INTO ?1")

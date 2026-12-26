@@ -1,4 +1,4 @@
-//! Offline backup and restore of a stopped daemon's data directory (plan/13).
+//! Backup, online or offline, and offline restore of a data directory (plan/13).
 
 mod backup;
 mod doctor;

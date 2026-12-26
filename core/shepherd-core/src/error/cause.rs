@@ -20,6 +20,7 @@ impl DomainError {
             | StorageError::SchemaMismatch { .. }
             | StorageError::Codec(_)
             | StorageError::CredentialFile(_)
+            | StorageError::CredentialsChangedDuringBackup(_)
             | StorageError::DaemonLocked { .. }
             | StorageError::ChecksumMismatch { .. }
             | StorageError::InvalidManifest(_)
