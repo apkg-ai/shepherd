@@ -313,7 +313,8 @@ test.describe("settings, identity and history a11y", () => {
     await page.goto("/#/");
     await settled(page);
     await context.clearCookies();
-    await page.getByLabel("Show archived projects").check();
+    // click, not check: the 401 can replace the list before check() reads the box back.
+    await page.getByLabel("Show archived projects").click();
     await expect(page.getByRole("dialog", { name: "Sign in to continue" })).toBeVisible();
     await auditBothThemes(page, "sign-in-dialog");
   });
