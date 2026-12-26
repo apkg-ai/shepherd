@@ -37,6 +37,7 @@ pub(crate) fn session(session: core::Session) -> wire::Session {
         },
         summary: session.summary,
         failure_reason: session.failure_reason,
+        pull_request_url: session.pull_request_url,
         document_revision_ids: session
             .document_revision_ids
             .iter()

@@ -592,3 +592,30 @@ async fn context_and_its_views_come_from_the_callers_snapshot() {
     assert!(after.task.task.block.is_some());
     assert_ne!(after.task.eligibility, before.eligibility);
 }
+
+#[tokio::test]
+async fn context_carries_the_task_types_pull_request_flag() {
+    let f = fixture().await;
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    assert!(!bundle.pull_request_required);
+
+    sqlx::query(
+        "UPDATE task_types SET requires_pull_request = 1 \
+         WHERE project_id = ?1 AND key = 'code'",
+    )
+    .bind(f.project.to_string())
+    .execute(f.store.pool())
+    .await
+    .unwrap();
+
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    assert!(bundle.pull_request_required);
+}

@@ -57,6 +57,9 @@
       "breadcrumb": "Breadcrumb",
       "projects": "Projects"
     },
+    "link": {
+      "pullRequest": "Pull request"
+    },
     "phase": {
       "planning": "Planning",
       "planReview": "Plan review",
@@ -660,7 +663,8 @@
       "labelLabel": "Label",
       "create": "Add type",
       "keyFormat": "Start with a lowercase letter, then use lowercase letters, digits or underscores (40 at most).",
-      "labelLength": "Enter a label of 1 to 100 characters."
+      "labelLength": "Enter a label of 1 to 100 characters.",
+      "pullRequestLabel": "Requires a pull request"
     },
     "export": {
       "title": "Export",

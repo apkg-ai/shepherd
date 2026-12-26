@@ -179,6 +179,7 @@ fn success_input(revisions: Vec<Uuid>) -> ReportInput {
         outcome: SessionOutcome::Succeeded,
         summary: "done".into(),
         failure_reason: String::new(),
+        pull_request_url: None,
         document_revision_ids: revisions,
         links: serde_json::json!([]),
     }
@@ -189,6 +190,7 @@ fn failed_input() -> ReportInput {
         outcome: SessionOutcome::Failed,
         summary: "attempt failed".into(),
         failure_reason: "boom".into(),
+        pull_request_url: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     }
@@ -477,6 +479,7 @@ async fn foreign_revision_ids_are_rejected_for_both_outcomes() {
             outcome,
             summary: "s".into(),
             failure_reason,
+            pull_request_url: None,
             document_revision_ids: vec![other.finding_rev],
             links: serde_json::json!([]),
         };
@@ -675,4 +678,143 @@ async fn review_claims_never_report() {
         .await
         .unwrap_err();
     assert!(matches!(err, DomainError::InvalidState(_)));
+}
+
+async fn flag_type(f: &Fixture) {
+    sqlx::query(
+        "UPDATE task_types SET requires_pull_request = 1 \
+         WHERE project_id = ?1 AND key = 'code'",
+    )
+    .bind(f.project.to_string())
+    .execute(f.store.pool())
+    .await
+    .unwrap();
+}
+
+fn success_input_with_url(revisions: Vec<Uuid>, url: &str) -> ReportInput {
+    ReportInput {
+        pull_request_url: Some(url.to_string()),
+        ..success_input(revisions)
+    }
+}
+
+#[tokio::test]
+async fn flagged_type_requires_a_pull_request_url_on_execute_success() {
+    let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+    flag_type(&f).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+    let err = report(
+        &f,
+        &f.owner,
+        claim_id,
+        &token,
+        success_input(vec![f.finding_rev]),
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(
+        err,
+        DomainError::Validation {
+            field: "pull_request_url",
+            ..
+        }
+    ));
+    assert_eq!(claim_status(&f, claim_id).await, "active");
+}
+
+#[tokio::test]
+async fn flagged_execute_report_with_url_succeeds_and_stores_it() {
+    let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+    flag_type(&f).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+    let session = report(
+        &f,
+        &f.owner,
+        claim_id,
+        &token,
+        success_input_with_url(vec![f.finding_rev], "https://example.com/pr/42"),
+    )
+    .await
+    .unwrap()
+    .into_inner();
+    assert_eq!(session.pull_request_url, "https://example.com/pr/42");
+    let stored: String = sqlx::query_scalar("SELECT pull_request_url FROM sessions WHERE id = ?1")
+        .bind(session.id.to_string())
+        .fetch_one(f.store.pool())
+        .await
+        .unwrap();
+    assert_eq!(stored, "https://example.com/pr/42");
+}
+
+#[tokio::test]
+async fn flagged_type_leaves_failed_and_plan_reports_alone() {
+    let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+    flag_type(&f).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+    report(&f, &f.owner, claim_id, &token, failed_input())
+        .await
+        .unwrap();
+
+    let f = fixture(true, ReviewPolicy::None, ReviewPolicy::None).await;
+    flag_type(&f).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Plan).await;
+    select_plan(&f, f.plan_rev).await;
+    report(
+        &f,
+        &f.owner,
+        claim_id,
+        &token,
+        success_input(vec![f.plan_rev]),
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn invalid_pull_request_url_is_rejected() {
+    for url in [
+        "ftp://example.com/pr/42",
+        "https://user:secret@example.com/pr/42",
+        "not a url",
+    ] {
+        let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+        let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+        let err = report(
+            &f,
+            &f.owner,
+            claim_id,
+            &token,
+            success_input_with_url(vec![f.finding_rev], url),
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                DomainError::Validation {
+                    field: "pull_request_url",
+                    ..
+                }
+            ),
+            "{url} must be rejected"
+        );
+        assert_eq!(claim_status(&f, claim_id).await, "active");
+    }
+}
+
+#[tokio::test]
+async fn output_kind_error_wins_over_the_pull_request_requirement() {
+    let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+    flag_type(&f).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+    let err = report(&f, &f.owner, claim_id, &token, success_input(Vec::new()))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        DomainError::Validation {
+            field: "document_revision_ids",
+            ..
+        }
+    ));
 }

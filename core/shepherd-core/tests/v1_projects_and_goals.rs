@@ -278,6 +278,7 @@ async fn agent_cannot_create_project_or_goal() {
             TaskTypeCreate {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
+                requires_pull_request: None,
             },
         )
         .await
@@ -327,6 +328,7 @@ async fn duplicate_task_type_key_fails() {
             TaskTypeCreate {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
+                requires_pull_request: None,
             },
         )
         .await
@@ -354,6 +356,7 @@ async fn duplicate_task_type_key_fails() {
                 TaskTypeCreate {
                     key: key.to_string(),
                     label: "Again".to_string(),
+                    requires_pull_request: None,
                 },
             )
             .await
@@ -726,6 +729,7 @@ async fn invalid_input_is_rejected_without_writes() {
                 TaskTypeCreate {
                     key: key.to_string(),
                     label: "Label".to_string(),
+                    requires_pull_request: None,
                 },
             )
             .await
@@ -740,6 +744,7 @@ async fn invalid_input_is_rejected_without_writes() {
             TaskTypeCreate {
                 key: "ok".to_string(),
                 label: "   ".to_string(),
+                requires_pull_request: None,
             },
         )
         .await

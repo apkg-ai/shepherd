@@ -193,6 +193,9 @@ TaskType:
     builtin:
       type: boolean
       description: Builtin. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    requires_pull_request:
+      type: boolean
+      description: Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
   required:
     - id
     - revision
@@ -203,6 +206,7 @@ TaskType:
     - label
     - archived
     - builtin
+    - requires_pull_request
   description: TaskType contract; see the domain and workflow specifications for invariants.
 TaskCreate:
   type: object
@@ -278,6 +282,10 @@ TaskTypeCreate:
       maxLength: 100
       minLength: 1
       description: Label. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    requires_pull_request:
+      type: boolean
+      default: false
+      description: Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
   required:
     - key
     - label
@@ -294,5 +302,8 @@ TaskTypePatch:
     archived:
       type: boolean
       description: Archived. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    requires_pull_request:
+      type: boolean
+      description: Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
   required: []
   description: TaskTypePatch contract; see the domain and workflow specifications for invariants.

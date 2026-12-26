@@ -8191,7 +8191,8 @@
                   "key": "code",
                   "label": "Example",
                   "archived": false,
-                  "builtin": false
+                  "builtin": false,
+                  "requires_pull_request": false
                 }
               }
             }
@@ -8407,7 +8408,8 @@
                   "key": "code",
                   "label": "Example",
                   "archived": false,
-                  "builtin": false
+                  "builtin": false,
+                  "requires_pull_request": false
                 }
               }
             }
@@ -9460,6 +9462,7 @@
                   "dependencies": [],
                   "sibling_claims": [],
                   "truncated": false,
+                  "pull_request_required": false,
                   "continuation_paths": []
                 }
               }
@@ -9755,6 +9758,7 @@
                     "dependencies": [],
                     "sibling_claims": [],
                     "truncated": false,
+                    "pull_request_required": false,
                     "continuation_paths": []
                   }
                 }
@@ -10586,6 +10590,7 @@
                   "outcome": "succeeded",
                   "summary": "Plan prepared with validation cases.",
                   "failure_reason": "",
+                  "pull_request_url": "",
                   "document_revision_ids": [
                     "01994a00-0000-7000-8000-000000000191"
                   ],
@@ -13907,7 +13912,8 @@
                       "key": "code",
                       "label": "Code",
                       "archived": false,
-                      "builtin": true
+                      "builtin": true,
+                      "requires_pull_request": false
                     },
                     {
                       "id": "01994a00-0000-7000-8000-000000000065",
@@ -13918,7 +13924,8 @@
                       "key": "research",
                       "label": "Research",
                       "archived": false,
-                      "builtin": true
+                      "builtin": true,
+                      "requires_pull_request": false
                     },
                     {
                       "id": "01994a00-0000-7000-8000-000000000066",
@@ -13929,7 +13936,8 @@
                       "key": "design",
                       "label": "Design",
                       "archived": false,
-                      "builtin": true
+                      "builtin": true,
+                      "requires_pull_request": false
                     },
                     {
                       "id": "01994a00-0000-7000-8000-000000000067",
@@ -13940,7 +13948,8 @@
                       "key": "documentation",
                       "label": "Documentation",
                       "archived": false,
-                      "builtin": true
+                      "builtin": true,
+                      "requires_pull_request": false
                     },
                     {
                       "id": "01994a00-0000-7000-8000-000000000068",
@@ -13951,7 +13960,8 @@
                       "key": "test",
                       "label": "Test",
                       "archived": false,
-                      "builtin": true
+                      "builtin": true,
+                      "requires_pull_request": false
                     },
                     {
                       "id": "01994a00-0000-7000-8000-000000000069",
@@ -13962,7 +13972,8 @@
                       "key": "other",
                       "label": "Other",
                       "archived": false,
-                      "builtin": true
+                      "builtin": true,
+                      "requires_pull_request": false
                     }
                   ],
                   "dependencies": [
@@ -14844,7 +14855,8 @@
                     "key": "code",
                     "label": "Code",
                     "archived": false,
-                    "builtin": true
+                    "builtin": true,
+                    "requires_pull_request": false
                   },
                   {
                     "id": "01994a00-0000-7000-8000-000000000065",
@@ -14855,7 +14867,8 @@
                     "key": "research",
                     "label": "Research",
                     "archived": false,
-                    "builtin": true
+                    "builtin": true,
+                    "requires_pull_request": false
                   },
                   {
                     "id": "01994a00-0000-7000-8000-000000000066",
@@ -14866,7 +14879,8 @@
                     "key": "design",
                     "label": "Design",
                     "archived": false,
-                    "builtin": true
+                    "builtin": true,
+                    "requires_pull_request": false
                   },
                   {
                     "id": "01994a00-0000-7000-8000-000000000067",
@@ -14877,7 +14891,8 @@
                     "key": "documentation",
                     "label": "Documentation",
                     "archived": false,
-                    "builtin": true
+                    "builtin": true,
+                    "requires_pull_request": false
                   },
                   {
                     "id": "01994a00-0000-7000-8000-000000000068",
@@ -14888,7 +14903,8 @@
                     "key": "test",
                     "label": "Test",
                     "archived": false,
-                    "builtin": true
+                    "builtin": true,
+                    "requires_pull_request": false
                   },
                   {
                     "id": "01994a00-0000-7000-8000-000000000069",
@@ -14899,7 +14915,8 @@
                     "key": "other",
                     "label": "Other",
                     "archived": false,
-                    "builtin": true
+                    "builtin": true,
+                    "requires_pull_request": false
                   }
                 ],
                 "dependencies": [
@@ -16084,6 +16101,10 @@
           "builtin": {
             "type": "boolean",
             "description": "Builtin. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
+          "requires_pull_request": {
+            "type": "boolean",
+            "description": "Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
           }
         },
         "required": [
@@ -16095,7 +16116,8 @@
           "key",
           "label",
           "archived",
-          "builtin"
+          "builtin",
+          "requires_pull_request"
         ],
         "description": "TaskType contract; see the domain and workflow specifications for invariants."
       },
@@ -16700,6 +16722,11 @@
             "maxLength": 2000,
             "description": "Failure reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
           },
+          "pull_request_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Pull request url. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
           "document_revision_ids": {
             "type": "array",
             "items": {
@@ -16735,6 +16762,7 @@
           "outcome",
           "summary",
           "failure_reason",
+          "pull_request_url",
           "document_revision_ids",
           "links"
         ],
@@ -16823,6 +16851,10 @@
             "type": "boolean",
             "description": "Truncated. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
           },
+          "pull_request_required": {
+            "type": "boolean",
+            "description": "Pull request required. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
           "continuation_paths": {
             "type": "array",
             "items": {
@@ -16847,6 +16879,7 @@
           "dependencies",
           "sibling_claims",
           "truncated",
+          "pull_request_required",
           "continuation_paths"
         ],
         "description": "ContextBundle contract; see the domain and workflow specifications for invariants."
@@ -17432,6 +17465,11 @@
             "maxLength": 100,
             "minLength": 1,
             "description": "Label. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
+          "requires_pull_request": {
+            "type": "boolean",
+            "default": false,
+            "description": "Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
           }
         },
         "required": [
@@ -17453,6 +17491,10 @@
           "archived": {
             "type": "boolean",
             "description": "Archived. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
+          "requires_pull_request": {
+            "type": "boolean",
+            "description": "Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
           }
         },
         "required": [],
@@ -17564,6 +17606,12 @@
             "type": "string",
             "maxLength": 2000,
             "description": "Failure reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
+          "pull_request_url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "Pull request url. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
           },
           "document_revision_ids": {
             "type": "array",

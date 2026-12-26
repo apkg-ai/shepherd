@@ -431,6 +431,7 @@ ExportDocument:
       label: Code
       archived: false
       builtin: true
+      requires_pull_request: false
     - id: 01994a00-0000-7000-8000-000000000065
       revision: 1
       created_at: 2026-09-14T09:00:00Z
@@ -440,6 +441,7 @@ ExportDocument:
       label: Research
       archived: false
       builtin: true
+      requires_pull_request: false
     - id: 01994a00-0000-7000-8000-000000000066
       revision: 1
       created_at: 2026-09-14T09:00:00Z
@@ -449,6 +451,7 @@ ExportDocument:
       label: Design
       archived: false
       builtin: true
+      requires_pull_request: false
     - id: 01994a00-0000-7000-8000-000000000067
       revision: 1
       created_at: 2026-09-14T09:00:00Z
@@ -458,6 +461,7 @@ ExportDocument:
       label: Documentation
       archived: false
       builtin: true
+      requires_pull_request: false
     - id: 01994a00-0000-7000-8000-000000000068
       revision: 1
       created_at: 2026-09-14T09:00:00Z
@@ -467,6 +471,7 @@ ExportDocument:
       label: Test
       archived: false
       builtin: true
+      requires_pull_request: false
     - id: 01994a00-0000-7000-8000-000000000069
       revision: 1
       created_at: 2026-09-14T09:00:00Z
@@ -476,6 +481,7 @@ ExportDocument:
       label: Other
       archived: false
       builtin: true
+      requires_pull_request: false
   dependencies:
     - id: 01994a00-0000-7000-8000-000000000032
       revision: 1

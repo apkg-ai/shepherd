@@ -37,3 +37,4 @@ TaskType:
   label: Example
   archived: false
   builtin: false
+  requires_pull_request: false

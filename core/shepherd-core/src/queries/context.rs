@@ -8,7 +8,7 @@ use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
 pub use measure::CONTEXT_BUDGET_BYTES;
 use measure::{BudgetFill, mandatory_json, measured};
 
-use super::hierarchy::{goal_row, project_row};
+use super::hierarchy::{goal_row, project_row, task_type_requires_pull_request};
 use super::submissions::{review_from_row, submission_from_row};
 use super::views::{EpicView, TaskView, epic_view_in, task_view_in};
 use crate::commands::revision_row;
@@ -45,6 +45,7 @@ pub struct ContextBundle {
     pub dependencies: Vec<Dependency>,
     pub sibling_claims: Vec<Claim>,
     pub truncated: bool,
+    pub pull_request_required: bool,
     pub continuation_paths: Vec<String>,
 }
 
@@ -78,6 +79,7 @@ pub(crate) fn session_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Session,
             .ok_or_else(|| StorageError::Corrupt(format!("sessions.outcome: {outcome}")))?,
         summary: row.try_get("summary")?,
         failure_reason: row.try_get("failure_reason")?,
+        pull_request_url: row.try_get("pull_request_url")?,
         document_revision_ids: revision_ids
             .iter()
             .map(|id| parse_uuid("sessions.document_revision_ids", id))
@@ -121,6 +123,9 @@ async fn task_context(
     let project_text = project_id.to_string();
     let task_text = task_id.to_string();
     let epic_text = epic.epic.id.to_string();
+
+    let pull_request_required =
+        task_type_requires_pull_request(&mut *conn, project_id, &task.task.type_key).await?;
 
     // Latest committed revisions of project- and epic-owned documents, newest
     // revision first. A metadata pass bounds body I/O to roughly one budget:
@@ -176,7 +181,7 @@ async fn task_context(
 
     let session_rows = sqlx::query(
         "SELECT id, task_id, claim_id, actor_id, phase, started_at, ended_at, outcome, \
-         summary, failure_reason, document_revision_ids, links \
+         summary, failure_reason, pull_request_url, document_revision_ids, links \
          FROM sessions WHERE task_id = ?1 ORDER BY ended_at DESC, id DESC LIMIT ?2",
     )
     .bind(&task_text)
@@ -272,6 +277,7 @@ async fn task_context(
         reviews,
         sibling_claims,
         dependencies,
+        pull_request_required,
     )
 }
 
@@ -288,6 +294,7 @@ fn assemble(
     reviews: Vec<Review>,
     sibling_claims: Vec<Claim>,
     dependencies: Vec<Dependency>,
+    pull_request_required: bool,
 ) -> Result<ContextBundle, DomainError> {
     let prefix = format!("/api/v1/projects/{}", project.id);
     let task_id = task.task.id;
@@ -435,6 +442,7 @@ fn assemble(
         dependencies,
         sibling_claims,
         truncated: fill.truncated,
+        pull_request_required,
         continuation_paths: fill.continuation_paths,
     })
 }

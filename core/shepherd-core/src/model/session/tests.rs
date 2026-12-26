@@ -30,6 +30,7 @@ fn session_round_trips_through_json() {
         outcome: SessionOutcome::Succeeded,
         summary: "done".into(),
         failure_reason: String::new(),
+        pull_request_url: String::new(),
         document_revision_ids: vec![Uuid::nil()],
         links: serde_json::json!([]),
     };
@@ -44,6 +45,7 @@ fn validate_rejects_blank_failure_reason_on_failed_report() {
         outcome: SessionOutcome::Failed,
         summary: "s".into(),
         failure_reason: String::new(),
+        pull_request_url: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -63,6 +65,7 @@ fn validate_rejects_nonempty_failure_reason_on_succeeded_report() {
         outcome: SessionOutcome::Succeeded,
         summary: "s".into(),
         failure_reason: "oops".into(),
+        pull_request_url: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -82,6 +85,7 @@ fn validate_rejects_non_array_links() {
         outcome: SessionOutcome::Failed,
         summary: "s".into(),
         failure_reason: "boom".into(),
+        pull_request_url: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!({}),
     };
@@ -98,6 +102,7 @@ fn validate_rejects_blank_summary() {
         outcome: SessionOutcome::Failed,
         summary: String::new(),
         failure_reason: "boom".into(),
+        pull_request_url: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -117,6 +122,7 @@ fn validate_rejects_whitespace_only_summary() {
         outcome: SessionOutcome::Failed,
         summary: "   ".into(),
         failure_reason: "boom".into(),
+        pull_request_url: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -136,6 +142,7 @@ fn validate_rejects_oversize_summary_and_failure_reason() {
         outcome: SessionOutcome::Succeeded,
         summary: "x".repeat(SUMMARY_MAX_CHARS + 1),
         failure_reason: String::new(),
+        pull_request_url: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -151,6 +158,7 @@ fn validate_rejects_oversize_summary_and_failure_reason() {
         outcome: SessionOutcome::Failed,
         summary: "s".into(),
         failure_reason: "x".repeat(FAILURE_REASON_MAX_CHARS + 1),
+        pull_request_url: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -170,6 +178,7 @@ fn validate_rejects_more_than_50_revisions() {
         outcome: SessionOutcome::Failed,
         summary: "s".into(),
         failure_reason: "boom".into(),
+        pull_request_url: None,
         document_revision_ids: vec![Uuid::nil(); MAX_DOCUMENT_REVISION_IDS + 1],
         links: serde_json::json!([]),
     };
@@ -205,6 +214,7 @@ fn validate_rejects_oversized_non_string_and_unsafe_links() {
             outcome: SessionOutcome::Failed,
             summary: "s".into(),
             failure_reason: "boom".into(),
+            pull_request_url: None,
             document_revision_ids: Vec::new(),
             links: links.clone(),
         };
@@ -222,6 +232,7 @@ fn validate_accepts_safe_links() {
         outcome: SessionOutcome::Failed,
         summary: "s".into(),
         failure_reason: "boom".into(),
+        pull_request_url: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!(["https://example.com/artifact", "http://example.com"]),
     };

@@ -42,6 +42,8 @@ K5=$(uuidgen); shepherd --json claim report --lease-file t.lease --body-file rep
 - `select.json`: `{"document_revision_id": "V"}`
 - `report.json`: `{"outcome": "succeeded", "summary": "<one paragraph>", "document_revision_ids": ["V"], "links": []}`
 
+When the task context says `pull_request_required: true`, the task's type demands a pull request: open a PR from your work with your own tools, put your handoff summary in its description, and report with `pull_request_url` set to the PR's address (add it to `report.json` next to `summary`). On rework, push to the same branch and read both the Shepherd reason and the PR's review comments.
+
 `task claim` writes the lease to a new 0600 file. `claim renew`, `claim release` and `claim report` read the project, the claim and the lease from that file. A claim lasts 300 seconds unless you pass `--ttl` (30 to 900), so with the default, renew every 100 seconds. An execution session is the same loop with `--phase execute`. Its output is a `finding` or `handoff` document, and it selects no plan.
 
 Shepherd never assigns work to you. Check `work list` again between tasks. The CLI can also stream project events with `shepherd api getEvents --project-id P`, one JSON object per line. MCP has no event stream.
@@ -54,7 +56,7 @@ When a task's policy asks for an agent review, its pending submission appears in
 
 - **Losing a claim race.** You get `409 not_eligible` if another agent holds the task or it is no longer eligible, and `412 revision_conflict` if the task changed since you read it. Read the task again, then claim at the new revision with a new key, or pick other work.
 - **Lease ends.** A lease ends when it expires, when you release or report, or when the task or its epic is blocked. After that, renewing, reporting or reviewing under it fails with `409 lease_invalid`. Stop working under that claim and keep your local output. Claim again only when the task is listed again.
-- **What a report must contain.** A successful plan report must cite the plan revision you selected; without a selected plan it fails with `409 invalid_state`. A successful execute report must cite at least one `finding` or `handoff` revision owned by the task. A `failed` report needs a `failure_reason`. The last two fail with `422 validation_error`.
+- **What a report must contain.** A successful plan report must cite the plan revision you selected; without a selected plan it fails with `409 invalid_state`. A successful execute report must cite at least one `finding` or `handoff` revision owned by the task. A `failed` report needs a `failure_reason`. The last two fail with `422 validation_error`. When the context says `pull_request_required: true`, a successful execute report must also carry a non-empty `pull_request_url` (an http(s) address without embedded credentials, 2048 characters at most); without it the report fails with `422 validation_error` on `/pull_request_url`.
 - **Review rules.** You cannot review your own submission (`403 producer_cannot_review`). Reviews under the `human` policy belong to the owner. An agent that claims one gets `403 reviewer_policy`, and one that submits a decision gets `403 forbidden`. Never present yourself as the human.
 - **Done means accepted.** A task is done when its work is accepted: after review, or at once when its policy is `none`. A successful report alone does not finish it.
 - **New tasks.** A task you create stays `proposed` until the owner accepts it while the project's proposal gate is on.

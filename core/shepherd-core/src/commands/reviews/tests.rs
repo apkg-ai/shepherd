@@ -172,6 +172,7 @@ async fn report_success(f: &Fixture, claim_id: Uuid, token: &str, revisions: Vec
                 outcome: SessionOutcome::Succeeded,
                 summary: "done".into(),
                 failure_reason: String::new(),
+                pull_request_url: None,
                 document_revision_ids: revisions,
                 links: serde_json::json!([]),
             },

@@ -105,6 +105,7 @@ pub(crate) fn task_type(task_type: core::TaskType) -> wire::TaskType {
         label: task_type.label,
         archived: task_type.archived,
         builtin: task_type.builtin,
+        requires_pull_request: task_type.requires_pull_request,
     }
 }
 
@@ -414,6 +415,7 @@ pub(crate) fn core_task_type_create(input: wire::TaskTypeCreate) -> core::TaskTy
     core::TaskTypeCreate {
         key: input.key,
         label: input.label,
+        requires_pull_request: input.requires_pull_request,
     }
 }
 
@@ -421,5 +423,6 @@ pub(crate) fn core_task_type_patch(input: wire::TaskTypePatch) -> core::TaskType
     core::TaskTypePatch {
         label: input.label,
         archived: input.archived,
+        requires_pull_request: input.requires_pull_request,
     }
 }

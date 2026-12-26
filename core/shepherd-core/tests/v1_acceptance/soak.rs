@@ -170,6 +170,7 @@ impl Agent {
             outcome: SessionOutcome::Succeeded,
             summary: "done".into(),
             failure_reason: String::new(),
+            pull_request_url: None,
             document_revision_ids: vec![document.into_inner().latest_revision_id.as_uuid()],
             links: serde_json::json!([]),
         };

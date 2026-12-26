@@ -82,6 +82,7 @@ pub(crate) fn core_report_input(
         },
         summary: input.summary,
         failure_reason: input.failure_reason.unwrap_or_default(),
+        pull_request_url: input.pull_request_url,
         document_revision_ids,
         links: serde_json::json!(input.links),
     })
@@ -127,6 +128,7 @@ pub(crate) fn context_bundle(bundle: ContextBundle) -> wire::ContextBundle {
             .collect(),
         sibling_claims: bundle.sibling_claims.into_iter().map(claim).collect(),
         truncated: bundle.truncated,
+        pull_request_required: bundle.pull_request_required,
         continuation_paths: bundle.continuation_paths,
     }
 }

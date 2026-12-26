@@ -197,6 +197,7 @@ fn task_type(at: At, value: wire::TaskType) -> Result<core::TaskType, DomainErro
         label: value.label,
         archived: value.archived,
         builtin: value.builtin,
+        requires_pull_request: value.requires_pull_request,
     })
 }
 
@@ -273,6 +274,7 @@ fn session(at: At, value: wire::Session) -> Result<core::Session, DomainError> {
         },
         summary: value.summary,
         failure_reason: value.failure_reason,
+        pull_request_url: value.pull_request_url,
         links: Value::from(value.links),
     })
 }

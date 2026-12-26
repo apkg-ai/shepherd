@@ -9,6 +9,7 @@ import {
 import { CreateTaskTypeBody } from "../../api/generated/zod/task-types/task-types.zod";
 import { isShepherdError, mutationErrorMessage, validationErrors } from "../../api/problem";
 import { Button } from "../../components/Button";
+import { CheckboxField } from "../../components/CheckboxField";
 import { FormField } from "../../components/FormField";
 import inputStyles from "../../components/Input.module.css";
 import { zodFieldErrors } from "../../lib/forms";
@@ -27,6 +28,7 @@ export function CreateTaskTypeForm({ projectId }: { projectId: string }) {
   const intents = useIntentKeys();
   const [key, setKey] = useState("");
   const [label, setLabel] = useState("");
+  const [requiresPullRequest, setRequiresPullRequest] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const create = useMutation({
@@ -37,6 +39,7 @@ export function CreateTaskTypeForm({ projectId }: { projectId: string }) {
       intents.complete("create");
       setKey("");
       setLabel("");
+      setRequiresPullRequest(false);
       void invalidateList(queryClient, getListTaskTypesQueryKey(projectId));
     },
     onError: (error) => {
@@ -51,7 +54,11 @@ export function CreateTaskTypeForm({ projectId }: { projectId: string }) {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const parsed = CreateTaskTypeBody.safeParse({ key: key.trim(), label: label.trim() });
+    const parsed = CreateTaskTypeBody.safeParse({
+      key: key.trim(),
+      label: label.trim(),
+      requires_pull_request: requiresPullRequest,
+    });
     if (!parsed.success) {
       const fields = Object.keys(zodFieldErrors(parsed.error));
       setErrors(Object.fromEntries(fields.map((field) => [field, t(FIELD_MESSAGES[field]!)])));
@@ -88,6 +95,11 @@ export function CreateTaskTypeForm({ projectId }: { projectId: string }) {
             />
           )}
         </FormField>
+        <CheckboxField
+          label={t("settings.types.pullRequestLabel")}
+          checked={requiresPullRequest}
+          onChange={setRequiresPullRequest}
+        />
         <Button type="submit" busy={create.isPending} disabled={!key.trim() || !label.trim()}>
           {t("settings.types.create")}
         </Button>

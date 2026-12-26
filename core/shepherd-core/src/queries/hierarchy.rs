@@ -21,8 +21,8 @@ const PROJECT_COLUMNS: &str = "id, revision, created_at, updated_at, name, descr
      settings, archived, archive_actor_id, archive_reason, archive_created_at";
 const GOAL_COLUMNS: &str = "id, revision, created_at, updated_at, project_id, title, \
      description, archived, archive_actor_id, archive_reason, archive_created_at";
-const TASK_TYPE_COLUMNS: &str =
-    "id, revision, created_at, updated_at, project_id, key, label, archived, builtin";
+const TASK_TYPE_COLUMNS: &str = "id, revision, created_at, updated_at, project_id, key, label, \
+     archived, builtin, requires_pull_request";
 
 pub(crate) const EPIC_COLUMNS: &str = "id, revision, created_at, updated_at, project_id, goal_id, \
      title, description, status, archived, \
@@ -94,7 +94,26 @@ pub(crate) fn task_type_from_row(row: &SqliteRow) -> Result<TaskType, DomainErro
         label: row.try_get("label")?,
         archived: parse_flag("task_types.archived", row.try_get("archived")?)?,
         builtin: parse_flag("task_types.builtin", row.try_get("builtin")?)?,
+        requires_pull_request: parse_flag(
+            "task_types.requires_pull_request",
+            row.try_get("requires_pull_request")?,
+        )?,
     })
+}
+
+pub(crate) async fn task_type_requires_pull_request(
+    conn: &mut SqliteConnection,
+    project: &ProjectId,
+    key: &str,
+) -> Result<bool, DomainError> {
+    let stored: i64 = sqlx::query_scalar(
+        "SELECT requires_pull_request FROM task_types WHERE project_id = ?1 AND key = ?2",
+    )
+    .bind(project.to_string())
+    .bind(key)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(parse_flag("task_types.requires_pull_request", stored)?)
 }
 
 fn lifecycle_record(

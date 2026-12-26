@@ -9,3 +9,5 @@ enable_async_client = false
 [generator.types]
 date_time = "chrono"
 uuid = "uuid"
+# Plain strings: core's validate_link_entry is the one URL check.
+uri = "string"

@@ -183,4 +183,36 @@ describe("TaskTypeRegistry", () => {
     expect(within(types).queryByRole("button")).not.toBeInTheDocument();
     expect(within(types).queryByRole("form")).not.toBeInTheDocument();
   });
+
+  it("sends the pull request flag when the toggle is checked at creation", async () => {
+    const user = userEvent.setup();
+    const registry = typeRegistry([feature]);
+    const types = await renderTypes(registry);
+    const form = within(types).getByRole("form", { name: "New task type" });
+
+    await user.type(within(form).getByLabelText("Key"), "bug_fix");
+    await user.type(within(form).getByLabelText("Label"), "Bug fix");
+    await user.click(within(form).getByLabelText("Requires a pull request"));
+    await user.click(within(form).getByRole("button", { name: "Add type" }));
+
+    await within(types).findByText("Bug fix");
+    expect(registry.writes[0]).toMatchObject({
+      body: { key: "bug_fix", label: "Bug fix", requires_pull_request: true },
+    });
+  });
+
+  it("patches the pull request flag from the row toggle", async () => {
+    const user = userEvent.setup();
+    const registry = typeRegistry([feature]);
+    const types = await renderTypes(registry);
+
+    const row = (await within(types).findAllByRole("listitem"))[0]!;
+    await user.click(within(row).getByLabelText("Requires a pull request"));
+
+    await waitFor(() => expect(registry.writes).toHaveLength(1));
+    expect(registry.writes[0]).toMatchObject({
+      ifMatch: '"2"',
+      body: { requires_pull_request: true },
+    });
+  });
 });

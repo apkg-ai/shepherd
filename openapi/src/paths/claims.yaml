@@ -130,6 +130,7 @@
                 dependencies: []
                 sibling_claims: []
                 truncated: false
+                pull_request_required: false
                 continuation_paths: []
     requestBody:
       required: true
