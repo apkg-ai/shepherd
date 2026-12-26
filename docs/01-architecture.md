@@ -47,7 +47,7 @@ If the database fails its startup checks (`quick_check`, `foreign_key_check`, ev
 
 ## Backup and restore
 
-Backup runs whether or not the daemon holds `daemon.lock`; against a running daemon it snapshots the live database and verifies the copied owner-token and replay-key against that snapshot, failing and leaving no output when they changed mid-backup. Restore is offline: stop the daemon first, since it takes `daemon.lock`.
+Backup runs whether or not the daemon holds `daemon.lock`; against a running daemon it snapshots the live database and verifies the copied owner-token and replay-key against that snapshot, failing before it writes the manifest when they changed mid-backup, so restore refuses anything left behind. Restore is offline: stop the daemon first, since it takes `daemon.lock`.
 
 ```sh
 shepherd-server backup --output <new-dir>      # database snapshot, owner-token, replay-key, manifest.json

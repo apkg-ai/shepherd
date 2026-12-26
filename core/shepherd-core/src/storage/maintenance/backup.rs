@@ -72,6 +72,10 @@ async fn write_backup(data_dir: &Path, output: &Path, online: bool) -> Result<()
     for name in CREDENTIAL_FILES {
         write_secret_file(&output.join(name), &fs::read(data_dir.join(name))?)?;
     }
+    // Before the manifest: if cleanup fails, restore still refuses what is left.
+    if online {
+        verify_copied_credentials(output).await?;
+    }
 
     // Digests only: the manifest never carries credential contents.
     let files = BACKUP_FILES
@@ -93,12 +97,7 @@ async fn write_backup(data_dir: &Path, output: &Path, online: bool) -> Result<()
     write_file_restricted(&output.join(MANIFEST_FILE), &json)?;
 
     sync_dir(output)?;
-    sync_dir(parent_dir(output))?;
-
-    if online {
-        verify_copied_credentials(output).await?;
-    }
-    Ok(())
+    sync_dir(parent_dir(output))
 }
 
 // A daemon restart mid-backup can pair the snapshot with newer credentials; verify both files against the snapshot.

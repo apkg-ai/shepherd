@@ -380,29 +380,65 @@ async fn an_online_backup_is_consistent_under_concurrent_writes() {
     );
 }
 
-#[tokio::test]
-async fn an_online_backup_refuses_credentials_that_do_not_match_its_snapshot() {
-    let f = fixture().await;
-    seed_data(&f).await;
+/// Seeds through the data directory's own replay key, so only a credential a test changes can fail the check.
+async fn seed_with_file_key(f: &Fixture) {
+    FileReplayKeyProvider::provision(&f.paths().replay_key()).unwrap();
+    let store = open_with_file_key(f.data_dir(), f.clock.clone()).await;
+    let owner = store.ensure_owner(&f.paths()).await.unwrap().actor;
+    store
+        .create_project(
+            ctx(&store, &owner),
+            ProjectCreate {
+                name: "seed".into(),
+                description: None,
+                settings: None,
+            },
+        )
+        .await
+        .unwrap();
+    store.pool().close().await;
+}
 
+async fn online_backup_error(f: &Fixture) -> (StorageError, std::path::PathBuf) {
     let _lock =
         shepherd_core::storage::DaemonLock::acquire(&f.data_dir().join("daemon.lock")).unwrap();
-
-    shepherd_core::storage::write_secret_file(&f.paths().owner_token(), b"rotated-owner-token")
-        .unwrap();
-
     let backup = f.backup_dir();
     let err = maintenance::backup(f.data_dir(), &backup)
         .await
         .unwrap_err();
+    (err, backup)
+}
+
+#[tokio::test]
+async fn an_online_backup_refuses_an_owner_token_that_does_not_match_its_snapshot() {
+    let f = fixture().await;
+    seed_with_file_key(&f).await;
+    shepherd_core::storage::write_secret_file(&f.paths().owner_token(), b"rotated-owner-token")
+        .unwrap();
+
+    let (err, backup) = online_backup_error(&f).await;
     assert!(
-        matches!(err, StorageError::CredentialsChangedDuringBackup(_)),
-        "expected CredentialsChangedDuringBackup, got: {err}"
+        matches!(&err, StorageError::CredentialsChangedDuringBackup(problem)
+            if problem.contains("does not match the stored owner credential")),
+        "expected an owner-token mismatch, got: {err}"
     );
+    assert!(!backup.exists(), "a failed backup removes its output");
+}
+
+#[tokio::test]
+async fn an_online_backup_refuses_a_replay_key_that_does_not_match_its_snapshot() {
+    let f = fixture().await;
+    seed_with_file_key(&f).await;
+    std::fs::remove_file(f.paths().replay_key()).unwrap();
+    FileReplayKeyProvider::provision(&f.paths().replay_key()).unwrap();
+
+    let (err, backup) = online_backup_error(&f).await;
     assert!(
-        !backup.exists(),
-        "a failed backup leaves no output directory behind"
+        matches!(&err, StorageError::CredentialsChangedDuringBackup(problem)
+            if problem.contains("cannot decrypt")),
+        "expected a replay-key mismatch, got: {err}"
     );
+    assert!(!backup.exists(), "a failed backup removes its output");
 }
 
 #[tokio::test]
