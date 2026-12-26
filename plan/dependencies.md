@@ -9,7 +9,7 @@ Retain current package manifests and lockfiles for existing functionality. New a
 | rmcp | =3.17.0, default-features=false, features=[server,transport-io] | Official Rust stdio MCP server; its HTTP/auth features stay off so the workspace reqwest keeps plain HTTP | [Crate documentation](https://docs.rs/rmcp/3.17.0/rmcp/) |
 | react-markdown | 10.1.0 | Safe Markdown preview without raw HTML | [Release](https://github.com/remarkjs/react-markdown/releases/tag/10.1.0) |
 | remark-gfm | 4.0.1 | GFM tables, task lists, strikethrough and autolinks in Markdown preview; adds no HTML | [Release](https://github.com/remarkjs/remark-gfm/releases/tag/4.0.1) |
-| diff | 9.0.0 | Line diff of a resubmitted document against the last rejected submission; no dependencies, shown as text | [Tag](https://github.com/kpdecker/jsdiff/tree/v9.0.0) |
+| diff | 10.0.1 | Line diff of a resubmitted document against the last rejected submission; no dependencies, shown as text | [Tag](https://github.com/kpdecker/jsdiff/tree/v10.0.1) |
 | getrandom | =0.4.4 | Random token bytes; per-process cursor-MAC key | [Crate documentation](https://docs.rs/getrandom/0.4.4/getrandom/) |
 | sha2 | =0.11.3 | Credential/request hashes; cursor payload HMAC-SHA256 (RFC 4231 construction); existing lockfile version | core/Cargo.lock inspected |
 | aes-gcm | =0.11.1, default-features=false, features=[aes,alloc] | Encrypted idempotency response cache | [Crate documentation](https://docs.rs/aes-gcm/0.11.1/aes_gcm/) |
