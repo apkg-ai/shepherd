@@ -2,9 +2,11 @@ use std::time::Instant;
 
 use axum::body::Body;
 use axum::extract::{MatchedPath, Request, State};
-use axum::http::{HeaderValue, Method, Response, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, Method, Response, StatusCode, header};
 use axum::middleware::Next;
-use shepherd_core::model::{SESSION_TTL_SECONDS, SecretString, digest_matches, token_digest};
+use shepherd_core::model::{
+    Actor, BrowserSession, SESSION_TTL_SECONDS, SecretString, digest_matches, token_digest,
+};
 use uuid::Uuid;
 
 use super::context::{CookieAction, RequestContext, with_context};
@@ -89,173 +91,13 @@ async fn api_gate(
     method: &Method,
     next: Next,
 ) -> Response<Body> {
-    let reject = |status: StatusCode, code: &str, detail: &str| {
-        problem_response(status, code, detail, request_id)
+    let (principal, session) = match admit(state, req.headers(), request_id, path, method).await {
+        Ok(admitted) => admitted,
+        Err(refusal) => {
+            crate::drain::discard_body(req, state.stream_idle).await;
+            return refusal;
+        }
     };
-
-    let auth_config = &state.auth;
-    let is_public = path == SPEC_PATH || (path == LOGIN_PATH && *method == Method::POST);
-
-    // A supplied Origin must be exactly allowlisted even for bearer clients.
-    let origin = req
-        .headers()
-        .get(header::ORIGIN)
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_string);
-    if let Some(origin) = &origin
-        && !auth_config.origin_allowed(origin)
-    {
-        return reject(StatusCode::FORBIDDEN, "forbidden", "Origin is not allowed");
-    }
-
-    // Without a readable store there is nothing to authenticate against.
-    if path != SPEC_PATH
-        && let ServiceState::Diagnostic {
-            reason,
-            store: None,
-        } = state.service.as_ref()
-    {
-        return reject(StatusCode::SERVICE_UNAVAILABLE, "integrity_failure", reason);
-    }
-
-    // A supplied Authorization header decides the credential entirely: the
-    // scheme parses case-insensitively (RFC 7235) and any malformed or
-    // unsupported value rejects without ever trying the cookie.
-    let authorization = req.headers().get(header::AUTHORIZATION);
-    let mut principal = None;
-    let mut session = None;
-    // OPTIONS carries no credentials: preflights pass (the Host/Origin checks
-    // above already screened them) and the inner cors layer answers.
-    if !is_public && *method != Method::OPTIONS {
-        let Some(store) = state.service.store() else {
-            // A storeless diagnostic state already rejected above.
-            return reject(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "integrity_failure",
-                "service is in diagnostic-only mode",
-            );
-        };
-        if let Some(header_value) = authorization {
-            let Some(token) = header_value.to_str().ok().and_then(bearer_token) else {
-                return reject(
-                    StatusCode::UNAUTHORIZED,
-                    "unauthenticated",
-                    "Authorization header must be `Bearer <token>`",
-                );
-            };
-            let token = SecretString::new(token.to_string());
-            match store.authenticate_bearer(&token).await {
-                Ok(actor) => principal = Some(actor),
-                Err(err) => return domain_response(&err, request_id),
-            }
-        } else if let Some(cookie_token) = session_cookie(req.headers()) {
-            let now = store.clock().now();
-            match store.browser_session(&cookie_token, now).await {
-                Ok(browser_session) => {
-                    principal = Some(browser_session.actor.clone());
-                    session = Some((cookie_token, browser_session));
-                }
-                Err(err) => return domain_response(&err, request_id),
-            }
-        } else {
-            return reject(
-                StatusCode::UNAUTHORIZED,
-                "unauthenticated",
-                "supply a bearer token or an owner session cookie",
-            );
-        }
-    }
-
-    // plan/13: diagnostic mode serves reads and refuses every write, login
-    // included, before the CSRF and header checks so callers see why.
-    let mutation = !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS);
-    if let ServiceState::Diagnostic { reason, .. } = state.service.as_ref()
-        && mutation
-    {
-        return reject(StatusCode::SERVICE_UNAVAILABLE, "integrity_failure", reason);
-    }
-
-    // Cookie mutations need an allowlisted Origin present and an exact CSRF
-    // token (plan/12; login is exempt).
-    if mutation && let Some((_, browser_session)) = &session {
-        if origin.is_none() {
-            return reject(
-                StatusCode::FORBIDDEN,
-                "forbidden",
-                "cookie-authenticated mutations require an allowed Origin",
-            );
-        }
-        let presented = req
-            .headers()
-            .get("X-CSRF-Token")
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or("");
-        let matches = digest_matches(
-            &token_digest(&SecretString::new(presented.to_string())),
-            &token_digest(&browser_session.csrf_token),
-        );
-        if presented.is_empty() || !matches {
-            return reject(
-                StatusCode::FORBIDDEN,
-                "forbidden",
-                "missing or invalid X-CSRF-Token",
-            );
-        }
-    }
-
-    // Command operations require their Idempotency-Key / If-Match /
-    // X-Lease-Token headers up front (plan/07: missing -> 428), checked from
-    // the contract-derived table so the answer never depends on the generated
-    // validator's rejection wording (which would be 422).
-    if let Some(entry) = PRECONDITIONS.lookup(method, path) {
-        for (required, header, detail) in [
-            (
-                entry.idempotency_key,
-                "Idempotency-Key",
-                "supply the Idempotency-Key header",
-            ),
-            (entry.if_match, "If-Match", "supply the If-Match header"),
-            (
-                entry.lease,
-                "X-Lease-Token",
-                "supply the X-Lease-Token header",
-            ),
-        ] {
-            if required && !req.headers().contains_key(header) {
-                return reject(
-                    StatusCode::PRECONDITION_REQUIRED,
-                    "precondition_required",
-                    detail,
-                );
-            }
-        }
-        // Present but malformed command headers are 400, not the generated
-        // validator's 422 (plan/07: missing -> 428, malformed -> 400).
-        let header_value = |name: &str| {
-            req.headers()
-                .get(name)
-                .and_then(|value| value.to_str().ok())
-        };
-        if entry.idempotency_key
-            && !header_value("Idempotency-Key").is_some_and(|value| value.parse::<Uuid>().is_ok())
-        {
-            return reject(
-                StatusCode::BAD_REQUEST,
-                "malformed_request",
-                "Idempotency-Key must be a UUID",
-            );
-        }
-        if entry.if_match
-            && !header_value("If-Match")
-                .is_some_and(|value| super::preconditions::parse_if_match(value).is_some())
-        {
-            return reject(
-                StatusCode::BAD_REQUEST,
-                "malformed_request",
-                "If-Match must be the quoted decimal resource revision",
-            );
-        }
-    }
 
     let ctx = RequestContext::new(request_id, principal, session);
     let mut response = with_context(ctx.clone(), next.run(req)).await;
@@ -279,6 +121,191 @@ async fn api_gate(
         );
     }
     response
+}
+
+/// The gate's checks, in order; the caller drains a refused request's body.
+async fn admit(
+    state: &AppState,
+    headers: &HeaderMap,
+    request_id: Uuid,
+    path: &str,
+    method: &Method,
+) -> Result<(Option<Actor>, Option<(SecretString, BrowserSession)>), Response<Body>> {
+    let reject = |status: StatusCode, code: &str, detail: &str| {
+        problem_response(status, code, detail, request_id)
+    };
+
+    let auth_config = &state.auth;
+    let is_public = path == SPEC_PATH || (path == LOGIN_PATH && *method == Method::POST);
+
+    // A supplied Origin must be exactly allowlisted even for bearer clients.
+    let origin = headers
+        .get(header::ORIGIN)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string);
+    if let Some(origin) = &origin
+        && !auth_config.origin_allowed(origin)
+    {
+        return Err(reject(
+            StatusCode::FORBIDDEN,
+            "forbidden",
+            "Origin is not allowed",
+        ));
+    }
+
+    // Without a readable store there is nothing to authenticate against.
+    if path != SPEC_PATH
+        && let ServiceState::Diagnostic {
+            reason,
+            store: None,
+        } = state.service.as_ref()
+    {
+        return Err(reject(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "integrity_failure",
+            reason,
+        ));
+    }
+
+    // A supplied Authorization header decides the credential entirely: the
+    // scheme parses case-insensitively (RFC 7235) and any malformed or
+    // unsupported value rejects without ever trying the cookie.
+    let authorization = headers.get(header::AUTHORIZATION);
+    let mut principal = None;
+    let mut session = None;
+    // OPTIONS carries no credentials: preflights pass (the Host/Origin checks
+    // above already screened them) and the inner cors layer answers.
+    if !is_public && *method != Method::OPTIONS {
+        let Some(store) = state.service.store() else {
+            // A storeless diagnostic state already rejected above.
+            return Err(reject(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "integrity_failure",
+                "service is in diagnostic-only mode",
+            ));
+        };
+        if let Some(header_value) = authorization {
+            let Some(token) = header_value.to_str().ok().and_then(bearer_token) else {
+                return Err(reject(
+                    StatusCode::UNAUTHORIZED,
+                    "unauthenticated",
+                    "Authorization header must be `Bearer <token>`",
+                ));
+            };
+            let token = SecretString::new(token.to_string());
+            match store.authenticate_bearer(&token).await {
+                Ok(actor) => principal = Some(actor),
+                Err(err) => return Err(domain_response(&err, request_id)),
+            }
+        } else if let Some(cookie_token) = session_cookie(headers) {
+            let now = store.clock().now();
+            match store.browser_session(&cookie_token, now).await {
+                Ok(browser_session) => {
+                    principal = Some(browser_session.actor.clone());
+                    session = Some((cookie_token, browser_session));
+                }
+                Err(err) => return Err(domain_response(&err, request_id)),
+            }
+        } else {
+            return Err(reject(
+                StatusCode::UNAUTHORIZED,
+                "unauthenticated",
+                "supply a bearer token or an owner session cookie",
+            ));
+        }
+    }
+
+    // plan/13: diagnostic mode serves reads and refuses every write, login
+    // included, before the CSRF and header checks so callers see why.
+    let mutation = !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS);
+    if let ServiceState::Diagnostic { reason, .. } = state.service.as_ref()
+        && mutation
+    {
+        return Err(reject(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "integrity_failure",
+            reason,
+        ));
+    }
+
+    // Cookie mutations need an allowlisted Origin present and an exact CSRF
+    // token (plan/12; login is exempt).
+    if mutation && let Some((_, browser_session)) = &session {
+        if origin.is_none() {
+            return Err(reject(
+                StatusCode::FORBIDDEN,
+                "forbidden",
+                "cookie-authenticated mutations require an allowed Origin",
+            ));
+        }
+        let presented = headers
+            .get("X-CSRF-Token")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("");
+        let matches = digest_matches(
+            &token_digest(&SecretString::new(presented.to_string())),
+            &token_digest(&browser_session.csrf_token),
+        );
+        if presented.is_empty() || !matches {
+            return Err(reject(
+                StatusCode::FORBIDDEN,
+                "forbidden",
+                "missing or invalid X-CSRF-Token",
+            ));
+        }
+    }
+
+    // Command operations require their Idempotency-Key / If-Match /
+    // X-Lease-Token headers up front (plan/07: missing -> 428), checked from
+    // the contract-derived table so the answer never depends on the generated
+    // validator's rejection wording (which would be 422).
+    if let Some(entry) = PRECONDITIONS.lookup(method, path) {
+        for (required, header, detail) in [
+            (
+                entry.idempotency_key,
+                "Idempotency-Key",
+                "supply the Idempotency-Key header",
+            ),
+            (entry.if_match, "If-Match", "supply the If-Match header"),
+            (
+                entry.lease,
+                "X-Lease-Token",
+                "supply the X-Lease-Token header",
+            ),
+        ] {
+            if required && !headers.contains_key(header) {
+                return Err(reject(
+                    StatusCode::PRECONDITION_REQUIRED,
+                    "precondition_required",
+                    detail,
+                ));
+            }
+        }
+        // Present but malformed command headers are 400, not the generated
+        // validator's 422 (plan/07: missing -> 428, malformed -> 400).
+        let header_value = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+        if entry.idempotency_key
+            && !header_value("Idempotency-Key").is_some_and(|value| value.parse::<Uuid>().is_ok())
+        {
+            return Err(reject(
+                StatusCode::BAD_REQUEST,
+                "malformed_request",
+                "Idempotency-Key must be a UUID",
+            ));
+        }
+        if entry.if_match
+            && !header_value("If-Match")
+                .is_some_and(|value| super::preconditions::parse_if_match(value).is_some())
+        {
+            return Err(reject(
+                StatusCode::BAD_REQUEST,
+                "malformed_request",
+                "If-Match must be the quoted decimal resource revision",
+            ));
+        }
+    }
+
+    Ok((principal, session))
 }
 
 fn bearer_token(value: &str) -> Option<&str> {

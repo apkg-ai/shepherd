@@ -3,6 +3,7 @@
 
 #[path = "../common/mod.rs"]
 mod common;
+mod drain;
 mod export;
 mod import;
 mod rejects;
