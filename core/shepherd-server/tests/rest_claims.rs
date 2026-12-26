@@ -867,3 +867,29 @@ async fn flagged_type_report_requires_the_pull_request_url_over_http() {
         json!("https://example.com/pr/42")
     );
 }
+
+#[tokio::test]
+async fn an_empty_pull_request_url_is_refused_on_any_report() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    assert_eq!(grant["context"]["pull_request_required"], json!(false));
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let report_path = format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project);
+    let (status, _, body) = w
+        .owner(Method::POST, &report_path)
+        .idempotency()
+        .header("x-lease-token", grant["lease_token"].as_str().unwrap())
+        .json(json!({
+            "outcome": "failed",
+            "summary": "stuck",
+            "failure_reason": "blocked upstream",
+            "pull_request_url": "",
+            "document_revision_ids": [],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["errors"][0]["field"], "/pull_request_url");
+}
