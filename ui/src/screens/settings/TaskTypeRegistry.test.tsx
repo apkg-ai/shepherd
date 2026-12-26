@@ -215,4 +215,26 @@ describe("TaskTypeRegistry", () => {
       body: { requires_pull_request: true },
     });
   });
+
+  it("locks rename and archive while the flag change is saving", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const saved = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const registry = typeRegistry([feature]);
+    const held = http.patch("/api/v1/projects/p1/task-types/tt1", async () => {
+      await saved;
+      return HttpResponse.json({ ...feature, requires_pull_request: true, revision: 3 });
+    });
+    const types = await renderTypes({ ...registry, handlers: [held, ...registry.handlers] });
+
+    const row = (await within(types).findAllByRole("listitem"))[0]!;
+    await user.click(within(row).getByLabelText("Requires a pull request"));
+
+    expect(within(row).getByRole("button", { name: /Rename/ })).toBeDisabled();
+    expect(within(row).getByRole("button", { name: /Archive/ })).toBeDisabled();
+    finish();
+    await waitFor(() => expect(within(row).getByRole("button", { name: /Rename/ })).toBeEnabled());
+  });
 });

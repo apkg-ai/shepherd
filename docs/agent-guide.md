@@ -42,7 +42,7 @@ K5=$(uuidgen); shepherd --json claim report --lease-file t.lease --body-file rep
 - `select.json`: `{"document_revision_id": "V"}`
 - `report.json`: `{"outcome": "succeeded", "summary": "<one paragraph>", "document_revision_ids": ["V"], "links": []}`
 
-When the task context says `pull_request_required: true`, the task's type demands a pull request: open a PR from your work with your own tools, put your handoff summary in its description, and report with `pull_request_url` set to the PR's address (add it to `report.json` next to `summary`). On rework, push to the same branch and read both the Shepherd reason and the PR's review comments.
+When the task context says `pull_request_required: true`, a successful execution needs a pull request; plan and failed reports do not. Before reporting the execution, open a PR from your work with your own tools, put your handoff summary in its description, and report with `pull_request_url` set to the PR's address (add it to `report.json` next to `summary`). On rework, push to the same branch and read both the Shepherd reason and the PR's review comments.
 
 `task claim` writes the lease to a new 0600 file. `claim renew`, `claim release` and `claim report` read the project, the claim and the lease from that file. A claim lasts 300 seconds unless you pass `--ttl` (30 to 900), so with the default, renew every 100 seconds. An execution session is the same loop with `--phase execute`. Its output is a `finding` or `handoff` document, and it selects no plan.
 

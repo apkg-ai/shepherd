@@ -103,7 +103,11 @@ pub(crate) fn validate_report_input(input: &ReportInput) -> Result<(), DomainErr
             }
         }
     }
-    if let Some(url) = &input.pull_request_url {
+    if let Some(url) = input
+        .pull_request_url
+        .as_deref()
+        .filter(|url| !url.is_empty())
+    {
         validate_link_entry("pull_request_url", url)?;
     }
     if input.document_revision_ids.len() > MAX_DOCUMENT_REVISION_IDS {

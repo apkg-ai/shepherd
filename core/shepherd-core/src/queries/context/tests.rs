@@ -619,3 +619,32 @@ async fn context_carries_the_task_types_pull_request_flag() {
         .unwrap();
     assert!(bundle.pull_request_required);
 }
+
+#[tokio::test]
+async fn measured_skeleton_names_every_contract_field() {
+    let f = fixture().await;
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    let skeleton = mandatory_json(&bundle.task, &bundle.epic, &bundle.goal, &bundle.project);
+    let mut measured: Vec<&String> = skeleton.as_object().unwrap().keys().collect();
+    let contract: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../plan/contracts/openapi.yaml"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let mut declared: Vec<&String> =
+        contract["components"]["schemas"]["ContextBundle"]["properties"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect();
+    measured.sort();
+    declared.sort();
+    assert_eq!(measured, declared);
+}

@@ -149,6 +149,38 @@ describe("ReportDialog", () => {
     });
   });
 
+  it("an execute report sends its pull request and shows the server's error on it", async () => {
+    const user = userEvent.setup();
+    server.use(documentListHandler([finding]));
+    const { dialog, onSubmit } = renderDialog({
+      errors: { pull_request_url: "must be provided for a task type that requires a pull request" },
+    });
+
+    expect(within(dialog).getByText(/must be provided for a task type/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Summary"), "Implemented");
+    await user.click(await within(dialog).findByRole("checkbox", { name: /Benchmarks/ }));
+    const pullRequest = within(dialog).getByLabelText("Pull request");
+    await user.type(pullRequest, "ftp://git.example/pr/7");
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.clear(pullRequest);
+    await user.type(pullRequest, "https://git.example/pr/7");
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+    expect(onSubmit).toHaveBeenCalledWith({
+      outcome: "succeeded",
+      summary: "Implemented",
+      document_revision_ids: ["fr2"],
+      links: [],
+      pull_request_url: "https://git.example/pr/7",
+    });
+  });
+
+  it("a plan report asks for no pull request", () => {
+    renderDialog({ phase: "plan" });
+    expect(screen.queryByLabelText("Pull request")).not.toBeInTheDocument();
+  });
+
   it("shows server errors about cited documents", () => {
     const { dialog } = renderDialog({
       outcome: "failed",

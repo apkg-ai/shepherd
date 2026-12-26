@@ -807,14 +807,19 @@ async fn output_kind_error_wins_over_the_pull_request_requirement() {
     let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
     flag_type(&f).await;
     let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
-    let err = report(&f, &f.owner, claim_id, &token, success_input(Vec::new()))
-        .await
-        .unwrap_err();
-    assert!(matches!(
-        err,
-        DomainError::Validation {
-            field: "document_revision_ids",
-            ..
-        }
-    ));
+    for input in [
+        success_input(Vec::new()),
+        success_input_with_url(Vec::new(), ""),
+    ] {
+        let err = report(&f, &f.owner, claim_id, &token, input)
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            DomainError::Validation {
+                field: "document_revision_ids",
+                ..
+            }
+        ));
+    }
 }

@@ -95,6 +95,7 @@ export function TaskTypeRow({
               <Button
                 variant="ghost"
                 aria-label={t("settings.types.renameLabel", { label: type.label, key: type.key })}
+                disabled={update.isPending}
                 onClick={() => setLabel(type.label)}
               >
                 {t("settings.types.rename")}
@@ -102,6 +103,7 @@ export function TaskTypeRow({
               <Button
                 variant="ghost"
                 aria-label={t("settings.types.archiveLabel", { label: type.label, key: type.key })}
+                disabled={update.isPending}
                 onClick={() => setConfirmArchive(true)}
               >
                 {t("settings.types.archive")}

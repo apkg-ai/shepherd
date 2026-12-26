@@ -338,6 +338,8 @@
       "outputsHint": "Check at least one finding or handoff. Each document is cited at its latest revision.",
       "outputLabel": "{{title}} · revision {{number}}",
       "linksLabel": "Links",
+      "pullRequestLabel": "Pull request",
+      "pullRequestHint": "Required when the task type requires a pull request.",
       "alreadyRecorded": "An earlier attempt of this report was already recorded and ended the claim. Your later changes were not sent. Close this dialog to see the result."
     },
     "plan": {
