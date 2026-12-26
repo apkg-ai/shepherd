@@ -31,7 +31,7 @@ Working conventions for AI coding agents in this repository. These encode review
 
 - Keep dependencies at their latest versions (`npm outdated`, `cargo update`, crates.io/GitHub releases for tools).
 - CI tools are pinned by immutable hash: actions by commit SHA, binaries by sha256, container images by digest. When bumping, download the artifact and compute the hash yourself — never copy from release notes.
-- Deliberate pins, do not "fix" them: `jsonschema = "0.49"` is the generator's contract (`REQUIRED_DEPS.toml`); the npm `lodash` override is security-required (removing it resolves vulnerable lodash 4.17.23).
+- Deliberate pins, do not "fix" them: `jsonschema = "0.49"` is the generator's contract (`REQUIRED_DEPS.toml`); the npm `lodash` override is security-required (removing it resolves vulnerable lodash 4.17.23); the UI's `jsdom` stays at exactly 31.2.0 until a Vitest release includes [vitest#12353](https://github.com/vitest-dev/vitest/pull/12353), because Vitest 5.1.2 cannot send a jsdom 31.3 Blob as a request body.
 
 ## CI
 

@@ -28,8 +28,8 @@ jobs:
 
       - name: Semgrep scan
         env:
-          # semgrep/semgrep:1.189.0 (linux/arm64)
-          SEMGREP_IMAGE: semgrep/semgrep@sha256:49b12cc4ad66239d6ee22ca8aebcd9ca1966e80fde8e95db3cc1cdd70f408a51
+          # semgrep/semgrep:1.190.0 (linux/arm64)
+          SEMGREP_IMAGE: semgrep/semgrep@sha256:82f057d07952bcd966c988de398c4547159d3a8efe368affd6c47b2c9277d567
         run: |
           # SARIF exists on both pass and fail; uploaded as an artifact, not code scanning (paid GHAS).
           # Excluded: react-props-spreading (rest-prop wrapper pattern).
