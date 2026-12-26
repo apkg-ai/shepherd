@@ -4,7 +4,7 @@ This page summarizes the rules a user or client sees. The full specification is 
 
 ## Hierarchy
 
-A project owns goals and a task-type registry; a goal owns epics; an epic owns tasks. Ownership is fixed at creation: to move work, create a replacement and cancel the original with a reason. Every mutable resource carries a `revision` that each change increments; edits send it back in `If-Match`.
+A project owns goals and a task-type registry; a goal owns epics; an epic owns tasks. Ownership is fixed at creation: to move work, create a replacement and cancel the original with a reason. Every mutable resource carries a `revision` that each change increments; edits send it back in `If-Match`. A task type may set `requires_pull_request`: a successful execute report on a task of that type must then carry a non-empty `pull_request_url`, and the task's context tells the agent with `pull_request_required`.
 
 Goals have no lifecycle: a goal shows its epic counts and is complete when it has at least one epic and every epic is done. Counts keep cancelled and waived work visible: `3 / 5 tasks done · 1 cancelled · 1 waived`.
 
@@ -30,7 +30,7 @@ Epic dependencies link epics of the same goal; task dependencies link tasks of t
 
 A claim gives one actor exclusive work on one task in one phase: `plan`, `execute` or `review`. Claiming returns a lease token; renewing, releasing and reporting need it. Leases last 300 s by default (30–900 s, set per claim). An expired lease cannot change anything; the daemon sweeps expired claims every 5 s and every command also checks expiry itself. Claim statuses are `active`, `released`, `expired`, `revoked` and `reported`.
 
-Reporting closes the claim and records an immutable session with outcome `succeeded` or `failed`. A failed report needs a reason; every execute report counts in the task's `attempt_count`. A successful plan report must include the task's selected plan revision; a successful execute report must cite at least one revision of a task-owned `finding` or `handoff` document.
+Reporting closes the claim and records an immutable session with outcome `succeeded` or `failed`. A failed report needs a reason; every execute report counts in the task's `attempt_count`. A successful plan report must include the task's selected plan revision; a successful execute report must cite at least one revision of a task-owned `finding` or `handoff` document. A report may carry a `pull_request_url`, stored on the session (empty when none); on a type with `requires_pull_request` a successful execute report must carry one.
 
 ## Documents
 

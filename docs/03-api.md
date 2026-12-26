@@ -8,6 +8,7 @@ The daemon serves the 70 operations of [openapi/shepherd.yaml](../openapi/shephe
 - **Idempotency.** Every command takes a UUID `Idempotency-Key`; agent creation, sign-in and sign-out do not. Repeating the same request with the same key, as the same actor, within 7 days returns the stored result instead of running it again; a different request under that key is 409 `idempotency_conflict`. A timeout or dropped connection has an unknown outcome: retry with the same key.
 - **Revisions.** Edits send the route resource's revision as `If-Match: "N"`; `GET` responses carry it as `ETag`. A missing required header is 428, a malformed one 400, a stale revision 412.
 - **Leases.** Renewing, releasing and reporting a claim, and an agent's review decision, send the claim's lease as `X-Lease-Token`.
+- **Reports.** A successful execute report on a task whose type sets `requires_pull_request` must carry `pull_request_url`, otherwise 422 `validation_error`; the context shows the flag as `pull_request_required`.
 - **Lists.** Paged by `cursor` and `limit` (default 50, maximum 200); `next_cursor` is absent on the last page. Archived records appear only with `include_archived=true`. `listWork` returns the work the caller can claim now; claiming checks again.
 - **Errors.** `application/problem+json` with `type` `urn:shepherd:error:<code>`, the `code`, a `detail`, the `request_id` and, for invalid input, `errors` pointing at the fields:
 
@@ -60,7 +61,7 @@ Errors leave stdout empty, apart from events `getEvents` printed before it faile
 
 ## Project export and import
 
-The owner moves one project between daemons as a single JSON document (format 2.0.0, [plan/contracts/export.schema.json](../plan/contracts/export.schema.json)). The import becomes a new project the caller owns, with fresh ids; imported agents come back revoked, claims are not carried over, and pending reviews come back withdrawn.
+The owner moves one project between daemons as a single JSON document (format 2.0.0, [plan/contracts/export.schema.json](../plan/contracts/export.schema.json)). The import becomes a new project the caller owns, with fresh ids; imported agents come back revoked, claims are not carried over, and pending reviews come back withdrawn. Task types carry `requires_pull_request` and sessions carry `pull_request_url` (empty when none); both are required in the document, so an export written before these fields existed does not import.
 
 ```sh
 shepherd api exportProject --project-id P --output project.json

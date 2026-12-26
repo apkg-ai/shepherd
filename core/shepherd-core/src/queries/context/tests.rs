@@ -592,3 +592,59 @@ async fn context_and_its_views_come_from_the_callers_snapshot() {
     assert!(after.task.task.block.is_some());
     assert_ne!(after.task.eligibility, before.eligibility);
 }
+
+#[tokio::test]
+async fn context_carries_the_task_types_pull_request_flag() {
+    let f = fixture().await;
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    assert!(!bundle.pull_request_required);
+
+    sqlx::query(
+        "UPDATE task_types SET requires_pull_request = 1 \
+         WHERE project_id = ?1 AND key = 'code'",
+    )
+    .bind(f.project.to_string())
+    .execute(f.store.pool())
+    .await
+    .unwrap();
+
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    assert!(bundle.pull_request_required);
+}
+
+#[tokio::test]
+async fn measured_skeleton_names_every_contract_field() {
+    let f = fixture().await;
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    let skeleton = mandatory_json(&bundle.task, &bundle.epic, &bundle.goal, &bundle.project);
+    let mut measured: Vec<&String> = skeleton.as_object().unwrap().keys().collect();
+    let contract: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../plan/contracts/openapi.yaml"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let mut declared: Vec<&String> =
+        contract["components"]["schemas"]["ContextBundle"]["properties"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect();
+    measured.sort();
+    declared.sort();
+    assert_eq!(measured, declared);
+}

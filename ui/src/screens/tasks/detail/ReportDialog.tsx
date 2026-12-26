@@ -42,7 +42,10 @@ export function ReportDialog({
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [linksText, setLinksText] = useState("");
   const [linkError, setLinkError] = useState<string>();
+  const [pullRequestUrl, setPullRequestUrl] = useState("");
+  const [pullRequestError, setPullRequestError] = useState<string>();
   const failed = outcome === "failed";
+  const executed = !failed && phase === "execute";
   const outputs = useTaskOutputs(projectId, taskId, !failed && phase === "execute");
   const cited = citedOutputs(outputs.data, checked);
   const selectedPlan = task.data?.selected_plan_revision_ids[0];
@@ -71,12 +74,19 @@ export function ReportDialog({
       return;
     }
     setLinkError(undefined);
+    const pullRequest = executed ? pullRequestUrl.trim() : "";
+    if (pullRequest && !isSafeLink(pullRequest)) {
+      setPullRequestError(t("document.editor.linkUnsafe", { link: pullRequest }));
+      return;
+    }
+    setPullRequestError(undefined);
     onSubmit({
       outcome,
       summary: summary.trim(),
       ...(failed && { failure_reason: failureReason.trim() }),
       document_revision_ids: failed ? [] : phase === "plan" ? [selectedPlan!] : cited.revisionIds,
       links,
+      ...(pullRequest && { pull_request_url: pullRequest }),
     });
   };
 
@@ -132,6 +142,23 @@ export function ReportDialog({
             />
           ) : null}
           {errors.document_revision_ids ? <p role="alert">{errors.document_revision_ids}</p> : null}
+          {executed ? (
+            <FormField
+              label={t("task.report.pullRequestLabel")}
+              error={pullRequestError ?? errors.pull_request_url}
+              hint={t("task.report.pullRequestHint")}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  type="url"
+                  className={`${inputStyles.input} ${inputStyles.mono}`}
+                  value={pullRequestUrl}
+                  onChange={(e) => setPullRequestUrl(e.target.value)}
+                />
+              )}
+            </FormField>
+          ) : null}
           <FormField
             label={t("task.report.linksLabel")}
             error={linkError ?? errors.links}

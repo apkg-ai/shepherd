@@ -7,7 +7,7 @@ use crate::model::{
     ActorId, ClaimPhase, ClaimStatus, DocumentKind, ProjectId, ReportInput, ReviewPolicy, Session,
     SessionOutcome, TaskId, TaskPhase, validate_report_input,
 };
-use crate::queries::hierarchy::task_row;
+use crate::queries::hierarchy::{task_row, task_type_requires_pull_request};
 use crate::storage::Store;
 use crate::storage::rows::format_ts;
 use crate::workflow;
@@ -104,6 +104,22 @@ impl Store {
                 if input.outcome == SessionOutcome::Succeeded {
                     if row.phase == ClaimPhase::Execute {
                         require_output_kinds(&cited_kinds)?;
+                        // The output-kind 422 above wins when both rules fail.
+                        if task_type_requires_pull_request(tx, &project, &scope.task.type_key)
+                            .await?
+                            && input
+                                .pull_request_url
+                                .as_deref()
+                                .unwrap_or_default()
+                                .is_empty()
+                        {
+                            return Err(DomainError::Validation {
+                                field: "pull_request_url",
+                                message: "must be provided for a task type that requires a \
+                                          pull request"
+                                    .into(),
+                            });
+                        }
                     }
                     if row.phase == ClaimPhase::Plan {
                         // The missing selection is task state, not a request field.
@@ -161,8 +177,8 @@ impl Store {
                 sqlx::query(
                     "INSERT INTO sessions (id, task_id, claim_id, actor_id, phase, \
                      started_at, ended_at, outcome, summary, failure_reason, \
-                     document_revision_ids, links) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                     pull_request_url, document_revision_ids, links) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 )
                 .bind(session_id.to_string())
                 .bind(row.task_id.to_string())
@@ -174,6 +190,7 @@ impl Store {
                 .bind(input.outcome.as_str())
                 .bind(&input.summary)
                 .bind(&input.failure_reason)
+                .bind(input.pull_request_url.as_deref().unwrap_or_default())
                 .bind(&doc_rev_text)
                 .bind(&links_text)
                 .execute(&mut **tx)
@@ -376,6 +393,7 @@ impl Store {
                     outcome: input.outcome,
                     summary: input.summary,
                     failure_reason: input.failure_reason,
+                    pull_request_url: input.pull_request_url.unwrap_or_default(),
                     document_revision_ids: input.document_revision_ids,
                     links: input.links,
                 })

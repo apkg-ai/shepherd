@@ -10,6 +10,7 @@ import {
 import { isShepherdError, mutationErrorMessage, validationErrors } from "../../api/problem";
 import { ArchivedBadge } from "../../components/ArchivedBadge";
 import { Button } from "../../components/Button";
+import { CheckboxField } from "../../components/CheckboxField";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FormField } from "../../components/FormField";
 import inputStyles from "../../components/Input.module.css";
@@ -18,7 +19,7 @@ import { useIntentKeys } from "../../lib/idempotency";
 import { invalidateList } from "../../lib/paging";
 import styles from "./ProjectSettingsScreen.module.css";
 
-type Intent = "rename" | "archive";
+type Intent = "rename" | "archive" | "pullRequest";
 
 export function TaskTypeRow({
   projectId,
@@ -80,10 +81,21 @@ export function TaskTypeRow({
           ) : null}
           {type.archived ? <ArchivedBadge /> : null}
           {editable ? (
+            <CheckboxField
+              label={t("settings.types.pullRequestLabel")}
+              checked={type.requires_pull_request}
+              disabled={update.isPending}
+              onChange={(checked) =>
+                update.mutate({ patch: { requires_pull_request: checked }, intent: "pullRequest" })
+              }
+            />
+          ) : null}
+          {editable ? (
             <span className={styles.typeActions}>
               <Button
                 variant="ghost"
                 aria-label={t("settings.types.renameLabel", { label: type.label, key: type.key })}
+                disabled={update.isPending}
                 onClick={() => setLabel(type.label)}
               >
                 {t("settings.types.rename")}
@@ -91,6 +103,7 @@ export function TaskTypeRow({
               <Button
                 variant="ghost"
                 aria-label={t("settings.types.archiveLabel", { label: type.label, key: type.key })}
+                disabled={update.isPending}
                 onClick={() => setConfirmArchive(true)}
               >
                 {t("settings.types.archive")}

@@ -188,7 +188,8 @@ pub(super) fn row(record: &ImportRecord) -> Result<(Uuid, Row), DomainError> {
                 .text("key", &k.key)
                 .text("label", &k.label)
                 .flag("archived", k.archived)
-                .flag("builtin", k.builtin),
+                .flag("builtin", k.builtin)
+                .flag("requires_pull_request", k.requires_pull_request),
         ),
         ImportRecord::Dependency(d) => (
             d.id.as_uuid(),
@@ -233,6 +234,7 @@ pub(super) fn row(record: &ImportRecord) -> Result<(Uuid, Row), DomainError> {
                 .text("outcome", s.outcome.as_str())
                 .text("summary", &s.summary)
                 .text("failure_reason", &s.failure_reason)
+                .text("pull_request_url", &s.pull_request_url)
                 .text("document_revision_ids", id_list(&s.document_revision_ids)?)
                 .text("links", json(&s.links)?),
         ),

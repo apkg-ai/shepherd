@@ -9,6 +9,7 @@ import {
 import type { Submission } from "../../api/generated/model/submission";
 import { DocumentKindBadge } from "../../components/DocumentKindBadge";
 import { ExternalLinks } from "../../components/ExternalLinks";
+import { PullRequestLink } from "../../components/PullRequestLink";
 import { ErrorState, LoadingState } from "../../components/states";
 import { useAllPages } from "../../lib/paging";
 import { documentPath } from "../documents/owner";
@@ -75,6 +76,9 @@ function ReportSummary({ projectId, submission }: { projectId: string; submissio
   if (!session) return <p className={styles.muted}>{t("review.detail.noSummary")}</p>;
   return (
     <div className={styles.summary}>
+      {session.pull_request_url ? (
+        <PullRequestLink url={session.pull_request_url} className={styles.summaryText} />
+      ) : null}
       <p className={styles.summaryText}>{session.summary}</p>
       {session.links.length > 0 ? (
         <ExternalLinks links={session.links} className={styles.links} />

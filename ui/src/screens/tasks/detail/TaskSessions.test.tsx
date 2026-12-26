@@ -129,4 +129,26 @@ describe("TaskSessions", () => {
     expect(within(region).getByText("Art pass")).toBeInTheDocument();
     await waitFor(() => expect(historyQueries).toContain("?resource_id=t1"));
   });
+
+  it("shows the pull request link first when the session carries one", async () => {
+    const withPr = makeSession({
+      task_id: "t1",
+      actor_id: "a1",
+      phase: "execute",
+      summary: "Shipped it",
+      pull_request_url: "https://git.example/pr/42",
+      links: ["https://ci.example/run/2"],
+    });
+    setup([withPr]);
+
+    const region = await screen.findByRole("region", { name: "Sessions" });
+    const item = (await within(region).findAllByRole("listitem"))[0]!;
+    const prLink = within(item).getByRole("link", { name: /git\.example\/pr\/42/ });
+    expect(prLink).toHaveAttribute("href", "https://git.example/pr/42");
+    expect(within(item).getByText(/Pull request:/)).toBeInTheDocument();
+    // The PR link precedes the summary and the other links.
+    const html = item.innerHTML;
+    expect(html.indexOf("git.example/pr/42")).toBeLessThan(html.indexOf("Shipped it"));
+    expect(html.indexOf("git.example/pr/42")).toBeLessThan(html.indexOf("ci.example/run/2"));
+  });
 });

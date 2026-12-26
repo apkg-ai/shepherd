@@ -6,6 +6,7 @@ import type { Session } from "../../../api/generated/model/session";
 import { useListTaskSessionsInfinite } from "../../../api/generated/sessions/sessions";
 import { ExternalLinks } from "../../../components/ExternalLinks";
 import { LoadMore } from "../../../components/LoadMore";
+import { PullRequestLink } from "../../../components/PullRequestLink";
 import { ErrorState, LoadingState } from "../../../components/states";
 import { useActorLabels } from "../../../lib/actors";
 import { formatDateTime, formatDuration } from "../../../lib/format";
@@ -74,6 +75,9 @@ function SessionItem({ projectId, session }: { projectId: string; session: Sessi
           duration: formatDuration(session.started_at, session.ended_at),
         })}
       </p>
+      {session.pull_request_url ? (
+        <PullRequestLink url={session.pull_request_url} className={styles.summary} />
+      ) : null}
       {session.summary ? <p className={styles.summary}>{session.summary}</p> : null}
       {session.failure_reason ? (
         <p className={styles.failure}>

@@ -262,3 +262,104 @@ async fn export_import_export_round_trips_modulo_documented_resets() {
         ])
     );
 }
+
+#[tokio::test]
+async fn pull_request_flag_and_url_round_trip_through_export_and_import() {
+    use shepherd_core::model::{ClaimPhase, SessionOutcome, TaskTypePatch};
+
+    let source = setup().await;
+    let project = create_project(&source, "Flagged").await.id;
+    let goal = create_goal(&source, project, "G").await;
+    let epic = create_epic(&source, project, goal, "E").await;
+    let task = create_task_full(
+        &source,
+        project,
+        epic.id,
+        "T",
+        false,
+        ReviewPolicy::None,
+        ReviewPolicy::None,
+    )
+    .await;
+
+    // Flag the builtin code type through the command.
+    let code_id: String =
+        sqlx::query_scalar("SELECT id FROM task_types WHERE project_id = ?1 AND key = 'code'")
+            .bind(project.to_string())
+            .fetch_one(source.store.pool())
+            .await
+            .unwrap();
+    let code_id = shepherd_core::model::TaskTypeId::from_uuid(code_id.parse().unwrap());
+    source
+        .store
+        .update_task_type(
+            ctx(&source.owner, source.clock.now(), Some(1)),
+            project,
+            code_id,
+            TaskTypePatch {
+                requires_pull_request: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+
+    // A successful execute report carrying the PR URL.
+    let finding = create_document(
+        &source,
+        project,
+        DocumentOwner::Task(task.id),
+        DocumentKind::Finding,
+        "evidence",
+    )
+    .await;
+    let grant = claim(
+        &source,
+        &source.owner,
+        project,
+        task.id,
+        ClaimPhase::Execute,
+    )
+    .await;
+    source
+        .store
+        .report_claim(
+            ctx(&source.owner, source.clock.now(), None),
+            project,
+            grant.claim.id,
+            &grant.lease_token,
+            shepherd_core::model::ReportInput {
+                outcome: SessionOutcome::Succeeded,
+                summary: "done".into(),
+                failure_reason: String::new(),
+                pull_request_url: Some("https://example.com/pr/7".into()),
+                document_revision_ids: vec![finding.latest_revision_id.as_uuid()],
+                links: serde_json::json!([]),
+            },
+            "report-hash",
+        )
+        .await
+        .unwrap();
+
+    let first = export_all(&source, project).await;
+    let flagged = first.task_types.iter().find(|t| t.key == "code").unwrap();
+    assert!(flagged.requires_pull_request);
+    assert_eq!(first.sessions.len(), 1);
+    assert_eq!(
+        first.sessions[0].pull_request_url,
+        "https://example.com/pr/7"
+    );
+
+    // Import into a fresh store and export again: both fields survive.
+    let target = setup().await;
+    target.clock.advance(TimeDelta::days(1));
+    let copy = imported(&target, &Body::from(&first)).await;
+    let second = export_all(&target, copy).await;
+    let flagged = second.task_types.iter().find(|t| t.key == "code").unwrap();
+    assert!(flagged.requires_pull_request);
+    assert_eq!(second.sessions.len(), 1);
+    assert_eq!(
+        second.sessions[0].pull_request_url,
+        "https://example.com/pr/7"
+    );
+}

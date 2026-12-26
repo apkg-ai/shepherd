@@ -141,6 +141,40 @@ describe("SubmissionDetailScreen", () => {
     expect(screen.getByText("No reviews yet.")).toBeInTheDocument();
   });
 
+  it("shows the pull request link first when the report carries one", async () => {
+    const withPr = makeSession({
+      id: "se1",
+      task_id: "t1",
+      summary: "Planned the parser in two steps.",
+      pull_request_url: "https://git.example/pr/42",
+      links: ["https://example.com/ci/1"],
+    });
+    renderRoute("/projects/p1/submissions/s1", {
+      handlers: [
+        sessionHandler({ actor: owner }),
+        agentListHandler([agent]),
+        projectHandler(makeProject({ id: "p1", name: "Shepherd" })),
+        submissionHandler(pending),
+        submissionListHandler([pending]),
+        reviewListHandler([]),
+        taskHandler(reviewable()),
+        taskSessionListHandler([withPr]),
+        documentHandler(plan),
+        ...revisionHandlers([r1, r2, r3]),
+      ],
+    });
+
+    const report = await screen.findByRole("heading", { name: "Report" });
+    const section = report.closest("section")!;
+    const prLink = await within(section).findByRole("link", { name: /git\.example\/pr\/42/ });
+    expect(prLink).toHaveAttribute("href", "https://git.example/pr/42");
+    expect(within(section).getByText(/Pull request:/)).toBeInTheDocument();
+    // The PR link precedes the summary text and the other links.
+    const html = section.innerHTML;
+    expect(html.indexOf("git.example/pr/42")).toBeLessThan(html.indexOf("Planned the parser"));
+    expect(html.indexOf("git.example/pr/42")).toBeLessThan(html.indexOf("example.com/ci/1"));
+  });
+
   it("approves with an optional note and becomes read-only", async () => {
     const user = userEvent.setup();
     let current = pending;

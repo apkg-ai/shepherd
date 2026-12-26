@@ -3144,6 +3144,7 @@ async fn type_key_none_does_not_collide_with_the_absent_filter_token() {
             TaskTypeCreate {
                 key: "none".to_string(),
                 label: "None".to_string(),
+                requires_pull_request: None,
             },
         )
         .await

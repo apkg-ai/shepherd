@@ -89,3 +89,63 @@ async fn open_repairs_legacy_immutable_event_revisions() {
         .collect();
     assert_eq!(immutable, vec![1, 1]);
 }
+
+#[tokio::test]
+async fn pull_request_columns_backfill_existing_rows() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shepherd.db");
+    let pool = build_pool(&path).await.unwrap();
+    // Every migration but the newest: this database predates the columns.
+    Migrator::with_migrations(
+        MIGRATIONS[..MIGRATIONS.len() - 1]
+            .iter()
+            .map(migration)
+            .collect(),
+    )
+    .run(&pool)
+    .await
+    .unwrap();
+    for statement in [
+        "INSERT INTO actors (id, kind, label, revoked, created_at) \
+         VALUES ('a1', 'human', 'owner', 0, '2026-09-14T09:00:00.000Z')",
+        "INSERT INTO projects (id, revision, created_at, updated_at, name, description, \
+         settings, archived) VALUES ('p1', 1, '2026-09-14T09:00:00.000Z', \
+         '2026-09-14T09:00:00.000Z', 'P', '', '{}', 0)",
+        "INSERT INTO goals (id, revision, created_at, updated_at, project_id, title, \
+         description, archived) VALUES ('g1', 1, '2026-09-14T09:00:00.000Z', \
+         '2026-09-14T09:00:00.000Z', 'p1', 'G', '', 0)",
+        "INSERT INTO epics (id, revision, created_at, updated_at, project_id, goal_id, title, \
+         description, status, archived) VALUES ('e1', 1, '2026-09-14T09:00:00.000Z', \
+         '2026-09-14T09:00:00.000Z', 'p1', 'g1', 'E', '', 'open', 0)",
+        "INSERT INTO task_types (id, revision, created_at, updated_at, project_id, key, label, \
+         archived, builtin) VALUES ('tt1', 1, '2026-09-14T09:00:00.000Z', \
+         '2026-09-14T09:00:00.000Z', 'p1', 'code', 'Code', 0, 1)",
+        "INSERT INTO tasks (id, revision, created_at, updated_at, project_id, epic_id, title, \
+         description, type_key, status, phase, planning_required, plan_review, work_review, \
+         archived, attempt_count) VALUES ('t1', 1, '2026-09-14T09:00:00.000Z', \
+         '2026-09-14T09:00:00.000Z', 'p1', 'e1', 'T', '', 'code', 'active', 'execution', 0, \
+         'human', 'human', 0, 0)",
+        "INSERT INTO sessions (id, task_id, claim_id, actor_id, phase, started_at, ended_at, \
+         outcome, summary, failure_reason, document_revision_ids, links) VALUES ('s1', 't1', \
+         'c1', 'a1', 'execute', '2026-09-14T09:00:00.000Z', '2026-09-14T09:00:00.000Z', \
+         'succeeded', 'done', '', '[]', '[]')",
+    ] {
+        sqlx::query(statement).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let store = open(store_options(dir.path(), "shepherd.db", test_clock()))
+        .await
+        .unwrap();
+    let flag: i64 =
+        sqlx::query_scalar("SELECT requires_pull_request FROM task_types WHERE id = 'tt1'")
+            .fetch_one(store.pool())
+            .await
+            .unwrap();
+    assert_eq!(flag, 0);
+    let url: String = sqlx::query_scalar("SELECT pull_request_url FROM sessions WHERE id = 's1'")
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+    assert_eq!(url, "");
+}

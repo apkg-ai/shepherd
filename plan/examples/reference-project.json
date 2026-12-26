@@ -491,7 +491,8 @@
       "key": "code",
       "label": "Code",
       "archived": false,
-      "builtin": true
+      "builtin": true,
+      "requires_pull_request": false
     },
     {
       "id": "01994a00-0000-7000-8000-000000000065",
@@ -502,7 +503,8 @@
       "key": "research",
       "label": "Research",
       "archived": false,
-      "builtin": true
+      "builtin": true,
+      "requires_pull_request": false
     },
     {
       "id": "01994a00-0000-7000-8000-000000000066",
@@ -513,7 +515,8 @@
       "key": "design",
       "label": "Design",
       "archived": false,
-      "builtin": true
+      "builtin": true,
+      "requires_pull_request": false
     },
     {
       "id": "01994a00-0000-7000-8000-000000000067",
@@ -524,7 +527,8 @@
       "key": "documentation",
       "label": "Documentation",
       "archived": false,
-      "builtin": true
+      "builtin": true,
+      "requires_pull_request": false
     },
     {
       "id": "01994a00-0000-7000-8000-000000000068",
@@ -535,7 +539,8 @@
       "key": "test",
       "label": "Test",
       "archived": false,
-      "builtin": true
+      "builtin": true,
+      "requires_pull_request": false
     },
     {
       "id": "01994a00-0000-7000-8000-000000000069",
@@ -546,7 +551,8 @@
       "key": "other",
       "label": "Other",
       "archived": false,
-      "builtin": true
+      "builtin": true,
+      "requires_pull_request": false
     }
   ],
   "dependencies": [

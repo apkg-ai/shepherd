@@ -249,6 +249,7 @@ async fn mutations_beneath_an_archived_project_are_rejected() {
             TaskTypeCreate {
                 key: "late".to_string(),
                 label: "Late".to_string(),
+                requires_pull_request: None,
             },
         )
         .await

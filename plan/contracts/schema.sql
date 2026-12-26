@@ -91,7 +91,7 @@ CREATE TABLE task_types (
   key TEXT NOT NULL,
   label TEXT NOT NULL,
   archived INTEGER NOT NULL CHECK (archived IN (0,1)),
-  builtin INTEGER NOT NULL CHECK (builtin IN (0,1)),
+  builtin INTEGER NOT NULL CHECK (builtin IN (0,1)), requires_pull_request INTEGER NOT NULL DEFAULT 0 CHECK (requires_pull_request IN (0,1)),
   UNIQUE(id,project_id),
   UNIQUE(project_id,key)
 ) STRICT;
@@ -195,7 +195,7 @@ CREATE TABLE sessions (
   failure_reason TEXT NOT NULL,
   document_revision_ids TEXT NOT NULL CHECK (json_valid(document_revision_ids)),
   links TEXT NOT NULL CHECK (json_valid(links))
-) STRICT;
+, pull_request_url TEXT NOT NULL DEFAULT '') STRICT;
 
 CREATE TABLE submissions (
   id TEXT PRIMARY KEY NOT NULL,

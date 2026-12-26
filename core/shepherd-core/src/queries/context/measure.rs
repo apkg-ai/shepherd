@@ -161,6 +161,7 @@ pub(super) fn mandatory_json(
         "dependencies": [],
         "sibling_claims": [],
         "truncated": false,
+        "pull_request_required": false,
         "continuation_paths": [],
     })
 }

@@ -183,4 +183,58 @@ describe("TaskTypeRegistry", () => {
     expect(within(types).queryByRole("button")).not.toBeInTheDocument();
     expect(within(types).queryByRole("form")).not.toBeInTheDocument();
   });
+
+  it("sends the pull request flag when the toggle is checked at creation", async () => {
+    const user = userEvent.setup();
+    const registry = typeRegistry([feature]);
+    const types = await renderTypes(registry);
+    const form = within(types).getByRole("form", { name: "New task type" });
+
+    await user.type(within(form).getByLabelText("Key"), "bug_fix");
+    await user.type(within(form).getByLabelText("Label"), "Bug fix");
+    await user.click(within(form).getByLabelText("Requires a pull request"));
+    await user.click(within(form).getByRole("button", { name: "Add type" }));
+
+    await within(types).findByText("Bug fix");
+    expect(registry.writes[0]).toMatchObject({
+      body: { key: "bug_fix", label: "Bug fix", requires_pull_request: true },
+    });
+  });
+
+  it("patches the pull request flag from the row toggle", async () => {
+    const user = userEvent.setup();
+    const registry = typeRegistry([feature]);
+    const types = await renderTypes(registry);
+
+    const row = (await within(types).findAllByRole("listitem"))[0]!;
+    await user.click(within(row).getByLabelText("Requires a pull request"));
+
+    await waitFor(() => expect(registry.writes).toHaveLength(1));
+    expect(registry.writes[0]).toMatchObject({
+      ifMatch: '"2"',
+      body: { requires_pull_request: true },
+    });
+  });
+
+  it("locks rename and archive while the flag change is saving", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const saved = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const registry = typeRegistry([feature]);
+    const held = http.patch("/api/v1/projects/p1/task-types/tt1", async () => {
+      await saved;
+      return HttpResponse.json({ ...feature, requires_pull_request: true, revision: 3 });
+    });
+    const types = await renderTypes({ ...registry, handlers: [held, ...registry.handlers] });
+
+    const row = (await within(types).findAllByRole("listitem"))[0]!;
+    await user.click(within(row).getByLabelText("Requires a pull request"));
+
+    expect(within(row).getByRole("button", { name: /Rename/ })).toBeDisabled();
+    expect(within(row).getByRole("button", { name: /Archive/ })).toBeDisabled();
+    finish();
+    await waitFor(() => expect(within(row).getByRole("button", { name: /Rename/ })).toBeEnabled());
+  });
 });

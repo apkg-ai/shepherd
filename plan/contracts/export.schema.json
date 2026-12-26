@@ -805,6 +805,10 @@
         "builtin": {
           "type": "boolean",
           "description": "Builtin. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+        },
+        "requires_pull_request": {
+          "type": "boolean",
+          "description": "Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
         }
       },
       "required": [
@@ -816,7 +820,8 @@
         "key",
         "label",
         "archived",
-        "builtin"
+        "builtin",
+        "requires_pull_request"
       ],
       "description": "TaskType contract; see the domain and workflow specifications for invariants."
     },
@@ -1421,6 +1426,11 @@
           "maxLength": 2000,
           "description": "Failure reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
         },
+        "pull_request_url": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "Pull request url. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+        },
         "document_revision_ids": {
           "type": "array",
           "items": {
@@ -1456,6 +1466,7 @@
         "outcome",
         "summary",
         "failure_reason",
+        "pull_request_url",
         "document_revision_ids",
         "links"
       ],

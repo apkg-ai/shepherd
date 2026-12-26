@@ -56,6 +56,7 @@ pub struct Session {
     pub outcome: SessionOutcome,
     pub summary: String,
     pub failure_reason: String,
+    pub pull_request_url: String,
     #[serde(with = "serde_uuid_vec")]
     pub document_revision_ids: Vec<Uuid>,
     pub links: serde_json::Value,
@@ -65,6 +66,7 @@ pub struct ReportInput {
     pub outcome: SessionOutcome,
     pub summary: String,
     pub failure_reason: String,
+    pub pull_request_url: Option<String>,
     pub document_revision_ids: Vec<Uuid>,
     pub links: serde_json::Value,
 }
@@ -100,6 +102,13 @@ pub(crate) fn validate_report_input(input: &ReportInput) -> Result<(), DomainErr
                 });
             }
         }
+    }
+    if let Some(url) = input
+        .pull_request_url
+        .as_deref()
+        .filter(|url| !url.is_empty())
+    {
+        validate_link_entry("pull_request_url", url)?;
     }
     if input.document_revision_ids.len() > MAX_DOCUMENT_REVISION_IDS {
         return Err(DomainError::Validation {

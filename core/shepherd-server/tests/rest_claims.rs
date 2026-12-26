@@ -761,3 +761,135 @@ async fn the_sweeper_stops_once_shutdown_fires() {
         .expect("the sweeper must stop on shutdown")
         .unwrap();
 }
+
+#[tokio::test]
+async fn flagged_type_report_requires_the_pull_request_url_over_http() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let types_path = format!("/api/v1/projects/{}/task-types", h.project);
+
+    // The flag rides the task type endpoints: patch the builtin code type.
+    let (_, _, types) = w.owner(Method::GET, &types_path).send(&w.app).await;
+    let code = types["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["key"] == "code")
+        .unwrap()
+        .clone();
+    let code_id = code["id"].as_str().unwrap();
+    let (status, _, patched) = w
+        .owner(Method::PATCH, &format!("{types_path}/{code_id}"))
+        .idempotency()
+        .if_match(code["revision"].as_i64().unwrap())
+        .json(json!({ "requires_pull_request": true }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{patched}");
+    assert_eq!(patched["requires_pull_request"], json!(true));
+    assert_eq!(
+        patched["revision"].as_i64().unwrap(),
+        code["revision"].as_i64().unwrap() + 1
+    );
+
+    // A task-owned finding to cite, then an execute claim.
+    let (_, _, document) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/documents", h.project),
+        )
+        .idempotency()
+        .json(json!({
+            "owner_kind": "task",
+            "owner_id": h.task,
+            "kind": "finding",
+            "title": "Findings",
+            "body": "evidence",
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    let revision = document["latest_revision_id"].as_str().unwrap();
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    // The grant's context carries the flag without a listTaskTypes call.
+    assert_eq!(grant["context"]["pull_request_required"], json!(true));
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let lease = grant["lease_token"].as_str().unwrap();
+    let report_path = format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project);
+
+    // Without the URL: 422 validation_error pointing at /pull_request_url.
+    let (status, _, body) = w
+        .owner(Method::POST, &report_path)
+        .idempotency()
+        .header("x-lease-token", lease)
+        .json(json!({
+            "outcome": "succeeded",
+            "summary": "done",
+            "document_revision_ids": [revision],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["code"], "validation_error");
+    assert_eq!(body["errors"][0]["field"], "/pull_request_url");
+
+    // With the URL: 201, and the session carries it.
+    let (status, _, session) = w
+        .owner(Method::POST, &report_path)
+        .idempotency()
+        .header("x-lease-token", lease)
+        .json(json!({
+            "outcome": "succeeded",
+            "summary": "done",
+            "pull_request_url": "https://example.com/pr/42",
+            "document_revision_ids": [revision],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{session}");
+    assert_eq!(
+        session["pull_request_url"],
+        json!("https://example.com/pr/42")
+    );
+
+    // The sessions list shows the stored URL.
+    let (_, _, sessions) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/tasks/{}/sessions", h.project, h.task),
+        )
+        .send(&w.app)
+        .await;
+    assert_eq!(
+        sessions["items"][0]["pull_request_url"],
+        json!("https://example.com/pr/42")
+    );
+}
+
+#[tokio::test]
+async fn an_empty_pull_request_url_is_refused_on_any_report() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    assert_eq!(grant["context"]["pull_request_required"], json!(false));
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let report_path = format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project);
+    let (status, _, body) = w
+        .owner(Method::POST, &report_path)
+        .idempotency()
+        .header("x-lease-token", grant["lease_token"].as_str().unwrap())
+        .json(json!({
+            "outcome": "failed",
+            "summary": "stuck",
+            "failure_reason": "blocked upstream",
+            "pull_request_url": "",
+            "document_revision_ids": [],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["errors"][0]["field"], "/pull_request_url");
+}

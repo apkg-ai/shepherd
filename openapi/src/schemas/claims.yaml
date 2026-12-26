@@ -163,6 +163,10 @@ Session:
       type: string
       maxLength: 2000
       description: Failure reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    pull_request_url:
+      type: string
+      maxLength: 2048
+      description: Pull request url. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
     document_revision_ids:
       type: array
       items:
@@ -193,6 +197,7 @@ Session:
     - outcome
     - summary
     - failure_reason
+    - pull_request_url
     - document_revision_ids
     - links
   description: Session contract; see the domain and workflow specifications for invariants.
@@ -260,6 +265,9 @@ ContextBundle:
     truncated:
       type: boolean
       description: Truncated. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    pull_request_required:
+      type: boolean
+      description: Pull request required. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
     continuation_paths:
       type: array
       items:
@@ -281,6 +289,7 @@ ContextBundle:
     - dependencies
     - sibling_claims
     - truncated
+    - pull_request_required
     - continuation_paths
   description: ContextBundle contract; see the domain and workflow specifications for invariants.
 ClaimInput:
@@ -342,6 +351,11 @@ ReportInput:
       type: string
       maxLength: 2000
       description: Failure reason. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    pull_request_url:
+      type: string
+      format: uri
+      maxLength: 2048
+      description: Pull request url. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
     document_revision_ids:
       type: array
       items:

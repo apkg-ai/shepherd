@@ -14,6 +14,7 @@ async fn task_type_commands_enforce_key_rules_and_revisions() {
             TaskTypeCreate {
                 key: "Bad".to_string(),
                 label: "Bad".to_string(),
+                requires_pull_request: None,
             },
         )
         .await
@@ -28,6 +29,7 @@ async fn task_type_commands_enforce_key_rules_and_revisions() {
             TaskTypeCreate {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
+                requires_pull_request: None,
             },
         )
         .await
@@ -44,6 +46,7 @@ async fn task_type_commands_enforce_key_rules_and_revisions() {
                 TaskTypeCreate {
                     key: key.to_string(),
                     label: "Again".to_string(),
+                    requires_pull_request: None,
                 },
             )
             .await
@@ -124,6 +127,7 @@ async fn update_task_type_rejects_archive_reversal_and_validates_label() {
             TaskTypeCreate {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
+                requires_pull_request: None,
             },
         )
         .await
@@ -187,9 +191,131 @@ async fn create_task_type_rejects_agents() {
             TaskTypeCreate {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
+                requires_pull_request: None,
             },
         )
         .await
         .unwrap_err();
     assert!(matches!(err, DomainError::Forbidden(_)));
+}
+
+#[tokio::test]
+async fn create_task_type_stores_the_pull_request_flag() {
+    let f = fixture().await;
+    let p = project(&f, "P").await;
+
+    let plain = f
+        .store
+        .create_task_type(
+            ctx(&f.owner, &f.clock, None),
+            p.id,
+            TaskTypeCreate {
+                key: "ops".to_string(),
+                label: "Ops".to_string(),
+                requires_pull_request: None,
+            },
+        )
+        .await
+        .unwrap()
+        .value;
+    assert!(!plain.requires_pull_request);
+
+    let flagged = f
+        .store
+        .create_task_type(
+            ctx(&f.owner, &f.clock, None),
+            p.id,
+            TaskTypeCreate {
+                key: "ship".to_string(),
+                label: "Ship".to_string(),
+                requires_pull_request: Some(true),
+            },
+        )
+        .await
+        .unwrap()
+        .value;
+    assert!(flagged.requires_pull_request);
+}
+
+#[tokio::test]
+async fn patching_the_flag_bumps_revision_and_other_patches_keep_it() {
+    let f = fixture().await;
+    let p = project(&f, "P").await;
+    // Builtin types are patchable like labels; find the seeded code type.
+    let code_id: String =
+        sqlx::query_scalar("SELECT id FROM task_types WHERE project_id = ?1 AND key = 'code'")
+            .bind(p.id.to_string())
+            .fetch_one(f.store.pool())
+            .await
+            .unwrap();
+    let code_id = TaskTypeId::from_uuid(code_id.parse().unwrap());
+
+    // A patch carrying only the flag passes the at-least-one-field guard.
+    let flagged = f
+        .store
+        .update_task_type(
+            ctx(&f.owner, &f.clock, Some(1)),
+            p.id,
+            code_id,
+            TaskTypePatch {
+                requires_pull_request: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .value;
+    assert!(flagged.requires_pull_request);
+    assert_eq!(flagged.revision.value(), 2);
+
+    // A label-only patch keeps the stored flag.
+    let renamed = f
+        .store
+        .update_task_type(
+            ctx(&f.owner, &f.clock, Some(2)),
+            p.id,
+            code_id,
+            TaskTypePatch {
+                label: Some("Code".to_string()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .value;
+    assert!(renamed.requires_pull_request);
+    assert_eq!(renamed.revision.value(), 3);
+
+    // The flag clears again through the same patch field.
+    let cleared = f
+        .store
+        .update_task_type(
+            ctx(&f.owner, &f.clock, Some(3)),
+            p.id,
+            code_id,
+            TaskTypePatch {
+                requires_pull_request: Some(false),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .value;
+    assert!(!cleared.requires_pull_request);
+
+    // An empty patch still fails the guard on an existing type.
+    let err = f
+        .store
+        .update_task_type(
+            ctx(&f.owner, &f.clock, Some(4)),
+            p.id,
+            code_id,
+            TaskTypePatch::default(),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        DomainError::Validation { field: "patch", .. }
+    ));
 }

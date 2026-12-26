@@ -160,6 +160,7 @@ export function makeTaskType(overrides?: Partial<TaskType>): TaskType {
     label: "Code",
     archived: false,
     builtin: true,
+    requires_pull_request: false,
     ...overrides,
   };
 }
@@ -274,6 +275,7 @@ export function makeSession(overrides?: Partial<Session>): Session {
     outcome: "succeeded",
     summary: "",
     failure_reason: "",
+    pull_request_url: "",
     document_revision_ids: [],
     links: [],
     ...overrides,

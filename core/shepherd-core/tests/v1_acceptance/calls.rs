@@ -194,6 +194,7 @@ pub async fn run(
                 } else {
                     "step failed".into()
                 },
+                pull_request_url: None,
                 document_revision_ids: revisions,
                 links: serde_json::json!([]),
             };
