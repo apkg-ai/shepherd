@@ -151,4 +151,31 @@ describe("TaskSessions", () => {
     expect(html.indexOf("git.example/pr/42")).toBeLessThan(html.indexOf("Shipped it"));
     expect(html.indexOf("git.example/pr/42")).toBeLessThan(html.indexOf("ci.example/run/2"));
   });
+
+  it("shows the client session line only when the report carried one", async () => {
+    const withClient = makeSession({
+      task_id: "t1",
+      actor_id: "a1",
+      phase: "execute",
+      summary: "Shipped it",
+      client: "vibe",
+      client_session_id: "01994a00-0000-7000-8000-000000000001",
+    });
+    const without = makeSession({
+      task_id: "t1",
+      actor_id: "a1",
+      phase: "plan",
+      summary: "Planned the work",
+    });
+    setup([withClient, without]);
+
+    const region = await screen.findByRole("region", { name: "Sessions" });
+    await within(region).findByText("Shipped it");
+    const list = within(region).getAllByRole("list")[0]!;
+    const [first, second] = [...list.querySelectorAll<HTMLElement>(":scope > li")];
+    expect(
+      within(first!).getByText(/Client session: vibe · 01994a00-0000-7000-8000-000000000001/),
+    ).toBeInTheDocument();
+    expect(within(second!).queryByText(/Client session:/)).toBeNull();
+  });
 });

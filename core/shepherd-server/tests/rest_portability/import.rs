@@ -4,7 +4,9 @@ use axum::http::{Method, StatusCode, header};
 use serde_json::{Value, json};
 
 use super::common::{load_spec, validate_against, world};
-use super::{IMPORTS, import, project_count, seeded_export, staging_is_empty};
+use super::{
+    IMPORTS, exported_with_session, import, project_count, seeded_export, staging_is_empty,
+};
 
 const ORIGIN: &str = "http://127.0.0.1:7437";
 
@@ -195,5 +197,40 @@ async fn the_contract_example_imports() {
     assert_eq!(
         id_map(&result).keys().cloned().collect::<BTreeSet<_>>(),
         record_ids(&example)
+    );
+}
+
+#[tokio::test]
+async fn an_export_with_empty_client_fields_imports() {
+    let w = world().await;
+    let (_, export) = exported_with_session(&w, None).await;
+    assert_eq!(export["sessions"][0]["client"], json!(""));
+    assert_eq!(export["sessions"][0]["client_session_id"], json!(""));
+    let (status, _, result) = import(&w, export).send(&w.app).await;
+    assert_eq!(status, StatusCode::CREATED, "{result}");
+}
+
+#[tokio::test]
+async fn an_imported_session_keeps_its_client_fields() {
+    let w = world().await;
+    let (h, export) =
+        exported_with_session(&w, Some(("vibe", "01994a00-0000-7000-8000-000000000001"))).await;
+    let (status, _, result) = import(&w, export).send(&w.app).await;
+    assert_eq!(status, StatusCode::CREATED, "{result}");
+    let map = id_map(&result);
+    let project = result["project_id"].as_str().unwrap();
+    let task = &map[&h.task];
+    let (status, _, sessions) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{project}/tasks/{task}/sessions"),
+        )
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{sessions}");
+    assert_eq!(sessions["items"][0]["client"], json!("vibe"));
+    assert_eq!(
+        sessions["items"][0]["client_session_id"],
+        json!("01994a00-0000-7000-8000-000000000001")
     );
 }

@@ -235,6 +235,8 @@ pub(super) fn row(record: &ImportRecord) -> Result<(Uuid, Row), DomainError> {
                 .text("summary", &s.summary)
                 .text("failure_reason", &s.failure_reason)
                 .text("pull_request_url", &s.pull_request_url)
+                .text("client", &s.client)
+                .text("client_session_id", &s.client_session_id)
                 .text("document_revision_ids", id_list(&s.document_revision_ids)?)
                 .text("links", json(&s.links)?),
         ),

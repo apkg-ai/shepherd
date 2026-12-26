@@ -2,7 +2,7 @@ use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use super::common::{TestRequest, World, world};
-use super::{IMPORTS, project_count, seeded_export, staging_is_empty};
+use super::{IMPORTS, exported_with_session, project_count, seeded_export, staging_is_empty};
 
 /// Sends a rejected import and proves it left nothing behind.
 async fn rejected(
@@ -174,5 +174,39 @@ async fn malformed_and_invalid_documents_import_nothing() {
     ];
     for (label, body, status, code, pointer) in cases {
         rejected(&w, raw(&w, body), status, code, pointer, label).await;
+    }
+}
+
+#[tokio::test]
+async fn session_client_fields_are_validated_on_import() {
+    let w = world().await;
+    let (_, export) =
+        exported_with_session(&w, Some(("vibe", "01994a00-0000-7000-8000-000000000001"))).await;
+    let invalid = StatusCode::UNPROCESSABLE_ENTITY;
+    let cases = [
+        (
+            "client_session_id",
+            "$(rm -rf ~)",
+            "/sessions/0/client_session_id",
+        ),
+        (
+            "client_session_id",
+            "has space",
+            "/sessions/0/client_session_id",
+        ),
+        ("client", "semi;colon", "/sessions/0/client"),
+        ("client", "has space", "/sessions/0/client"),
+    ];
+    for (field, value, pointer) in cases {
+        let body = edited(&export, |doc| doc["sessions"][0][field] = json!(value));
+        rejected(
+            &w,
+            raw(&w, body),
+            invalid,
+            "invalid_import",
+            Some(pointer),
+            field,
+        )
+        .await;
     }
 }

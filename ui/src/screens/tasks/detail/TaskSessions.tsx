@@ -59,6 +59,7 @@ function SessionItem({ projectId, session }: { projectId: string; session: Sessi
   const { t } = useTranslation();
   const actorLabel = useActorLabels();
   const succeeded = session.outcome === "succeeded";
+  const clientSession = [session.client, session.client_session_id].filter(Boolean).join(" · ");
   return (
     <li className={styles.session} data-outcome={session.outcome}>
       <div className={styles.header}>
@@ -75,6 +76,11 @@ function SessionItem({ projectId, session }: { projectId: string; session: Sessi
           duration: formatDuration(session.started_at, session.ended_at),
         })}
       </p>
+      {clientSession ? (
+        <p className={styles.clientSession}>
+          {t("task.sessions.clientSession", { value: clientSession })}
+        </p>
+      ) : null}
       {session.pull_request_url ? (
         <PullRequestLink url={session.pull_request_url} className={styles.summary} />
       ) : null}

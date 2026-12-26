@@ -254,6 +254,8 @@ async fn report_success(
                 summary: "done".into(),
                 failure_reason: String::new(),
                 pull_request_url: None,
+                client: None,
+                client_session_id: None,
                 document_revision_ids: revisions,
                 links: serde_json::json!([]),
             },

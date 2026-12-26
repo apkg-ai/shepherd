@@ -621,6 +621,64 @@ async fn context_carries_the_task_types_pull_request_flag() {
 }
 
 #[tokio::test]
+async fn context_sessions_carry_the_reported_client_session() {
+    let f = fixture().await;
+    let revision: i64 = sqlx::query_scalar("SELECT revision FROM tasks WHERE id = ?1")
+        .bind(f.task.to_string())
+        .fetch_one(f.store.pool())
+        .await
+        .unwrap();
+    let grant = f
+        .store
+        .claim_task(
+            ctx(&f.owner, &f.clock, Some(revision)),
+            f.project,
+            f.task,
+            crate::model::ClaimInput {
+                phase: ClaimPhase::Plan,
+                submission_id: None,
+                ttl_seconds: None,
+            },
+            "claim-hash",
+        )
+        .await
+        .unwrap()
+        .into_inner();
+    f.store
+        .report_claim(
+            ctx(&f.owner, &f.clock, None),
+            f.project,
+            grant.claim.id,
+            &grant.lease_token,
+            crate::model::ReportInput {
+                outcome: SessionOutcome::Failed,
+                summary: "attempt failed".into(),
+                failure_reason: "boom".into(),
+                pull_request_url: None,
+                client: Some("vibe".into()),
+                client_session_id: Some("01994a00-0000-7000-8000-000000000001".into()),
+                document_revision_ids: Vec::new(),
+                links: serde_json::json!([]),
+            },
+            "report-hash",
+        )
+        .await
+        .unwrap();
+
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    assert_eq!(bundle.sessions.len(), 1);
+    assert_eq!(bundle.sessions[0].client, "vibe");
+    assert_eq!(
+        bundle.sessions[0].client_session_id,
+        "01994a00-0000-7000-8000-000000000001"
+    );
+}
+
+#[tokio::test]
 async fn measured_skeleton_names_every_contract_field() {
     let f = fixture().await;
     let bundle = f

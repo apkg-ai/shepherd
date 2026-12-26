@@ -83,6 +83,8 @@ pub(crate) fn core_report_input(
         summary: input.summary,
         failure_reason: input.failure_reason.unwrap_or_default(),
         pull_request_url: input.pull_request_url,
+        client: input.client,
+        client_session_id: input.client_session_id,
         document_revision_ids,
         links: serde_json::json!(input.links),
     })

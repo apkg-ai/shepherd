@@ -31,6 +31,8 @@ fn session_round_trips_through_json() {
         summary: "done".into(),
         failure_reason: String::new(),
         pull_request_url: String::new(),
+        client: String::new(),
+        client_session_id: String::new(),
         document_revision_ids: vec![Uuid::nil()],
         links: serde_json::json!([]),
     };
@@ -46,6 +48,8 @@ fn validate_rejects_blank_failure_reason_on_failed_report() {
         summary: "s".into(),
         failure_reason: String::new(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -66,6 +70,8 @@ fn validate_rejects_nonempty_failure_reason_on_succeeded_report() {
         summary: "s".into(),
         failure_reason: "oops".into(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -86,6 +92,8 @@ fn validate_rejects_non_array_links() {
         summary: "s".into(),
         failure_reason: "boom".into(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!({}),
     };
@@ -103,6 +111,8 @@ fn validate_rejects_blank_summary() {
         summary: String::new(),
         failure_reason: "boom".into(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -123,6 +133,8 @@ fn validate_rejects_whitespace_only_summary() {
         summary: "   ".into(),
         failure_reason: "boom".into(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -143,6 +155,8 @@ fn validate_rejects_oversize_summary_and_failure_reason() {
         summary: "x".repeat(SUMMARY_MAX_CHARS + 1),
         failure_reason: String::new(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -159,6 +173,8 @@ fn validate_rejects_oversize_summary_and_failure_reason() {
         summary: "s".into(),
         failure_reason: "x".repeat(FAILURE_REASON_MAX_CHARS + 1),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -179,6 +195,8 @@ fn validate_rejects_more_than_50_revisions() {
         summary: "s".into(),
         failure_reason: "boom".into(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: vec![Uuid::nil(); MAX_DOCUMENT_REVISION_IDS + 1],
         links: serde_json::json!([]),
     };
@@ -215,6 +233,8 @@ fn validate_rejects_oversized_non_string_and_unsafe_links() {
             summary: "s".into(),
             failure_reason: "boom".into(),
             pull_request_url: None,
+            client: None,
+            client_session_id: None,
             document_revision_ids: Vec::new(),
             links: links.clone(),
         };
@@ -233,8 +253,78 @@ fn validate_accepts_safe_links() {
         summary: "s".into(),
         failure_reason: "boom".into(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!(["https://example.com/artifact", "http://example.com"]),
     };
     assert!(validate_report_input(&input).is_ok());
+}
+
+fn client_input(client: Option<&str>, client_session_id: Option<&str>) -> ReportInput {
+    ReportInput {
+        outcome: SessionOutcome::Succeeded,
+        summary: "s".into(),
+        failure_reason: String::new(),
+        pull_request_url: None,
+        client: client.map(str::to_string),
+        client_session_id: client_session_id.map(str::to_string),
+        document_revision_ids: Vec::new(),
+        links: serde_json::json!([]),
+    }
+}
+
+fn validation_field(input: &ReportInput) -> &'static str {
+    match validate_report_input(input).unwrap_err() {
+        DomainError::Validation { field, .. } => field,
+        other => panic!("expected a validation error, got {other:?}"),
+    }
+}
+
+#[test]
+fn validate_accepts_a_client_session_pair() {
+    let input = client_input(Some("vibe"), Some("01994a00-0000-7000-8000-000000000001"));
+    assert!(validate_report_input(&input).is_ok());
+}
+
+#[test]
+fn validate_requires_client_and_session_id_together() {
+    let only_client = client_input(Some("vibe"), None);
+    assert_eq!(validation_field(&only_client), "client_session_id");
+    let only_id = client_input(None, Some("01994a00-0000-7000-8000-000000000001"));
+    assert_eq!(validation_field(&only_id), "client");
+}
+
+#[test]
+fn validate_treats_empty_client_fields_as_absent() {
+    let both_empty = client_input(Some(""), Some(""));
+    assert!(validate_report_input(&both_empty).is_ok());
+    let empty_id = client_input(Some("vibe"), Some(""));
+    assert_eq!(validation_field(&empty_id), "client_session_id");
+}
+
+#[test]
+fn validate_rejects_client_values_outside_the_pattern() {
+    let long_client = "x".repeat(41);
+    for client in [
+        "has space",
+        "semi;colon",
+        "$(rm -rf ~)",
+        long_client.as_str(),
+    ] {
+        let input = client_input(Some(client), Some("session-1"));
+        assert_eq!(validation_field(&input), "client", "client {client:?}");
+    }
+    let long_id = "x".repeat(201);
+    for id in ["has space", "semi;colon", "$(rm -rf ~)", long_id.as_str()] {
+        let input = client_input(Some("vibe"), Some(id));
+        assert_eq!(validation_field(&input), "client_session_id", "id {id:?}");
+    }
+}
+
+#[test]
+fn validate_summary_error_precedes_client_errors() {
+    let mut input = client_input(Some("vibe"), None);
+    input.summary = "  ".into();
+    assert_eq!(validation_field(&input), "summary");
 }

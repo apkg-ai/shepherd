@@ -893,3 +893,127 @@ async fn an_empty_pull_request_url_is_refused_on_any_report() {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
     assert_eq!(body["errors"][0]["field"], "/pull_request_url");
 }
+
+#[tokio::test]
+async fn report_with_a_client_session_returns_201_and_lists_it() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let report_path = format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project);
+    let (status, _, session) = w
+        .owner(Method::POST, &report_path)
+        .idempotency()
+        .header("x-lease-token", grant["lease_token"].as_str().unwrap())
+        .json(json!({
+            "outcome": "failed",
+            "summary": "stuck",
+            "failure_reason": "blocked upstream",
+            "client": "vibe",
+            "client_session_id": "01994a00-0000-7000-8000-000000000001",
+            "document_revision_ids": [],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{session}");
+    assert_eq!(session["client"], json!("vibe"));
+    assert_eq!(
+        session["client_session_id"],
+        json!("01994a00-0000-7000-8000-000000000001")
+    );
+
+    // The sessions list shows the stored client session.
+    let (_, _, sessions) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/tasks/{}/sessions", h.project, h.task),
+        )
+        .send(&w.app)
+        .await;
+    assert_eq!(sessions["items"][0]["client"], json!("vibe"));
+    assert_eq!(
+        sessions["items"][0]["client_session_id"],
+        json!("01994a00-0000-7000-8000-000000000001")
+    );
+}
+
+#[tokio::test]
+async fn report_with_only_a_client_is_422_on_client_session_id() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let report_path = format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project);
+    let (status, _, body) = w
+        .owner(Method::POST, &report_path)
+        .idempotency()
+        .header("x-lease-token", grant["lease_token"].as_str().unwrap())
+        .json(json!({
+            "outcome": "failed",
+            "summary": "stuck",
+            "failure_reason": "blocked upstream",
+            "client": "vibe",
+            "document_revision_ids": [],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["code"], "validation_error");
+    assert_eq!(body["errors"][0]["field"], "/client_session_id");
+}
+
+#[tokio::test]
+async fn report_with_a_shell_metacharacter_in_the_client_session_id_is_422() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let report_path = format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project);
+    let (status, _, body) = w
+        .owner(Method::POST, &report_path)
+        .idempotency()
+        .header("x-lease-token", grant["lease_token"].as_str().unwrap())
+        .json(json!({
+            "outcome": "failed",
+            "summary": "stuck",
+            "failure_reason": "blocked upstream",
+            "client": "vibe",
+            "client_session_id": "$(rm -rf ~)",
+            "document_revision_ids": [],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["code"], "validation_error");
+    assert_eq!(body["errors"][0]["field"], "/client_session_id");
+}
+
+#[tokio::test]
+async fn report_with_an_empty_client_is_422_on_client() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let report_path = format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project);
+    let (status, _, body) = w
+        .owner(Method::POST, &report_path)
+        .idempotency()
+        .header("x-lease-token", grant["lease_token"].as_str().unwrap())
+        .json(json!({
+            "outcome": "failed",
+            "summary": "stuck",
+            "failure_reason": "blocked upstream",
+            "client": "",
+            "client_session_id": "01994a00-0000-7000-8000-000000000001",
+            "document_revision_ids": [],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["code"], "validation_error");
+    assert_eq!(body["errors"][0]["field"], "/client");
+}

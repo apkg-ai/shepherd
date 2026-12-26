@@ -294,6 +294,8 @@ fn work_records_survive_export_then_import() {
             summary: "done".into(),
             failure_reason: "flaky".into(),
             pull_request_url: String::new(),
+            client: String::new(),
+            client_session_id: String::new(),
             document_revision_ids: vec![id(), id()],
             links: json!(["https://example.com/run"]),
         };

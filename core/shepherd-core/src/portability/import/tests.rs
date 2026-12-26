@@ -20,7 +20,9 @@ async fn every_id_column_in_the_staged_schema_is_remapped() {
             .unwrap();
         assert!(!columns.is_empty(), "{} is staged", table.name());
         for column in columns {
-            let names_an_id = column == "id" || column.ends_with("_id") || column.ends_with("_ids");
+            // client_session_id is the client's external id, not an imported record.
+            let names_an_id = column != "client_session_id"
+                && (column == "id" || column.ends_with("_id") || column.ends_with("_ids"));
             assert_eq!(
                 names_an_id,
                 remapped.contains(&(table.name(), column.as_str())),

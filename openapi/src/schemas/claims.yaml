@@ -167,6 +167,14 @@ Session:
       type: string
       maxLength: 2048
       description: Pull request url. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    client:
+      type: string
+      pattern: ^$|^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$
+      description: Client. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    client_session_id:
+      type: string
+      pattern: ^$|^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$
+      description: Client session id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
     document_revision_ids:
       type: array
       items:
@@ -198,6 +206,8 @@ Session:
     - summary
     - failure_reason
     - pull_request_url
+    - client
+    - client_session_id
     - document_revision_ids
     - links
   description: Session contract; see the domain and workflow specifications for invariants.
@@ -356,6 +366,14 @@ ReportInput:
       format: uri
       maxLength: 2048
       description: Pull request url. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    client:
+      type: string
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$
+      description: Client. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    client_session_id:
+      type: string
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$
+      description: Client session id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
     document_revision_ids:
       type: array
       items:

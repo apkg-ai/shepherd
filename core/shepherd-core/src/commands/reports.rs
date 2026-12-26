@@ -177,8 +177,8 @@ impl Store {
                 sqlx::query(
                     "INSERT INTO sessions (id, task_id, claim_id, actor_id, phase, \
                      started_at, ended_at, outcome, summary, failure_reason, \
-                     pull_request_url, document_revision_ids, links) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                     pull_request_url, client, client_session_id, document_revision_ids, links) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
                 )
                 .bind(session_id.to_string())
                 .bind(row.task_id.to_string())
@@ -191,6 +191,8 @@ impl Store {
                 .bind(&input.summary)
                 .bind(&input.failure_reason)
                 .bind(input.pull_request_url.as_deref().unwrap_or_default())
+                .bind(input.client.as_deref().unwrap_or_default())
+                .bind(input.client_session_id.as_deref().unwrap_or_default())
                 .bind(&doc_rev_text)
                 .bind(&links_text)
                 .execute(&mut **tx)
@@ -394,6 +396,8 @@ impl Store {
                     summary: input.summary,
                     failure_reason: input.failure_reason,
                     pull_request_url: input.pull_request_url.unwrap_or_default(),
+                    client: input.client.unwrap_or_default(),
+                    client_session_id: input.client_session_id.unwrap_or_default(),
                     document_revision_ids: input.document_revision_ids,
                     links: input.links,
                 })

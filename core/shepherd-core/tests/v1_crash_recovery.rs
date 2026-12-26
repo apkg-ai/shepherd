@@ -99,6 +99,8 @@ fn failed_report() -> ReportInput {
         summary: "attempt failed".into(),
         failure_reason: "the process died".into(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: Vec::new(),
         links: json!([]),
     }

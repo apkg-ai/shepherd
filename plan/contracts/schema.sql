@@ -195,7 +195,7 @@ CREATE TABLE sessions (
   failure_reason TEXT NOT NULL,
   document_revision_ids TEXT NOT NULL CHECK (json_valid(document_revision_ids)),
   links TEXT NOT NULL CHECK (json_valid(links))
-, pull_request_url TEXT NOT NULL DEFAULT '') STRICT;
+, pull_request_url TEXT NOT NULL DEFAULT '', client TEXT NOT NULL DEFAULT '', client_session_id TEXT NOT NULL DEFAULT '') STRICT;
 
 CREATE TABLE submissions (
   id TEXT PRIMARY KEY NOT NULL,
