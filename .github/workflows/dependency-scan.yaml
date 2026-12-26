@@ -28,8 +28,8 @@ jobs:
 
       - name: OSV Scan
         env:
-          OSV_VERSION: 2.7.1
-          OSV_SHA256: 983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81
+          OSV_VERSION: 2.8.1
+          OSV_SHA256: 883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc
         run: |
           set -euo pipefail
           curl -fsSL --retry 3 -o osv-scanner "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_arm64"
