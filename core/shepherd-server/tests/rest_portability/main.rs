@@ -49,6 +49,58 @@ async fn exported(w: &World, project: &str) -> Value {
     body
 }
 
+/// The seeded hierarchy plus one failed report, with or without client fields, exported.
+async fn exported_with_session(w: &World, client: Option<(&str, &str)>) -> (Hierarchy, Value) {
+    let h = seed_hierarchy(w).await;
+    let (_, _, current) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/tasks/{}", h.project, h.task),
+        )
+        .send(&w.app)
+        .await;
+    let revision = current["revision"].as_i64().unwrap();
+    let (status, _, grant) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/tasks/{}/claims", h.project, h.task),
+        )
+        .header(
+            "idempotency-key",
+            &uuid::Uuid::new_v7(uuid::Timestamp::now(uuid::NoContext)).to_string(),
+        )
+        .if_match(revision)
+        .json(json!({ "phase": "execute" }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{grant}");
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let mut report = json!({
+        "outcome": "failed",
+        "summary": "stuck",
+        "failure_reason": "blocked upstream",
+        "document_revision_ids": [],
+        "links": [],
+    });
+    if let Some((name, session_id)) = client {
+        report["client"] = json!(name);
+        report["client_session_id"] = json!(session_id);
+    }
+    let (status, _, body) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project),
+        )
+        .idempotency()
+        .header("x-lease-token", grant["lease_token"].as_str().unwrap())
+        .json(report)
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let export = exported(w, &h.project).await;
+    (h, export)
+}
+
 fn import(w: &World, body: Value) -> TestRequest {
     w.owner(Method::POST, IMPORTS).idempotency().json(body)
 }

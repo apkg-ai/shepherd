@@ -276,6 +276,8 @@ export function makeSession(overrides?: Partial<Session>): Session {
     summary: "",
     failure_reason: "",
     pull_request_url: "",
+    client: "",
+    client_session_id: "",
     document_revision_ids: [],
     links: [],
     ...overrides,

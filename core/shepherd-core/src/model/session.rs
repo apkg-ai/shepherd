@@ -12,6 +12,11 @@ pub(crate) const SUMMARY_MAX_CHARS: usize = 10_000;
 pub(crate) const FAILURE_REASON_MAX_CHARS: usize = 2_000;
 // Wire limit from plan/contracts ReportInput: maxItems on the revision array.
 pub(crate) const MAX_DOCUMENT_REVISION_IDS: usize = 50;
+// Contract patterns: no shell metacharacters, since agents paste ids into commands.
+const CLIENT_PATTERN: &str = "^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$";
+const CLIENT_SESSION_ID_PATTERN: &str = "^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$";
+const CLIENT_MAX_BYTES: usize = 40;
+const CLIENT_SESSION_ID_MAX_BYTES: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SessionOutcome {
@@ -57,6 +62,8 @@ pub struct Session {
     pub summary: String,
     pub failure_reason: String,
     pub pull_request_url: String,
+    pub client: String,
+    pub client_session_id: String,
     #[serde(with = "serde_uuid_vec")]
     pub document_revision_ids: Vec<Uuid>,
     pub links: serde_json::Value,
@@ -67,6 +74,8 @@ pub struct ReportInput {
     pub summary: String,
     pub failure_reason: String,
     pub pull_request_url: Option<String>,
+    pub client: Option<String>,
+    pub client_session_id: Option<String>,
     pub document_revision_ids: Vec<Uuid>,
     pub links: serde_json::Value,
 }
@@ -141,7 +150,61 @@ pub(crate) fn validate_report_input(input: &ReportInput) -> Result<(), DomainErr
             });
         }
     }
+    // Empty means absent, as with pull_request_url; both or neither.
+    let client = input.client.as_deref().filter(|value| !value.is_empty());
+    let client_session_id = input
+        .client_session_id
+        .as_deref()
+        .filter(|value| !value.is_empty());
+    match (client, client_session_id) {
+        (Some(client), Some(client_session_id)) => {
+            validate_client_pattern("client", client, CLIENT_MAX_BYTES, CLIENT_PATTERN)?;
+            validate_client_pattern(
+                "client_session_id",
+                client_session_id,
+                CLIENT_SESSION_ID_MAX_BYTES,
+                CLIENT_SESSION_ID_PATTERN,
+            )?;
+        }
+        (Some(_), None) => {
+            return Err(DomainError::Validation {
+                field: "client_session_id",
+                message: "must be provided with client".into(),
+            });
+        }
+        (None, Some(_)) => {
+            return Err(DomainError::Validation {
+                field: "client",
+                message: "must be provided with client_session_id".into(),
+            });
+        }
+        (None, None) => {}
+    }
     Ok(())
+}
+
+// Hand-checked like validate_type_key; ASCII only, so bytes are characters.
+fn validate_client_pattern(
+    field: &'static str,
+    value: &str,
+    max_bytes: usize,
+    pattern: &str,
+) -> Result<(), DomainError> {
+    let bytes = value.as_bytes();
+    let valid = !bytes.is_empty()
+        && bytes.len() <= max_bytes
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes[1..]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(*b, b'.' | b'_' | b':' | b'-'));
+    if valid {
+        Ok(())
+    } else {
+        Err(DomainError::Validation {
+            field,
+            message: format!("must match {pattern}"),
+        })
+    }
 }
 
 #[cfg(test)]

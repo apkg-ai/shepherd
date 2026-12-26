@@ -75,6 +75,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "pull_request_requirement",
         include_str!("../../migrations/20261226000001_pull_request_requirement.sql"),
     ),
+    (
+        20_261_227_000_001,
+        "client_session",
+        include_str!("../../migrations/20261227000001_client_session.sql"),
+    ),
 ];
 const SQLITE_MAGIC: &[u8] = b"SQLite format 3\0";
 // SQLite file format: 100-byte header, application_id big-endian at offset 68.

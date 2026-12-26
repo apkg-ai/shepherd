@@ -275,6 +275,8 @@ fn session(at: At, value: wire::Session) -> Result<core::Session, DomainError> {
         summary: value.summary,
         failure_reason: value.failure_reason,
         pull_request_url: value.pull_request_url,
+        client: value.client,
+        client_session_id: value.client_session_id,
         links: Value::from(value.links),
     })
 }

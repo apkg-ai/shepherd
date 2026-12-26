@@ -264,7 +264,7 @@ async fn export_import_export_round_trips_modulo_documented_resets() {
 }
 
 #[tokio::test]
-async fn pull_request_flag_and_url_round_trip_through_export_and_import() {
+async fn pull_request_and_client_session_round_trip_through_export_and_import() {
     use shepherd_core::model::{ClaimPhase, SessionOutcome, TaskTypePatch};
 
     let source = setup().await;
@@ -304,7 +304,7 @@ async fn pull_request_flag_and_url_round_trip_through_export_and_import() {
         .await
         .unwrap();
 
-    // A successful execute report carrying the PR URL.
+    // A successful execute report carrying the PR URL and the client session.
     let finding = create_document(
         &source,
         project,
@@ -333,6 +333,8 @@ async fn pull_request_flag_and_url_round_trip_through_export_and_import() {
                 summary: "done".into(),
                 failure_reason: String::new(),
                 pull_request_url: Some("https://example.com/pr/7".into()),
+                client: Some("vibe".into()),
+                client_session_id: Some("01994a00-0000-7000-8000-000000000001".into()),
                 document_revision_ids: vec![finding.latest_revision_id.as_uuid()],
                 links: serde_json::json!([]),
             },
@@ -349,6 +351,11 @@ async fn pull_request_flag_and_url_round_trip_through_export_and_import() {
         first.sessions[0].pull_request_url,
         "https://example.com/pr/7"
     );
+    assert_eq!(first.sessions[0].client, "vibe");
+    assert_eq!(
+        first.sessions[0].client_session_id,
+        "01994a00-0000-7000-8000-000000000001"
+    );
 
     // Import into a fresh store and export again: both fields survive.
     let target = setup().await;
@@ -361,5 +368,10 @@ async fn pull_request_flag_and_url_round_trip_through_export_and_import() {
     assert_eq!(
         second.sessions[0].pull_request_url,
         "https://example.com/pr/7"
+    );
+    assert_eq!(second.sessions[0].client, "vibe");
+    assert_eq!(
+        second.sessions[0].client_session_id,
+        "01994a00-0000-7000-8000-000000000001"
     );
 }

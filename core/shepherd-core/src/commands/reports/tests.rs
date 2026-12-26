@@ -180,6 +180,8 @@ fn success_input(revisions: Vec<Uuid>) -> ReportInput {
         summary: "done".into(),
         failure_reason: String::new(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: revisions,
         links: serde_json::json!([]),
     }
@@ -191,6 +193,8 @@ fn failed_input() -> ReportInput {
         summary: "attempt failed".into(),
         failure_reason: "boom".into(),
         pull_request_url: None,
+        client: None,
+        client_session_id: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     }
@@ -344,6 +348,56 @@ async fn execute_report_failed_counts_attempt_and_keeps_phase() {
 }
 
 #[tokio::test]
+async fn report_stores_and_returns_the_client_session() {
+    let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+    let mut input = failed_input();
+    input.client = Some("vibe".into());
+    input.client_session_id = Some("01994a00-0000-7000-8000-000000000001".into());
+    let session = report(&f, &f.owner, claim_id, &token, input)
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(session.client, "vibe");
+    assert_eq!(
+        session.client_session_id,
+        "01994a00-0000-7000-8000-000000000001"
+    );
+    let stored: (String, String) =
+        sqlx::query_as("SELECT client, client_session_id FROM sessions WHERE id = ?1")
+            .bind(session.id.to_string())
+            .fetch_one(f.store.pool())
+            .await
+            .unwrap();
+    assert_eq!(
+        stored,
+        (
+            "vibe".to_string(),
+            "01994a00-0000-7000-8000-000000000001".to_string()
+        )
+    );
+}
+
+#[tokio::test]
+async fn report_without_client_fields_stores_empty_strings() {
+    let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+    let session = report(&f, &f.owner, claim_id, &token, failed_input())
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(session.client, "");
+    assert_eq!(session.client_session_id, "");
+    let stored: (String, String) =
+        sqlx::query_as("SELECT client, client_session_id FROM sessions WHERE id = ?1")
+            .bind(session.id.to_string())
+            .fetch_one(f.store.pool())
+            .await
+            .unwrap();
+    assert_eq!(stored, (String::new(), String::new()));
+}
+
+#[tokio::test]
 async fn plan_report_failed_bumps_revision_without_attempt() {
     let f = fixture(true, ReviewPolicy::None, ReviewPolicy::None).await;
     let (claim_id, token) = claim(&f, ClaimPhase::Plan).await;
@@ -480,6 +534,8 @@ async fn foreign_revision_ids_are_rejected_for_both_outcomes() {
             summary: "s".into(),
             failure_reason,
             pull_request_url: None,
+            client: None,
+            client_session_id: None,
             document_revision_ids: vec![other.finding_rev],
             links: serde_json::json!([]),
         };
@@ -694,6 +750,8 @@ async fn flag_type(f: &Fixture) {
 fn success_input_with_url(revisions: Vec<Uuid>, url: &str) -> ReportInput {
     ReportInput {
         pull_request_url: Some(url.to_string()),
+        client: None,
+        client_session_id: None,
         ..success_input(revisions)
     }
 }

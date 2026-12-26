@@ -34,7 +34,8 @@ impl Store {
 
         let mut builder = QueryBuilder::<Sqlite>::new(
             "SELECT id, task_id, claim_id, actor_id, phase, started_at, ended_at, outcome, \
-             summary, failure_reason, pull_request_url, document_revision_ids, links \
+             summary, failure_reason, pull_request_url, client, client_session_id, \
+             document_revision_ids, links \
              FROM sessions WHERE task_id = ",
         );
         builder.push_bind(task.to_string());

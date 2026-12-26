@@ -363,6 +363,7 @@
       "failed": "Failed",
       "meta": "{{actor}} · started {{date}} · took {{duration}}",
       "failureReason": "Why it failed: {{reason}}",
+      "clientSession": "Client session: {{value}}",
       "cited_one": "{{count}} cited document revision",
       "cited_other": "{{count}} cited document revisions",
       "revision": "{{title}}, revision {{number}}",

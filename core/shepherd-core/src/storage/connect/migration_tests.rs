@@ -90,21 +90,8 @@ async fn open_repairs_legacy_immutable_event_revisions() {
     assert_eq!(immutable, vec![1, 1]);
 }
 
-#[tokio::test]
-async fn pull_request_columns_backfill_existing_rows() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("shepherd.db");
-    let pool = build_pool(&path).await.unwrap();
-    // Every migration but the newest: this database predates the columns.
-    Migrator::with_migrations(
-        MIGRATIONS[..MIGRATIONS.len() - 1]
-            .iter()
-            .map(migration)
-            .collect(),
-    )
-    .run(&pool)
-    .await
-    .unwrap();
+// One project, task type, task and session, written before any column addition.
+async fn seed_session_chain(pool: &sqlx::SqlitePool) {
     for statement in [
         "INSERT INTO actors (id, kind, label, revoked, created_at) \
          VALUES ('a1', 'human', 'owner', 0, '2026-09-14T09:00:00.000Z')",
@@ -130,8 +117,27 @@ async fn pull_request_columns_backfill_existing_rows() {
          'c1', 'a1', 'execute', '2026-09-14T09:00:00.000Z', '2026-09-14T09:00:00.000Z', \
          'succeeded', 'done', '', '[]', '[]')",
     ] {
-        sqlx::query(statement).execute(&pool).await.unwrap();
+        sqlx::query(statement).execute(pool).await.unwrap();
     }
+}
+
+#[tokio::test]
+async fn added_columns_backfill_existing_rows() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("shepherd.db");
+    let pool = build_pool(&path).await.unwrap();
+    // Every migration before the first column addition.
+    Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .filter(|(version, ..)| *version < 20_261_226_000_001)
+            .map(migration)
+            .collect(),
+    )
+    .run(&pool)
+    .await
+    .unwrap();
+    seed_session_chain(&pool).await;
     pool.close().await;
 
     let store = open(store_options(dir.path(), "shepherd.db", test_clock()))
@@ -143,9 +149,11 @@ async fn pull_request_columns_backfill_existing_rows() {
             .await
             .unwrap();
     assert_eq!(flag, 0);
-    let url: String = sqlx::query_scalar("SELECT pull_request_url FROM sessions WHERE id = 's1'")
-        .fetch_one(store.pool())
-        .await
-        .unwrap();
-    assert_eq!(url, "");
+    let session: (String, String, String) = sqlx::query_as(
+        "SELECT pull_request_url, client, client_session_id FROM sessions WHERE id = 's1'",
+    )
+    .fetch_one(store.pool())
+    .await
+    .unwrap();
+    assert_eq!(session, (String::new(), String::new(), String::new()));
 }

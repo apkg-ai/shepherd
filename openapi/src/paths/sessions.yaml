@@ -31,6 +31,8 @@
               summary: Plan prepared with validation cases.
               failure_reason: ""
               pull_request_url: ""
+              client: ""
+              client_session_id: ""
               document_revision_ids:
                 - 01994a00-0000-7000-8000-000000000191
               links: []

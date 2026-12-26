@@ -80,6 +80,8 @@ pub(crate) fn session_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Session,
         summary: row.try_get("summary")?,
         failure_reason: row.try_get("failure_reason")?,
         pull_request_url: row.try_get("pull_request_url")?,
+        client: row.try_get("client")?,
+        client_session_id: row.try_get("client_session_id")?,
         document_revision_ids: revision_ids
             .iter()
             .map(|id| parse_uuid("sessions.document_revision_ids", id))
@@ -181,7 +183,8 @@ async fn task_context(
 
     let session_rows = sqlx::query(
         "SELECT id, task_id, claim_id, actor_id, phase, started_at, ended_at, outcome, \
-         summary, failure_reason, pull_request_url, document_revision_ids, links \
+         summary, failure_reason, pull_request_url, client, client_session_id, \
+         document_revision_ids, links \
          FROM sessions WHERE task_id = ?1 ORDER BY ended_at DESC, id DESC LIMIT ?2",
     )
     .bind(&task_text)
