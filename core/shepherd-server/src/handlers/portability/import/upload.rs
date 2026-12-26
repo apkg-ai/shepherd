@@ -34,7 +34,7 @@ pub(super) async fn pump(
     body: Body,
     chunks: mpsc::Sender<Chunk>,
     watchdog: IdleWatchdog,
-    drain_within: Duration,
+    drain_idle: Duration,
 ) {
     let mut stream = body.into_data_stream();
     loop {
@@ -46,7 +46,7 @@ pub(super) async fn pump(
         };
         let stopped = chunk.is_err();
         if chunks.send(chunk).await.is_err() {
-            crate::drain::drain(stream, drain_within).await;
+            crate::drain::drain(stream, drain_idle).await;
             return;
         }
         if stopped {

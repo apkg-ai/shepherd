@@ -127,7 +127,7 @@ async fn receive(
             // Drop items first: the parser's next send fails, it exits, and the pump drains.
             drop(staging);
             drop(items);
-            let _ = tokio::time::timeout(idle, pump.join_next()).await;
+            let _ = pump.join_next().await;
             Err(failure)
         }
     }

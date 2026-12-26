@@ -10,25 +10,19 @@ const DRAIN_BYTES: usize = 64 * 1024 * 1024;
 /// Discards a refused upload so the client finishes sending and reads the refusal.
 pub(crate) async fn drain<E>(
     mut chunks: impl Stream<Item = Result<Bytes, E>> + Unpin,
-    within: Duration,
+    idle: Duration,
 ) {
-    let read = async {
-        let mut total = 0;
-        while let Some(chunk) = chunks.next().await {
-            let Ok(chunk) = chunk else {
-                break;
-            };
-            total += chunk.len();
-            if total >= DRAIN_BYTES {
-                break;
-            }
+    let mut total = 0;
+    while let Ok(Some(Ok(chunk))) = tokio::time::timeout(idle, chunks.next()).await {
+        total += chunk.len();
+        if total >= DRAIN_BYTES {
+            break;
         }
-    };
-    let _ = tokio::time::timeout(within, read).await;
+    }
 }
 
 /// Drains the body of a request refused before anything read it.
-pub(crate) async fn discard_body(request: Request, within: Duration) {
+pub(crate) async fn discard_body(request: Request, idle: Duration) {
     // Hyper sends 100 Continue only once the body is polled, so this client has sent nothing.
     let expects_continue = request
         .headers()
@@ -38,5 +32,5 @@ pub(crate) async fn discard_body(request: Request, within: Duration) {
     if expects_continue {
         return;
     }
-    drain(request.into_body().into_data_stream(), within).await;
+    drain(request.into_body().into_data_stream(), idle).await;
 }

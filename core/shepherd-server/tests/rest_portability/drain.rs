@@ -212,3 +212,65 @@ async fn a_silent_refused_upload_is_answered_within_the_idle_limit() {
     assert!(elapsed < 5 * IDLE, "answers within the bound: {elapsed:?}");
     drop(tx);
 }
+
+/// Sends `first`, then 8 chunks 200 ms apart: 1.6 s in all, past the 1 s idle limit.
+async fn refused_after_a_steady_upload(
+    w: &World,
+    request: TestRequest,
+    first: &'static [u8],
+    status: StatusCode,
+    code: &str,
+) {
+    let (tx, rx) = mpsc::channel::<Result<Bytes, std::io::Error>>(1);
+    let counter = Arc::new(AtomicUsize::new(0));
+    let body = Body::from_stream(ReceiverStream::new(rx).map({
+        let counter = counter.clone();
+        move |chunk| {
+            if let Ok(bytes) = &chunk {
+                counter.fetch_add(bytes.len(), Ordering::SeqCst);
+            }
+            chunk
+        }
+    }));
+    let sender = tokio::spawn(async move {
+        tx.send(Ok(Bytes::from_static(first))).await.unwrap();
+        for _ in 0..8 {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            tx.send(Ok(Bytes::from(vec![b' '; CHUNK_BYTES])))
+                .await
+                .unwrap();
+        }
+    });
+    let (actual, _, body) = request.body(body).send(&w.app).await;
+    assert_eq!(actual, status, "{body}");
+    assert_eq!(body["code"], code);
+    assert_eq!(
+        counter.load(Ordering::SeqCst),
+        first.len() + 8 * CHUNK_BYTES
+    );
+    sender.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_steady_refused_upload_is_read_past_the_idle_limit() {
+    let w = world_with(|state| state.with_stream_idle(Duration::from_secs(1))).await;
+    refused_after_a_steady_upload(
+        &w,
+        w.owner(Method::POST, IMPORTS)
+            .header("content-type", "application/json"),
+        b" ",
+        StatusCode::PRECONDITION_REQUIRED,
+        "precondition_required",
+    )
+    .await;
+    refused_after_a_steady_upload(
+        &w,
+        w.owner(Method::POST, IMPORTS)
+            .idempotency()
+            .header("content-type", "application/json"),
+        b"x",
+        StatusCode::BAD_REQUEST,
+        "malformed_request",
+    )
+    .await;
+}
