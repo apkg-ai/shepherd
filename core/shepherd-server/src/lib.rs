@@ -1,4 +1,5 @@
 mod convert;
+mod drain;
 // The generated module trips these style lints by design.
 #[allow(
     clippy::collapsible_if,

@@ -17,7 +17,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 use uuid::Uuid;
 
-use self::parse::{Failure, Item};
+use self::parse::{Failure, Item, Parsed};
 use self::upload::Stop;
 use crate::AppState;
 use crate::convert::{command_context, request_id};
@@ -34,29 +34,12 @@ const MAP_PAGE: i64 = 512;
 /// atomically, answered with the streamed id map.
 pub(crate) async fn import_project(state: AppState, request: Request) -> Response {
     let request_id = request_id();
-    let (caller, store) = match streamed_caller(&state) {
-        Ok(found) => found,
-        Err(err) => return domain_response(&err, request_id),
-    };
-    if !is_json(request.headers()) {
-        return problem_response(
-            StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            "unsupported_media_type",
-            "send the export document as application/json",
-            request_id,
-        );
-    }
-    let Some(key) = idempotency_key(request.headers()) else {
-        return problem_response(
-            StatusCode::BAD_REQUEST,
-            "malformed_request",
-            "Idempotency-Key must be a UUID",
-            request_id,
-        );
-    };
-    let staging = match store.begin_import(&caller).await {
-        Ok(staging) => staging,
-        Err(err) => return domain_response(&err, request_id),
+    let (caller, store, key, staging) = match admit(&state, request.headers(), request_id).await {
+        Ok(admitted) => admitted,
+        Err(refusal) => {
+            crate::drain::discard_body(request, state.stream_idle).await;
+            return refusal;
+        }
     };
     let (staging, hash) = match receive(staging, request.into_body(), state.stream_idle).await {
         Ok(received) => received,
@@ -73,6 +56,37 @@ pub(crate) async fn import_project(state: AppState, request: Request) -> Respons
         }
         Err(err) => domain_response(&err, request_id),
     }
+}
+
+/// The refusals that answer before the upload is read; the caller drains the body.
+async fn admit(
+    state: &AppState,
+    headers: &HeaderMap,
+    request_id: Uuid,
+) -> Result<(Actor, Arc<Store>, Uuid, ImportStaging), Response> {
+    let (caller, store) =
+        streamed_caller(state).map_err(|err| domain_response(&err, request_id))?;
+    if !is_json(headers) {
+        return Err(problem_response(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "unsupported_media_type",
+            "send the export document as application/json",
+            request_id,
+        ));
+    }
+    let Some(key) = idempotency_key(headers) else {
+        return Err(problem_response(
+            StatusCode::BAD_REQUEST,
+            "malformed_request",
+            "Idempotency-Key must be a UUID",
+            request_id,
+        ));
+    };
+    let staging = store
+        .begin_import(&caller)
+        .await
+        .map_err(|err| domain_response(&err, request_id))?;
+    Ok((caller, store, key, staging))
 }
 
 fn is_json(headers: &HeaderMap) -> bool {
@@ -102,18 +116,35 @@ async fn receive(
     let (chunk_tx, chunk_rx) = upload::channel();
     let (item_tx, mut items) = mpsc::channel(ITEMS_IN_FLIGHT);
     let mut pump = JoinSet::new();
-    pump.spawn(upload::pump(body, chunk_tx, watchdog.clone()));
+    pump.spawn(upload::pump(body, chunk_tx, watchdog.clone(), idle));
     std::thread::Builder::new()
         .name("shepherd-import".into())
         .spawn(move || parse::run(chunk_rx, item_tx, "POST", PATH))
         .map_err(|_| Failure::Internal)?;
+    match collect(&mut staging, &mut items, &watchdog).await {
+        Ok(hash) => Ok((staging, hash)),
+        Err(failure) => {
+            // Drop items first: the parser's next send fails, it exits, and the pump drains.
+            drop(staging);
+            drop(items);
+            let _ = pump.join_next().await;
+            Err(failure)
+        }
+    }
+}
+
+async fn collect(
+    staging: &mut ImportStaging,
+    items: &mut mpsc::Receiver<Parsed>,
+    watchdog: &IdleWatchdog,
+) -> Result<String, Failure> {
     while let Some(parsed) = items.recv().await {
         watchdog.touch();
         let staged = match parsed? {
             Item::Version(version) => staging.version(&version),
             Item::Section(section) => staging.section(section),
             Item::Record(index, record) => staging.add(index, *record).await,
-            Item::Done(hash) => return Ok((staging, hash)),
+            Item::Done(hash) => return Ok(hash),
         };
         staged.map_err(Failure::Rejected)?;
     }

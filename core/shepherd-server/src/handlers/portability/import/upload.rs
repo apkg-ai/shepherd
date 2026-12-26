@@ -1,6 +1,7 @@
 use std::cell::Cell;
 use std::io::{self, Read};
 use std::rc::Rc;
+use std::time::Duration;
 
 use axum::body::{Body, Bytes};
 use tokio::sync::mpsc;
@@ -28,7 +29,13 @@ pub(super) fn channel() -> (mpsc::Sender<Chunk>, mpsc::Receiver<Chunk>) {
 
 /// Forwards body chunks until the body ends, fails, or stays silent for the
 /// watchdog's limit. Time spent waiting on the parser never counts.
-pub(super) async fn pump(body: Body, chunks: mpsc::Sender<Chunk>, watchdog: IdleWatchdog) {
+/// When the parser is gone, the rest of the upload is drained so the client can read the refusal.
+pub(super) async fn pump(
+    body: Body,
+    chunks: mpsc::Sender<Chunk>,
+    watchdog: IdleWatchdog,
+    drain_idle: Duration,
+) {
     let mut stream = body.into_data_stream();
     loop {
         let chunk = match watchdog.guard(stream.next()).await {
@@ -38,7 +45,11 @@ pub(super) async fn pump(body: Body, chunks: mpsc::Sender<Chunk>, watchdog: Idle
             Some(Some(Err(_))) => Err(Stop::Broken),
         };
         let stopped = chunk.is_err();
-        if chunks.send(chunk).await.is_err() || stopped {
+        if chunks.send(chunk).await.is_err() {
+            crate::drain::drain(stream, drain_idle).await;
+            return;
+        }
+        if stopped {
             return;
         }
         watchdog.touch();

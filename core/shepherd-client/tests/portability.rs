@@ -2,9 +2,11 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 use shepherd_client::{ByteStream, CallOptions, Client, Error, types};
 use tempfile::TempDir;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use uuid::Uuid;
 
 mod common;
@@ -239,4 +241,142 @@ async fn a_truncated_export_body_is_a_transport_failure() {
         .unwrap();
     let err = collect(stream).await.unwrap_err();
     assert!(matches!(err, Error::Transport { .. }), "{err:?}");
+}
+
+/// The loopback authority the gate's Host allowlist matches exactly.
+fn authority(server: &shepherd_server::testing::LiveServer) -> String {
+    server
+        .base_url
+        .strip_prefix("http://")
+        .expect("a plain-http base url")
+        .to_string()
+}
+
+fn owner_token(server: &shepherd_server::testing::LiveServer) -> String {
+    std::fs::read_to_string(&server.owner_token_path)
+        .unwrap()
+        .trim_end()
+        .to_string()
+}
+
+/// Reads a whole response so the next read starts at the next response.
+async fn read_response(socket: &mut tokio::net::TcpStream) -> std::io::Result<String> {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 4096];
+    let head_end = loop {
+        if let Some(end) = buf.windows(4).position(|window| window == b"\r\n\r\n") {
+            break end;
+        }
+        let read = socket.read(&mut chunk).await?;
+        if read == 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "connection closed before the response head",
+            ));
+        }
+        buf.extend_from_slice(&chunk[..read]);
+    };
+    let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
+    let content_length = head
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            if name.eq_ignore_ascii_case("content-length") {
+                value.trim().parse::<usize>().ok()
+            } else {
+                None
+            }
+        })
+        .unwrap_or(0);
+    while buf.len() < head_end + 4 + content_length {
+        let read = socket.read(&mut chunk).await?;
+        if read == 0 {
+            break;
+        }
+        buf.extend_from_slice(&chunk[..read]);
+    }
+    Ok(String::from_utf8_lossy(&buf).to_string())
+}
+
+#[tokio::test]
+async fn a_refused_import_lets_the_client_finish_its_upload() {
+    let server = live_server().await;
+    let authority = authority(&server);
+    let token = owner_token(&server);
+    let mut socket = tokio::net::TcpStream::connect(&authority).await.unwrap();
+
+    let head = format!(
+        "POST /api/v1/imports HTTP/1.1\r\n\
+         Host: {authority}\r\n\
+         Authorization: Bearer {token}\r\n\
+         Content-Type: application/json\r\n\
+         Content-Length: 131072\r\n\
+         \r\n"
+    );
+    socket.write_all(head.as_bytes()).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    socket.write_all(&[b' '; 65536]).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    socket.write_all(&[b' '; 65536]).await.unwrap();
+
+    let response = tokio::time::timeout(Duration::from_secs(10), read_response(&mut socket))
+        .await
+        .expect("the refusal arrives within 10 s")
+        .unwrap();
+    assert!(
+        response.starts_with("HTTP/1.1 428 Precondition Required"),
+        "{response}"
+    );
+
+    // The connection stays usable: the refusal did not reset it mid-upload.
+    let get = format!("GET /api/v1/openapi.yaml HTTP/1.1\r\nHost: {authority}\r\n\r\n");
+    socket.write_all(get.as_bytes()).await.unwrap();
+    let second = tokio::time::timeout(Duration::from_secs(10), read_response(&mut socket))
+        .await
+        .expect("the follow-up request is answered within 10 s")
+        .unwrap();
+    assert!(second.starts_with("HTTP/1.1 200 OK"), "{second}");
+}
+
+#[tokio::test]
+async fn a_refused_upload_that_expects_continue_gets_no_interim_response() {
+    let server = live_server().await;
+    let authority = authority(&server);
+    let token = owner_token(&server);
+    let mut socket = tokio::net::TcpStream::connect(&authority).await.unwrap();
+
+    let head = format!(
+        "POST /api/v1/imports HTTP/1.1\r\n\
+         Host: {authority}\r\n\
+         Authorization: Bearer {token}\r\n\
+         Content-Type: application/json\r\n\
+         Content-Length: 131072\r\n\
+         Expect: 100-continue\r\n\
+         \r\n"
+    );
+    socket.write_all(head.as_bytes()).await.unwrap();
+
+    let response = tokio::time::timeout(Duration::from_secs(10), read_response(&mut socket))
+        .await
+        .expect("the refusal arrives within 10 s")
+        .unwrap();
+    assert!(
+        response.starts_with("HTTP/1.1 428 Precondition Required"),
+        "the first status line is the refusal, not an interim 100: {response}"
+    );
+}
+
+#[tokio::test]
+async fn a_large_refused_import_reports_the_refusal() {
+    let server = live_server().await;
+    let client = owner_client(&server);
+    let mut bytes = vec![b'{'];
+    bytes.resize(32 * 1024 * 1024, b' ');
+    let (_dir, file) = upload_file(&bytes);
+
+    let err = client
+        .import_project(&file, &CallOptions::new())
+        .await
+        .unwrap_err();
+    assert_eq!(api_error(err).code, "precondition_required");
 }
