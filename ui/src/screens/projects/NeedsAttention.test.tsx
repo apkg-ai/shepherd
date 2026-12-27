@@ -22,6 +22,7 @@ import {
   sessionHandler,
   taskHandler,
 } from "../../test/msw";
+import { QUEUE_CAP } from "../review/useReviewQueue";
 import { NeedsAttention } from "./NeedsAttention";
 
 const PROJECT_ID = "p1";
@@ -322,5 +323,60 @@ describe("NeedsAttention empty and error states", () => {
 
     expect(await screen.findByText("No reviews are waiting for you.")).toBeInTheDocument();
     expect(await screen.findByText("Nothing is blocked.")).toBeInTheDocument();
+  });
+
+  describe("when the pending submissions pass the queue cap", () => {
+    // The queue keeps the oldest QUEUE_CAP + 1 here, so the newest is never read.
+    function serveSubmissions(firstPolicy: "human" | "agent") {
+      const submissions = Array.from({ length: QUEUE_CAP + 1 }, (_, i) =>
+        makeSubmission({
+          id: `s${i}`,
+          kind: "work",
+          policy: i === 0 ? firstPolicy : "agent",
+          status: "pending",
+          task_id: "t2",
+          created_at: minutesAgo(5000 - i),
+        }),
+      );
+      const workTask = makeTask({
+        id: "t2",
+        project_id: PROJECT_ID,
+        epic_id: "e1",
+        title: "Worked task",
+      });
+      server.use(
+        http.get(`*/api/v1/projects/:projectId/submissions`, () =>
+          HttpResponse.json(makePage(submissions)),
+        ),
+        taskHandler(workTask),
+        epicHandler(makeEpic({ id: "e1", project_id: PROJECT_ID, goal_id: "g1" })),
+        goalHandler(makeGoal({ id: "g1", project_id: PROJECT_ID })),
+      );
+    }
+
+    it("does not claim nothing waits", async () => {
+      serveSubmissions("agent");
+      renderPanel();
+
+      expect(
+        await screen.findByRole("heading", { name: "Waiting for you (0+)" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("None of the oldest 1000 pending submissions is waiting for you."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("No reviews are waiting for you.")).not.toBeInTheDocument();
+    });
+
+    it("notes the cap under the rows it did find", async () => {
+      serveSubmissions("human");
+      renderPanel();
+
+      expect(
+        await screen.findByRole("heading", { name: "Waiting for you (1+)" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Only the oldest 1000 pending submissions were checked."),
+      ).toBeInTheDocument();
+    });
   });
 });

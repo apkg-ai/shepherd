@@ -28,6 +28,9 @@ export function TabsView({ projectId, hideCompleted }: TabsViewProps) {
   if (isLoadingError) return <div role="alert">{t("tabs.view.error")}</div>;
 
   const goals = (data ?? []).filter((g) => !hideCompleted || !g.completed);
+  if (goals.length === 0 && hideCompleted) {
+    return <p className={styles.allHidden}>{t("tabs.view.allHidden")}</p>;
+  }
 
   return (
     <div role="group" aria-label={t("tabs.view.label")}>

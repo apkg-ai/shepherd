@@ -169,6 +169,19 @@ describe("ProjectOverviewScreen", () => {
     expect(screen.queryByRole("checkbox", { name: "Hide completed" })).not.toBeInTheDocument();
   });
 
+  it("says every goal is completed when Hide completed hides them all", async () => {
+    const goals = [makeGoal({ id: "g2", project_id: "p1", title: "Economy", completed: true })];
+    renderRoute("/projects/p1?completed=hide", {
+      handlers: [...baseHandlers, goalListHandler(goals)],
+    });
+
+    expect(
+      await screen.findByText("Every goal is completed. Clear Hide completed to show them."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Hide completed" })).toBeChecked();
+    expect(screen.queryByText(/Economy/)).not.toBeInTheDocument();
+  });
+
   it("shows empty state with CTA when no goals, with the panel's groups empty", async () => {
     renderRoute("/projects/p1", {
       handlers: [...baseHandlers, goalListHandler([])],

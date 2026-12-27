@@ -268,7 +268,8 @@
       "expandEpic": "Expand epic",
       "collapseEpic": "Collapse epic",
       "loading": "Loading…",
-      "error": "Failed to load data."
+      "error": "Failed to load data.",
+      "allHidden": "Every goal is completed. Clear Hide completed to show them."
     }
   },
   "not-found": {
@@ -469,7 +470,11 @@
       "title": "Needs attention",
       "waitingTitle_one": "Waiting for you ({{count}})",
       "waitingTitle_other": "Waiting for you ({{count}})",
+      "waitingTitleCapped_one": "Waiting for you ({{count}}+)",
+      "waitingTitleCapped_other": "Waiting for you ({{count}}+)",
       "waitingEmpty": "No reviews are waiting for you.",
+      "waitingCappedEmpty": "None of the oldest {{count}} pending submissions is waiting for you.",
+      "waitingCapped": "Only the oldest {{count}} pending submissions were checked.",
       "waitingMeta": "{{kind}} · <time>{{time}}</time>",
       "openQueue": "Open the review queue",
       "showAll_one": "Show all ({{count}})",

@@ -98,6 +98,10 @@
   font-size: var(--text-sm);
 }
 
+.allHidden {
+  composes: loadingRow;
+}
+
 .loadingEpic {
   composes: loadingRow;
   padding-left: var(--space-6);

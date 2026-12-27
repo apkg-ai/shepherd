@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { formatRelative } from "../../../lib/format";
 import { KIND_KEY } from "../../review/kindKeys";
 import {
+  QUEUE_CAP,
   useReviewQueue,
   useRowContext,
   type QueueTab,
@@ -35,16 +36,31 @@ export function WaitingGroup({ projectId }: { projectId: string }) {
   return (
     <AttentionGroup
       titleId={titleId}
-      title={t("project.attention.waitingTitle", { count: rows.length })}
+      title={t(
+        queue.capped ? "project.attention.waitingTitleCapped" : "project.attention.waitingTitle",
+        { count: rows.length },
+      )}
       status={queue.status}
       error={queue.error}
       retry={queue.retry}
-      empty={t("project.attention.waitingEmpty")}
+      empty={
+        queue.capped
+          ? t("project.attention.waitingCappedEmpty", { count: QUEUE_CAP })
+          : t("project.attention.waitingEmpty")
+      }
       rows={rows}
       footer={
-        <Link className={styles.footerLink} to={queueTo}>
-          {t("project.attention.openQueue")}
-        </Link>
+        <>
+          {/* Only the oldest pending submissions are read, so a newer one may need the owner. */}
+          {queue.capped && rows.length > 0 ? (
+            <p className={styles.note}>
+              {t("project.attention.waitingCapped", { count: QUEUE_CAP })}
+            </p>
+          ) : null}
+          <Link className={styles.footerLink} to={queueTo}>
+            {t("project.attention.openQueue")}
+          </Link>
+        </>
       }
     >
       {(visible) => <WaitingRows projectId={projectId} rows={visible} />}
