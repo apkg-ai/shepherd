@@ -7,6 +7,7 @@ mod common;
 use axum::http::{Method, StatusCode};
 use common::{World, seed_hierarchy, world};
 use serde_json::json;
+use shepherd_core::model::Clock;
 
 fn claims_path(project: &str, task: &str) -> String {
     format!("/api/v1/projects/{project}/tasks/{task}/claims")
@@ -114,6 +115,46 @@ async fn renew_with_wrong_lease_is_409_lease_invalid_and_missing_lease_is_428() 
     assert!(
         renewed["expires_at"].as_str().unwrap() > grant["claim"]["expires_at"].as_str().unwrap()
     );
+}
+
+#[tokio::test]
+async fn renew_without_a_ttl_keeps_the_claims_lease_length() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let (_, _, current) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/tasks/{}", h.project, h.task),
+        )
+        .send(&w.app)
+        .await;
+    let (status, _, grant) = w
+        .owner(Method::POST, &claims_path(&h.project, &h.task))
+        .idempotency()
+        .if_match(current["revision"].as_i64().unwrap())
+        .json(json!({ "phase": "execute", "ttl_seconds": 900 }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{grant}");
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let lease = grant["lease_token"].as_str().unwrap();
+
+    w.clock.advance(chrono::TimeDelta::seconds(1));
+    let (status, _, renewed) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/claims/{claim_id}/renew", h.project),
+        )
+        .idempotency()
+        .header("x-lease-token", lease)
+        .json(json!({}))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{renewed}");
+    let expires_at = chrono::DateTime::parse_from_rfc3339(renewed["expires_at"].as_str().unwrap())
+        .unwrap()
+        .with_timezone(&chrono::Utc);
+    assert_eq!(expires_at, w.clock.now() + chrono::TimeDelta::seconds(900));
 }
 
 #[tokio::test]

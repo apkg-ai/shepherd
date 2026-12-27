@@ -30,6 +30,7 @@ pub(super) struct ClaimRow {
     pub(super) task_revision: i64,
     pub(super) plan_revision_id: Option<Uuid>,
     pub(super) lease_hash: String,
+    pub(super) lease_seconds: i64,
 }
 
 pub(super) async fn load_claim_row(
@@ -40,7 +41,7 @@ pub(super) async fn load_claim_row(
     let row: Option<ClaimDbRow> = sqlx::query_as(
         "SELECT c.id, c.task_id, c.actor_id, c.phase, c.submission_id, \
          c.acquired_at, c.expires_at, c.status, c.task_revision, c.plan_revision_id, \
-         c.lease_hash \
+         c.lease_hash, c.lease_seconds \
          FROM claims c \
          JOIN tasks t ON t.id = c.task_id \
          WHERE c.id = ?1 AND t.project_id = ?2",
@@ -75,6 +76,7 @@ pub(super) async fn load_claim_row(
             .map(|s| parse_uuid("claims.plan_revision_id", s))
             .transpose()?,
         lease_hash: row.10.clone(),
+        lease_seconds: row.11,
     })
 }
 
@@ -90,6 +92,7 @@ pub(super) type ClaimDbRow = (
     i64,
     Option<String>,
     String,
+    i64,
 );
 
 fn claim_from_row(row: &ClaimRow, status_override: ClaimStatus) -> Claim {
@@ -232,8 +235,8 @@ impl Store {
                 sqlx::query(
                     "INSERT INTO claims (id, task_id, actor_id, phase, submission_id, \
                      acquired_at, expires_at, status, task_revision, plan_revision_id, \
-                     lease_hash, project_id) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'active', ?8, ?9, ?10, ?11)",
+                     lease_hash, lease_seconds, project_id) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'active', ?8, ?9, ?10, ?11, ?12)",
                 )
                 .bind(claim_id.to_string())
                 .bind(task_id.to_string())
@@ -245,6 +248,7 @@ impl Store {
                 .bind(task_rev)
                 .bind(plan_revision_id.map(|id| id.to_string()))
                 .bind(&hash)
+                .bind(ttl)
                 .bind(project.to_string())
                 .execute(&mut **tx)
                 .await?;
@@ -333,7 +337,11 @@ impl Store {
         input: RenewInput,
         request_hash: &str,
     ) -> Result<Replay<Claim>, DomainError> {
-        let ttl = validate_ttl(input.ttl_seconds)?;
+        // No validate_ttl(None) here: a renew without a TTL keeps the claim's lease length.
+        let requested = input
+            .ttl_seconds
+            .map(|ttl| validate_ttl(Some(ttl)))
+            .transpose()?;
         let actor_id = ctx.actor.id;
         let command_id = ctx.command_id;
         let token = lease_token.to_string();
@@ -355,11 +363,13 @@ impl Store {
                     return Err(DomainError::LeaseInvalid);
                 }
 
+                let ttl = requested.unwrap_or(row.lease_seconds);
                 let new_expires = now + TimeDelta::seconds(ttl);
                 let new_expires_text = format_ts(&new_expires);
-                sqlx::query("UPDATE claims SET expires_at = ?1 WHERE id = ?2")
+                sqlx::query("UPDATE claims SET expires_at = ?1, lease_seconds = ?3 WHERE id = ?2")
                     .bind(&new_expires_text)
                     .bind(claim_id.to_string())
+                    .bind(ttl)
                     .execute(&mut **tx)
                     .await?;
 

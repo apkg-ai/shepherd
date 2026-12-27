@@ -337,8 +337,7 @@ RenewInput:
       type: integer
       minimum: 30
       maximum: 900
-      default: 300
-      description: Ttl seconds. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      description: Lease length in seconds. Omitted, the claim keeps its current lease length.
       format: int32
   required: []
   description: RenewInput contract; see the domain and workflow specifications for invariants.

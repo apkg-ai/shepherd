@@ -101,7 +101,7 @@ pub enum Claim {
     Renew {
         #[command(flatten)]
         lease: HeldLease,
-        /// New lease length in seconds.
+        /// Lease length in seconds; omitted, the claim keeps its current length.
         #[arg(long)]
         ttl: Option<i32>,
         #[command(flatten)]

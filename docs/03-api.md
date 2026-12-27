@@ -79,3 +79,20 @@ Both stream, so they need `--output PATH` or `--json`, and the import reads a fi
 ```
 
 It refuses to start with the owner's token, a revoked one, or an unreachable daemon, and logs one line to stderr. Tools are named `shepherd_` + the snake_case operationId (`shepherd_list_work`, `shepherd_claim_task`, …); owner decisions such as accepting, cancelling, unblocking and archiving are not tools. The server keeps each lease and the model names the claim by `claim_id`, so no token enters the conversation. Daemon rejections come back as tool errors carrying the Problem. The work loop, leases and retries are in the [agent guide](agent-guide.md). See [plan/10-mcp.md](../plan/10-mcp.md).
+
+## Let agents run Shepherd
+
+A client's approval layer can block the agent's Shepherd writes; the owner allows them once, per client. Claude Code takes the rules in `permissions.allow`, in `~/.claude/settings.json` (user) or `.claude/settings.json` (project):
+
+```json
+{"permissions": {"allow": ["Bash(shepherd:*)", "mcp__shepherd__*"]}}
+```
+
+`Bash(shepherd:*)` allows every Shepherd command, and `mcp__shepherd__*` every tool of an MCP server named `shepherd`, as in the `mcpServers` example above. Mistral Vibe takes a prefix rule in `[tools.bash]`, in `.vibe/config.toml` (a trusted project) or `~/.vibe/config.toml`:
+
+```toml
+[tools.bash]
+allowlist_extra = ["shepherd"]
+```
+
+The Vibe rule is a prefix match, so it takes the bare command name with no wildcard. Either rule only lets the agent run Shepherd commands; what it may do is still decided by its own token.

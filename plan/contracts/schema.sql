@@ -180,7 +180,7 @@ CREATE TABLE claims (
   lease_hash TEXT NOT NULL,
   closed_at TEXT,
   close_reason TEXT NOT NULL DEFAULT ''
-) STRICT;
+, lease_seconds INTEGER NOT NULL DEFAULT 300 CHECK (lease_seconds BETWEEN 30 AND 900)) STRICT;
 
 CREATE TABLE sessions (
   id TEXT PRIMARY KEY NOT NULL,

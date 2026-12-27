@@ -68,7 +68,7 @@ pub enum DocumentOps {
     GetDocumentRevision {
         #[arg(long)]
         project_id: Uuid,
-        #[arg(long)]
+        #[arg(long, visible_alias = "document-revision-id")]
         revision_id: Uuid,
     },
     /// Select a plan revision for a task.
@@ -172,5 +172,43 @@ impl DocumentOps {
                     .await?,
             ),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser;
+    use uuid::Uuid;
+
+    use super::DocumentOps;
+    use crate::cli::{Cli, Command};
+    use crate::ops::Op;
+
+    fn parsed_revision_id(flag: &str, revision: &str) -> Uuid {
+        let cli = Cli::try_parse_from([
+            "shepherd",
+            "api",
+            "getDocumentRevision",
+            "--project-id",
+            "01994a00-0000-7000-8000-000000000001",
+            flag,
+            revision,
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Api {
+                op: Op::Documents(DocumentOps::GetDocumentRevision { revision_id, .. }),
+            } => revision_id,
+            other => panic!("expected getDocumentRevision, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn document_revision_id_alias_parses_like_revision_id() {
+        let revision = "01994a00-0000-7000-8000-000000000002";
+        let by_alias = parsed_revision_id("--document-revision-id", revision);
+        let by_name = parsed_revision_id("--revision-id", revision);
+        assert_eq!(by_alias.to_string(), revision);
+        assert_eq!(by_alias, by_name);
     }
 }
