@@ -1,6 +1,11 @@
 .layout {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: var(--width-sidebar) minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.content {
+  min-width: 0;
 }
 
 .reconnecting {
@@ -9,4 +14,10 @@
   border-radius: var(--radius-2);
   background: var(--color-warning-subtle);
   color: var(--color-warning);
+}
+
+@media (max-width: 1023px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

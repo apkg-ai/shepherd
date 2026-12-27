@@ -20,12 +20,16 @@ export function EmptyState({
   children,
 }: {
   title: string;
-  icon?: string;
+  icon?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <div className={styles.empty}>
-      {icon ? <span className={styles.emptyIcon}>{icon}</span> : null}
+      {icon ? (
+        <span className={styles.emptyIcon} aria-hidden="true">
+          {icon}
+        </span>
+      ) : null}
       <p className={styles.emptyTitle}>{title}</p>
       {children}
     </div>

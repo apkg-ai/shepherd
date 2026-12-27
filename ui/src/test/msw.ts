@@ -19,7 +19,13 @@ import type { Session } from "../api/generated/model/session";
 import type { Submission } from "../api/generated/model/submission";
 import { makeDependency, makeGraph } from "./fixtures";
 
-export const server = setupServer(...getSystemMock());
+// Empty pages for the sidebar's review count; per-test server.use handlers take precedence.
+export const server = setupServer(
+  ...getSystemMock(),
+  http.get("/api/v1/projects/:projectId/epics", () => HttpResponse.json(makePage([]))),
+  http.get("/api/v1/projects/:projectId/tasks", () => HttpResponse.json(makePage([]))),
+  http.get("/api/v1/projects/:projectId/submissions", () => HttpResponse.json(makePage([]))),
+);
 
 export function problemResponse(
   status: number,

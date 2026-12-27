@@ -314,7 +314,8 @@ describe("TaskFormScreen — create mode", () => {
       "href",
       "/projects/p1/epics/e1",
     );
-    expect(screen.getByRole("link", { name: "Space Game" })).toHaveAttribute(
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).getByRole("link", { name: "Space Game" })).toHaveAttribute(
       "href",
       "/projects/p1",
     );

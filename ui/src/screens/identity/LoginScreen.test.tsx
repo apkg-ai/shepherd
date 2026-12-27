@@ -21,6 +21,14 @@ describe("LoginScreen", () => {
     expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
   });
 
+  it("hints at the owner-token file in the daemon's data directory", () => {
+    renderRoute("/login");
+
+    const hint = screen.getByText(/Your token is in the owner-token file/);
+    expect(hint).toHaveTextContent("owner-token");
+    expect(hint).not.toHaveTextContent(".shepherd/identity");
+  });
+
   it("navigates to / on successful login", async () => {
     const user = userEvent.setup();
     const { router } = renderRoute("/login", {

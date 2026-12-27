@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
   sessionHandler,
@@ -36,11 +36,12 @@ describe("GoalDetailScreen", () => {
 
     expect(await screen.findByRole("heading", { name: "Combat system" })).toBeInTheDocument();
     expect(screen.getByText("1 of 2")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Space Game" })).toHaveAttribute(
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).getByRole("link", { name: "Space Game" })).toHaveAttribute(
       "href",
       "/projects/p1",
     );
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
+    expect(within(breadcrumb).getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
   });
 
   it("shows empty epic state with hint", async () => {

@@ -3,6 +3,7 @@ import { Outlet, useParams } from "react-router";
 import { useGetProject } from "../api/generated/projects/projects";
 import { ErrorState, LoadingState } from "../components/states";
 import { useProjectEvents } from "../lib/useProjectEvents";
+import { ProjectSidebar } from "./ProjectSidebar";
 import styles from "./AppLayout.module.css";
 
 export function AppLayout() {
@@ -20,12 +21,15 @@ export function AppLayout() {
 
   return (
     <div className={styles.layout}>
-      {connection === "reconnecting" ? (
-        <p role="status" className={styles.reconnecting}>
-          {t("connection.state.reconnecting")}
-        </p>
-      ) : null}
-      <Outlet />
+      <ProjectSidebar project={project.data} />
+      <div className={styles.content}>
+        {connection === "reconnecting" ? (
+          <p role="status" className={styles.reconnecting}>
+            {t("connection.state.reconnecting")}
+          </p>
+        ) : null}
+        <Outlet />
+      </div>
     </div>
   );
 }

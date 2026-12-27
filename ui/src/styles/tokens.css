@@ -39,6 +39,11 @@
   --shadow-1: 0 1px 3px rgb(0 0 0 / 12%);
   --shadow-2: 0 8px 30px rgb(0 0 0 / 18%);
 
+  /* Layout widths */
+  --width-sidebar: 232px;
+  --width-form: 880px;
+  --width-prose: 80ch;
+
   /* Typography */
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

@@ -1,6 +1,7 @@
 import { Handle, Position } from "@xyflow/react";
 import type { NodeProps, Node } from "@xyflow/react";
 import { useTranslation } from "react-i18next";
+import { Target } from "lucide-react";
 import type { Counts } from "../../api/generated/model/counts";
 import { NodeContent } from "./NodeContent";
 import styles from "./GoalGroupNode.module.css";
@@ -27,7 +28,7 @@ export function GoalGroupNode({ id, data }: NodeProps<GoalGroupNodeType>) {
     <div className={styles.wrapper} data-testid={`goal-group-${id}`} data-expanded={data.expanded}>
       <Handle type="target" position={Position.Top} className={styles.handle} />
       <NodeContent
-        typeIcon={"\u{1F3AF}"}
+        typeIcon={<Target size={14} />}
         title={data.title}
         status={data.completed ? "done" : "open"}
         counts={data.epicCounts}

@@ -1,11 +1,13 @@
 import { useTranslation } from "react-i18next";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import type { ReactNode } from "react";
 import { ProgressCounts } from "../../components/ProgressCounts";
 import { StatusBadge } from "../../components/StatusBadge";
 import type { Counts } from "../../api/generated/model/counts";
 import styles from "./NodeContent.module.css";
 
 export interface NodeContentProps {
-  typeIcon?: string;
+  typeIcon?: ReactNode;
   title: string;
   status: string;
   counts: Counts;
@@ -60,7 +62,7 @@ export function NodeContent({
             (expanded ? t("graph.action.collapseTasks") : t("graph.action.expandTasks"))
           }
         >
-          {expanded ? "▲" : "▼"}
+          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
       )}
     </div>

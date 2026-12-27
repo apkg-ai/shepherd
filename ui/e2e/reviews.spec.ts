@@ -46,7 +46,10 @@ test("reject, revise and resubmit shows every submission and decision", async ({
   await reportPlan(page, "First plan");
 
   await breadcrumb(page).getByRole("link", { name: "Review Flow", exact: true }).click();
-  await page.getByRole("link", { name: "Review", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Project" })
+    .getByRole("link", { name: /^Review/ })
+    .click();
   await page.getByRole("tab", { name: "Plans" }).click();
   await page
     .getByRole("tabpanel")

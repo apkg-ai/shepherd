@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { CircleCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useListEpicsInfinite } from "../../api/generated/epics/epics";
 import { useListTasksInfinite } from "../../api/generated/tasks/tasks";
@@ -27,7 +28,7 @@ export function Proposals({ projectId }: { projectId: string }) {
   const proposedEpics = loadedItems(epics.data);
   const proposedTasks = loadedItems(tasks.data);
   if (proposedEpics.length === 0 && proposedTasks.length === 0) {
-    return <EmptyState title={t("review.queue.noProposals")} icon="✅" />;
+    return <EmptyState title={t("review.queue.noProposals")} icon={<CircleCheck />} />;
   }
 
   return (

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Bot } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useListAgentsInfinite } from "../../api/generated/identity/identity";
 import type { Actor } from "../../api/generated/model/actor";
@@ -42,7 +43,7 @@ export function AgentsScreen() {
         actions={items.length > 0 ? createButton : undefined}
       />
       {items.length === 0 ? (
-        <EmptyState title={t("agent.list.emptyTitle")} icon="🤖">
+        <EmptyState title={t("agent.list.emptyTitle")} icon={<Bot />}>
           <p className={styles.empty}>{t("agent.list.emptyText")}</p>
           {createButton}
         </EmptyState>

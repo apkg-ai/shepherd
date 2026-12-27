@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FolderOpen } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { keepPreviousData } from "@tanstack/react-query";
@@ -63,7 +64,7 @@ export function ProjectListScreen() {
       </div>
 
       {allItems.length === 0 ? (
-        <EmptyState title={t("project.list.emptyTitle")} icon="📁">
+        <EmptyState title={t("project.list.emptyTitle")} icon={<FolderOpen />}>
           <p className={styles.emptyText}>{t("project.list.emptyText")}</p>
           <div className={styles.emptyActions}>
             {createButton(t("project.list.emptyCta"))}

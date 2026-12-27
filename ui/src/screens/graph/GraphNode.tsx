@@ -1,5 +1,6 @@
 import { Handle, Position } from "@xyflow/react";
 import type { NodeProps, Node } from "@xyflow/react";
+import type { ReactNode } from "react";
 import type { Counts } from "../../api/generated/model/counts";
 import type { Eligibility } from "../../api/generated/model/eligibility";
 import type { EntityStatus } from "../../api/generated/model/entityStatus";
@@ -7,7 +8,7 @@ import { NodeContent } from "./NodeContent";
 import styles from "./GraphNode.module.css";
 
 export type GraphNodeData = {
-  typeIcon?: string;
+  typeIcon?: ReactNode;
   title: string;
   status: EntityStatus;
   eligibility: Eligibility;

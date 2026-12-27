@@ -1,6 +1,7 @@
 import { useRef, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Outlet } from "react-router";
+import { Link, NavLink, Outlet, useMatch } from "react-router";
+import { Bot, FolderKanban } from "lucide-react";
 import { useGetBrowserSession } from "../api/generated/identity/identity";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { SignOutButton } from "../components/SignOutButton";
@@ -11,6 +12,8 @@ export function AppShell() {
   const mainRef = useRef<HTMLElement>(null);
   // Cache-only subscription: AuthBoundary owns the fetch lifecycle.
   const session = useGetBrowserSession({ query: { enabled: false } });
+  // Visual active state only; aria-current stays with NavLink's exact match.
+  const inProject = useMatch("/projects/*");
 
   const skipToContent = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -28,16 +31,32 @@ export function AppShell() {
             {t("app.brand.name")}
           </Link>
         </h1>
+        {session.data ? (
+          <nav aria-label={t("app.nav.label")} className={styles.nav}>
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                isActive || inProject ? `${styles.navLink} ${styles.navLinkActive}` : styles.navLink
+              }
+            >
+              <FolderKanban size={16} />
+              {t("app.nav.projects")}
+            </NavLink>
+            <NavLink
+              to="/settings/agents"
+              className={({ isActive }) =>
+                isActive ? `${styles.navLink} ${styles.navLinkActive}` : styles.navLink
+              }
+            >
+              <Bot size={16} />
+              {t("app.nav.agents")}
+            </NavLink>
+          </nav>
+        ) : null}
         <div className={styles.headerActions}>
-          {session.data ? (
-            <nav aria-label={t("app.nav.label")}>
-              <Link to="/settings/agents" className={styles.navLink}>
-                {t("app.nav.agents")}
-              </Link>
-            </nav>
-          ) : null}
-          <SignOutButton />
           <ThemeToggle />
+          <SignOutButton />
         </div>
       </header>
       <main id="main" ref={mainRef} tabIndex={-1} className={styles.main}>
