@@ -78,11 +78,13 @@ LOG="$(mktemp "${TMPDIR:-/tmp}/shepherd-demo-log.XXXXXX")"
 echo "demo: building server..."
 (cd "$ROOT/core" && cargo build -q -p shepherd-server)
 
+# --dev admits the Vite dev origin, so sign-in through node --run dev works.
 "$ROOT/core/target/debug/shepherd-server" \
   --data-dir "$DATA_DIR" \
   serve \
   --port "$PORT" \
   --ui-dir "$ROOT/ui/dist" \
+  --dev \
   >"$LOG" 2>&1 &
 SERVER_PID=$!
 
@@ -99,9 +101,14 @@ done
 
 OWNER_TOKEN="$(cat "$DATA_DIR/owner-token")"
 
-projects="$(curl -fsS -H "Authorization: Bearer $OWNER_TOKEN" "$BASE/api/v1/projects")"
-if [[ "$projects" == *"Payments platform"* ]]; then
+# The seed archives "Legacy billing" last, so only a complete workspace lists it as archived.
+active="$(curl -fsS -H "Authorization: Bearer $OWNER_TOKEN" "$BASE/api/v1/projects")"
+all="$(curl -fsS -H "Authorization: Bearer $OWNER_TOKEN" "$BASE/api/v1/projects?include_archived=true")"
+if [[ "$all" == *'"Legacy billing"'* && "$active" != *'"Legacy billing"'* ]]; then
   echo "demo: workspace in $DATA_DIR already seeded, skipping seed"
+elif [[ "$all" == *'"Payments platform"'* ]]; then
+  echo "demo: the workspace in $DATA_DIR is incomplete (an earlier seed failed); remove it or set DEMO_DATA_DIR to a new directory" >&2
+  exit 1
 else
   if ! BASE="$BASE" OWNER_TOKEN="$OWNER_TOKEN" node "$ROOT/scripts/demo/seed.ts"; then
     log_tail

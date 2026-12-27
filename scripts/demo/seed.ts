@@ -120,11 +120,13 @@ async function main() {
   console.log(`seeded project "Internal tools" (${small.id})`);
 
   const old = (await api("POST", "/api/v1/projects", { name: "Legacy billing", description: "Replaced by the payments platform." }))!;
+
+  // An active claim that outlives the screenshots. t10 has no prerequisite, so it is eligible.
+  await api("POST", `${P(p)}/tasks/${t10.id}/claims`, { phase: "execute", ttl_seconds: 900 }, { token: executor, ifMatch: await rev(p, t10.id) });
+
+  // Last: scripts/demo.sh treats an archived "Legacy billing" as a complete workspace.
   await api("POST", `${P(old.id)}/archive`, { reason: "Replaced." }, { ifMatch: old.revision });
   console.log(`seeded project "Legacy billing" (${old.id})`);
-
-  // Last: an active claim that outlives the screenshots. t10 has no prerequisite, so it is eligible.
-  await api("POST", `${P(p)}/tasks/${t10.id}/claims`, { phase: "execute", ttl_seconds: 900 }, { token: executor, ifMatch: await rev(p, t10.id) });
 }
 
 main().catch((e: unknown) => {

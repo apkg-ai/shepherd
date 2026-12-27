@@ -78,7 +78,10 @@ export function routes(ids: DemoIds): Route[] {
     { name: "29-epic-edit", path: `${p}/epics/${ids.epic}/edit` },
     { name: "30-task-new", path: `${p}/epics/${ids.epic}/tasks/new` },
     { name: "31-task-edit", path: `${task("workPending")}/edit` },
-    { name: "32-document-new", path: `${p}/documents/new` },
+    {
+      name: "32-document-new",
+      path: `${p}/documents/new?owner_kind=project&owner_id=${ids.project}`,
+    },
     { name: "33-document-edit", path: `${p}/documents/${ids.brief}/edit` },
     { name: "34-knowledge", path: `${p}/knowledge` },
     { name: "35-document", path: `${p}/documents/${ids.brief}` },
