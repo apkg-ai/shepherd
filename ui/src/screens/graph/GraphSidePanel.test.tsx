@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { GraphNodesItem } from "../../api/generated/model/graphNodesItem";
 import { makeGraphNode, makeTask } from "../../test/fixtures";
-import { server } from "../../test/msw";
+import { agentListHandler, server, sessionHandler } from "../../test/msw";
 import { GraphSidePanel } from "./GraphSidePanel";
 
 interface GraphSidePanelProps {
@@ -17,6 +17,8 @@ interface GraphSidePanelProps {
 }
 
 function renderPanel(props: GraphSidePanelProps) {
+  // EligibilityPanel labels actors, so the session and agent lists must answer.
+  server.use(sessionHandler(), agentListHandler());
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -113,5 +115,25 @@ describe("GraphSidePanel", () => {
     renderPanel({ node, level: "epic", projectId, onClose: vi.fn() });
 
     expect(screen.getByRole("region", { name: "Eligibility" })).toBeInTheDocument();
+  });
+
+  it("words an epic node's eligibility as an epic's, not a task's", () => {
+    const node = makeGraphNode({
+      title: "Eligible epic",
+      eligibility: {
+        can_plan: true,
+        can_execute: false,
+        can_review: false,
+        reasons: [],
+        allowed_actions: [],
+      },
+    });
+    renderPanel({ node, level: "epic", projectId, onClose: vi.fn() });
+
+    const region = screen.getByRole("region", { name: "Eligibility" });
+    expect(region).toHaveTextContent(
+      "Open for planning: execution waits for the epic prerequisites below.",
+    );
+    expect(region).not.toHaveTextContent("Planning can be claimed now.");
   });
 });

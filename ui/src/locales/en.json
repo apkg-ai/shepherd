@@ -121,15 +121,26 @@
     }
   },
   "eligibility": {
+    "epic": {
+      "canExecute": "Open for work: this epic's prerequisites are done.",
+      "canPlan": "Open for planning: execution waits for the epic prerequisites below.",
+      "none": "No new work can start in this epic right now."
+    },
     "panel": {
       "title": "Eligibility",
-      "canPlan": "Can plan",
-      "canExecute": "Can execute",
-      "canReview": "Can review",
-      "blocked": "Blocked",
-      "noReasons": "No blockers",
-      "no": "No",
-      "yes": "Yes"
+      "blocked": "Blocked"
+    },
+    "phase": {
+      "plan": "planning",
+      "execute": "execution",
+      "review": "review"
+    },
+    "task": {
+      "claimed": "Claimed by {{actor}} for {{phase}} until {{time}}.",
+      "canPlan": "Planning can be claimed now.",
+      "canExecute": "Execution can be claimed now.",
+      "canReview": "A review decision can be made now.",
+      "none": "Nothing can be claimed right now."
     }
   },
   "epic": {
@@ -289,6 +300,8 @@
     "detail": {
       "edit": "Edit",
       "metadata": "Task metadata",
+      "nextStep": "Next step",
+      "details": "Details",
       "planReview": "Plan review",
       "planningRequired": "Planning required",
       "planningRequiredNo": "No",
@@ -593,6 +606,8 @@
       "revisions": "Revision {{from}} → revision {{to}}"
     },
     "detail": {
+      "decision": "Decision",
+      "details": "Details",
       "openRevision": "Open revision {{number}}",
       "noSummary": "No report summary was recorded for this submission.",
       "report": "Report",

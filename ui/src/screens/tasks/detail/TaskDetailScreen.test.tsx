@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
   sessionHandler,
@@ -8,6 +9,8 @@ import {
   taskTypeListHandler,
   server,
   documentListHandler,
+  agentListHandler,
+  claimListHandler,
 } from "../../../test/msw";
 import {
   makeProject,
@@ -16,8 +19,11 @@ import {
   makeTask,
   makeTaskType,
   makeDocument,
+  makeActor,
+  makeClaim,
 } from "../../../test/fixtures";
 import { renderRoute } from "../../../test/test-utils";
+import type { Claim } from "../../../api/generated/model/claim";
 
 const project = makeProject({ id: "p1", name: "Space Game" });
 const goal = makeGoal({ id: "g1", project_id: "p1", title: "Combat" });
@@ -56,6 +62,8 @@ const task = makeTask({
 
 const baseHandlers = [
   sessionHandler(),
+  agentListHandler([]),
+  claimListHandler([]),
   projectHandler(project),
   http.get("/api/v1/projects/:projectId/goals/g1", () => HttpResponse.json(goal)),
   http.get("/api/v1/projects/:projectId/epics/e1", () => HttpResponse.json(epic)),
@@ -81,6 +89,7 @@ describe("TaskDetailScreen", () => {
     renderRoute("/projects/p1/tasks/t1", { handlers: baseHandlers });
 
     const metadata = await screen.findByRole("region", { name: "Task metadata" });
+    expect(within(metadata).getByRole("heading", { name: "Details" })).toBeInTheDocument();
     // The registry label replaces the raw type key once task types load.
     await waitFor(() => expect(metadata).toHaveTextContent("Code"));
     expect(metadata).toHaveTextContent("Yes");
@@ -96,6 +105,77 @@ describe("TaskDetailScreen", () => {
       "href",
       "/projects/p1/tasks/t2",
     );
+  });
+
+  it("names who holds the active claim in the eligibility region", async () => {
+    const builder = makeActor({ id: "a1", kind: "agent", label: "builder" });
+    const other = makeActor({ id: "a2", kind: "agent", label: "other" });
+    const claim = makeClaim({ id: "c1", task_id: "t1", actor_id: "a1", phase: "execute" });
+    // Listed first on purpose: only the task_id filter keeps it out of this task's headline.
+    const elsewhere = makeClaim({ id: "c2", task_id: "t2", actor_id: "a2", phase: "plan" });
+    renderRoute("/projects/p1/tasks/t1", {
+      handlers: [
+        claimListHandler([elsewhere, claim]),
+        agentListHandler([builder, other]),
+        ...baseHandlers,
+      ],
+    });
+
+    const region = await screen.findByRole("region", { name: "Eligibility" });
+    await waitFor(() =>
+      expect(region).toHaveTextContent("Claimed by builder (agent) for execution until"),
+    );
+    expect(region).not.toHaveTextContent("other (agent)");
+    expect(region).not.toHaveTextContent("Execution can be claimed now.");
+  });
+
+  it("puts the eligibility region and the actions in the Next step section", async () => {
+    renderRoute("/projects/p1/tasks/t1", { handlers: baseHandlers });
+
+    const heading = await screen.findByRole("heading", { name: "Next step" });
+    const section = heading.closest("section")!;
+    expect(within(section).getByRole("region", { name: "Eligibility" })).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Claim execution" })).toBeInTheDocument();
+  });
+
+  function claimHandler(onClaim: (claim: Claim) => void = () => {}) {
+    return http.post("/api/v1/projects/p1/tasks/t1/claims", () => {
+      const claim = makeClaim({ id: "c1", task_id: "t1", phase: "execute" });
+      onClaim(claim);
+      return HttpResponse.json(
+        { claim, lease_token: "lease-token-1", context: {} },
+        { status: 201 },
+      );
+    });
+  }
+
+  it("shows the lease line instead of eligibility when this browser holds the claim", async () => {
+    const user = userEvent.setup();
+    const claims: Claim[] = [];
+    renderRoute("/projects/p1/tasks/t1", {
+      handlers: [
+        claimHandler((claim) => claims.push(claim)),
+        claimListHandler(claims),
+        ...baseHandlers,
+      ],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Claim execution" }));
+
+    expect(await screen.findByText(/You hold the execution claim until/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Eligibility" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("keeps eligibility beside a held lease that is no longer the task's active claim", async () => {
+    const user = userEvent.setup();
+    renderRoute("/projects/p1/tasks/t1", { handlers: [claimHandler(), ...baseHandlers] });
+
+    await user.click(await screen.findByRole("button", { name: "Claim execution" }));
+
+    expect(await screen.findByText(/You hold the execution claim until/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Eligibility" })).toBeInTheDocument();
   });
 
   it("shows edit link", async () => {

@@ -1,7 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import type { Claim } from "../api/generated/model/claim";
 import type { Eligibility } from "../api/generated/model/eligibility";
 import type { GateReason } from "../api/generated/model/gateReason";
+import { useActorLabels } from "../lib/actors";
+import { formatDateTime } from "../lib/format";
 import styles from "./EligibilityPanel.module.css";
 
 /** Gate reason codes that reference an epic. */
@@ -42,22 +45,46 @@ interface EligibilityPanelProps {
   projectId: string;
   /** The entity this panel describes; reasons pointing back at it are not linked. */
   subjectId?: string;
+  kind: "task" | "epic";
+  /** The active claim, tasks only: the headline names who holds it. */
+  claim?: Claim;
+  /** Inside a side-panel card: no box of its own and no visible heading. */
+  bare?: boolean;
 }
 
-export function EligibilityPanel({ eligibility, projectId, subjectId }: EligibilityPanelProps) {
+export function EligibilityPanel({
+  eligibility,
+  projectId,
+  subjectId,
+  kind,
+  claim,
+  bare = false,
+}: EligibilityPanelProps) {
   const { t } = useTranslation();
+  const actorLabel = useActorLabels();
+
+  const headline = claim
+    ? t("eligibility.task.claimed", {
+        actor: actorLabel(claim.actor_id),
+        phase: t(`eligibility.phase.${claim.phase}`),
+        time: formatDateTime(claim.expires_at),
+      })
+    : kind === "task"
+      ? taskHeadline(eligibility, t)
+      : epicHeadline(eligibility, t);
+
+  // The headline already names the claim, so its reason would repeat it.
+  const reasons = claim
+    ? eligibility.reasons.filter((reason) => reason.code !== "claimed")
+    : eligibility.reasons;
 
   return (
-    <section className={styles.panel} aria-label={t("eligibility.panel.title")}>
-      <h3 className={styles.title}>{t("eligibility.panel.title")}</h3>
-      <div className={styles.flags}>
-        <Flag active={eligibility.can_plan} label={t("eligibility.panel.canPlan")} />
-        <Flag active={eligibility.can_execute} label={t("eligibility.panel.canExecute")} />
-        <Flag active={eligibility.can_review} label={t("eligibility.panel.canReview")} />
-      </div>
-      {eligibility.reasons.length > 0 ? (
+    <section className={bare ? undefined : styles.panel} aria-label={t("eligibility.panel.title")}>
+      {bare ? null : <h3 className={styles.title}>{t("eligibility.panel.title")}</h3>}
+      <p className={styles.headline}>{headline}</p>
+      {reasons.length > 0 ? (
         <ul className={styles.reasons} aria-label={t("eligibility.panel.blocked")}>
-          {eligibility.reasons.map((reason, i) => {
+          {reasons.map((reason, i) => {
             const link = resourceLink(projectId, reason, subjectId);
             return (
               <li key={`${reason.code}-${reason.resource_id}-${i}`} className={styles.reason}>
@@ -72,19 +99,22 @@ export function EligibilityPanel({ eligibility, projectId, subjectId }: Eligibil
             );
           })}
         </ul>
-      ) : (
-        <p className={styles.noReasons}>{t("eligibility.panel.noReasons")}</p>
-      )}
+      ) : null}
     </section>
   );
 }
 
-function Flag({ active, label }: { active: boolean; label: string }) {
-  const { t } = useTranslation();
-  return (
-    <span className={styles.flag} data-active={active}>
-      <span className={styles.flagDot} aria-hidden="true" />
-      {label}: {active ? t("eligibility.panel.yes") : t("eligibility.panel.no")}
-    </span>
-  );
+function taskHeadline(eligibility: Eligibility, t: (key: string) => string): string {
+  const sentences: string[] = [];
+  if (eligibility.can_plan) sentences.push(t("eligibility.task.canPlan"));
+  if (eligibility.can_execute) sentences.push(t("eligibility.task.canExecute"));
+  if (eligibility.can_review) sentences.push(t("eligibility.task.canReview"));
+  if (sentences.length === 0) sentences.push(t("eligibility.task.none"));
+  return sentences.join(" ");
+}
+
+function epicHeadline(eligibility: Eligibility, t: (key: string) => string): string {
+  if (eligibility.can_execute) return t("eligibility.epic.canExecute");
+  if (eligibility.can_plan) return t("eligibility.epic.canPlan");
+  return t("eligibility.epic.none");
 }

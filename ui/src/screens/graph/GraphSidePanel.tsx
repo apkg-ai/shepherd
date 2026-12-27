@@ -76,6 +76,7 @@ export const GraphSidePanel = forwardRef<HTMLElement, GraphSidePanelProps>(funct
         </div>
         {node.counts.total > 0 && <ProgressCounts counts={node.counts} />}
         <EligibilityPanel
+          kind={level}
           eligibility={node.eligibility}
           projectId={projectId}
           subjectId={node.id}

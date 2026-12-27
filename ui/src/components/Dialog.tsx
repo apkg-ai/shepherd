@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import styles from "./Dialog.module.css";
 
@@ -54,6 +55,8 @@ function restoreFocus(opener: HTMLElement | null) {
 }
 
 // Overlay + role="dialog" instead of <dialog>: jsdom has no showModal().
+// Portalled to document.body: a sticky ancestor would trap the fixed overlay in its stacking context.
+// Outside <main> a <header> would become a second banner landmark, so the title row is a <div>.
 export function Dialog({ open, title, onClose, busy = false, children }: DialogProps) {
   const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -114,7 +117,7 @@ export function Dialog({ open, title, onClose, busy = false, children }: DialogP
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div className={styles.overlay}>
       <div
         ref={panelRef}
@@ -125,7 +128,7 @@ export function Dialog({ open, title, onClose, busy = false, children }: DialogP
         tabIndex={-1}
         className={styles.panel}
       >
-        <header className={styles.header}>
+        <div className={styles.header}>
           <h2 className={styles.title}>{title}</h2>
           {onClose ? (
             <button
@@ -138,9 +141,10 @@ export function Dialog({ open, title, onClose, busy = false, children }: DialogP
               ×
             </button>
           ) : null}
-        </header>
+        </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

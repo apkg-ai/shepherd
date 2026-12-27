@@ -90,7 +90,9 @@ export function EpicDetailScreen() {
         </div>
       </PageHeader>
 
-      <EligibilityPanel eligibility={epic.data.eligibility} projectId={projectId!} />
+      <div className={styles.eligibility}>
+        <EligibilityPanel kind="epic" eligibility={epic.data.eligibility} projectId={projectId!} />
+      </div>
 
       {graphQuery.isSuccess && graphQuery.data.nodes.length === 0 ? (
         <EmptyState title={t("epic.detail.emptyTasksTitle")} icon={<ClipboardList />}>

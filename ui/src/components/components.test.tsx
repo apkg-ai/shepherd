@@ -49,6 +49,17 @@ describe("Dialog", () => {
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it("portals the overlay to document.body, outside the render container", () => {
+    const { container } = render(
+      <Dialog open title="Visible" onClose={() => {}}>
+        <p>content</p>
+      </Dialog>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Visible" });
+    expect(container).not.toContainElement(dialog);
+    expect(document.body).toContainElement(dialog);
+  });
 });
 
 describe("ConfirmDialog", () => {

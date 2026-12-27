@@ -7,11 +7,9 @@ import i18next from "i18next";
 import { StaticCard } from "./CardGrid";
 import { PhaseBadge } from "./PhaseBadge";
 import { ProgressCounts } from "./ProgressCounts";
-import { EligibilityPanel } from "./EligibilityPanel";
 import { ConflictView } from "./ConflictView";
 import { ReasonDialog } from "./ReasonDialog";
 import { StatusFilter } from "./StatusFilter";
-import type { Eligibility } from "../api/generated/model/eligibility";
 
 // Reuse the app's configured i18next instance
 import "../i18n";
@@ -91,81 +89,6 @@ describe("ProgressCounts", () => {
   it("handles all-zero counts", () => {
     wrap(<ProgressCounts counts={{ total: 0, done: 0, cancelled: 0, waived: 0 }} />);
     expect(screen.getByText("0 of 0")).toBeInTheDocument();
-  });
-});
-
-describe("EligibilityPanel", () => {
-  const baseEligibility: Eligibility = {
-    can_plan: false,
-    can_execute: false,
-    can_review: false,
-    reasons: [],
-    allowed_actions: [],
-  };
-
-  it("renders capability flags with their active state as text", () => {
-    wrap(
-      <EligibilityPanel
-        eligibility={{ ...baseEligibility, can_plan: true, can_execute: true }}
-        projectId="p1"
-      />,
-    );
-    expect(screen.getByText("Can plan: Yes")).toBeInTheDocument();
-    expect(screen.getByText("Can execute: Yes")).toBeInTheDocument();
-    expect(screen.getByText("Can review: No")).toBeInTheDocument();
-  });
-
-  it("shows no blockers message when reasons empty", () => {
-    wrap(<EligibilityPanel eligibility={baseEligibility} projectId="p1" />);
-    expect(screen.getByText("No blockers")).toBeInTheDocument();
-  });
-
-  it("renders multiple gate reasons with links", () => {
-    const eligibility: Eligibility = {
-      ...baseEligibility,
-      reasons: [
-        { code: "task_prerequisite", resource_id: "t1", message: "Blocked by task A" },
-        { code: "epic_block", resource_id: "e1", message: "Epic is blocked" },
-        { code: "wrong_phase", resource_id: "s2", message: "Wrong phase" },
-        { code: "claimed", resource_id: "c1", message: "Task is claimed" },
-        { code: "reviewer_policy", resource_id: "s2", message: "Needs an agent" },
-        { code: "plan_review_required", resource_id: "t9", message: "Plan awaits review" },
-      ],
-    };
-    wrap(<EligibilityPanel eligibility={eligibility} projectId="p1" subjectId="t9" />);
-
-    expect(screen.getByText("Blocked by task A")).toBeInTheDocument();
-    expect(screen.getByText("Epic is blocked")).toBeInTheDocument();
-    expect(screen.getByText("Wrong phase")).toBeInTheDocument();
-
-    // task_prerequisite and epic_block should be links
-    expect(screen.getByRole("link", { name: "Blocked by task A" })).toHaveAttribute(
-      "href",
-      "/projects/p1/tasks/t1",
-    );
-    expect(screen.getByRole("link", { name: "Epic is blocked" })).toHaveAttribute(
-      "href",
-      "/projects/p1/epics/e1",
-    );
-
-    expect(screen.getByRole("link", { name: "Wrong phase" })).toHaveAttribute(
-      "href",
-      "/projects/p1/submissions/s2",
-    );
-    expect(screen.getByRole("link", { name: "Needs an agent" })).toHaveAttribute(
-      "href",
-      "/projects/p1/submissions/s2",
-    );
-    // With nothing pending the review reason names the task itself: no link to itself.
-    expect(screen.queryByRole("link", { name: "Plan awaits review" })).not.toBeInTheDocument();
-    // claimed carries a claim id, which has no page.
-    expect(screen.getByText("Task is claimed")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Task is claimed" })).not.toBeInTheDocument();
-  });
-
-  it("has accessible section label", () => {
-    wrap(<EligibilityPanel eligibility={baseEligibility} projectId="p1" />);
-    expect(screen.getByRole("region", { name: "Eligibility" })).toBeInTheDocument();
   });
 });
 

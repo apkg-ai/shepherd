@@ -41,6 +41,7 @@
 
   /* Layout widths */
   --width-sidebar: 232px;
+  --width-aside: 320px;
   --width-form: 880px;
   --width-prose: 80ch;
 

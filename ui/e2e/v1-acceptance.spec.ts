@@ -155,15 +155,15 @@ for (const width of [1280, 320]) {
     await expect(header).toContainText("0 of 4");
     const downstream = await open(`/#/projects/${p}/tasks/${targeting}`);
     await expect(downstream.getByText("Planning", { exact: true })).toBeVisible();
-    await expect(eligibility(downstream)).toContainText("Can plan: Yes");
-    await expect(eligibility(downstream)).toContainText("Can execute: No");
+    await expect(eligibility(downstream)).toContainText("Planning can be claimed now.");
+    await expect(eligibility(downstream)).not.toContainText("Execution can be claimed now.");
 
     // A plan is prepared and independently approved while its epic still waits.
     await planEarly(p, targeting, planner.token);
     await expect(downstream.getByText("Plan review", { exact: true })).toBeVisible();
     await approvePlan(p, targeting, reviewer.token);
     await expect(downstream.getByText("Execution", { exact: true })).toBeVisible();
-    await expect(eligibility(downstream)).toContainText("Can execute: No");
+    await expect(eligibility(downstream)).toContainText("Nothing can be claimed right now.");
     await expect(eligibility(downstream).getByRole("list")).toBeVisible();
 
     // The upstream epic finishes; its human-reviewed task is approved by keyboard.
@@ -173,8 +173,8 @@ for (const width of [1280, 320]) {
     await approveByKeyboard(review, p, game.task("Code combat foundation"));
 
     await expect(header).toContainText("1 of 4");
-    await expect(eligibility(downstream)).toContainText("Can execute: Yes");
-    await expect(eligibility(downstream)).toContainText("No blockers");
+    await expect(eligibility(downstream)).toContainText("Execution can be claimed now.");
+    await expect(eligibility(downstream).getByRole("list", { name: "Blocked" })).toHaveCount(0);
 
     // The unlocked task runs on the approved plan and its result is reviewed.
     await agentSubmitsWork(p, targeting, executor.token);

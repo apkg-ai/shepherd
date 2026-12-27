@@ -12,6 +12,7 @@ import {
   epicGraphHandler,
   pagedListHandler,
   documentListHandler,
+  agentListHandler,
 } from "../../test/msw";
 import {
   makeProject,
@@ -47,6 +48,7 @@ function graphOf(tasks: { id: string; title: string }[]) {
 
 const baseHandlers = [
   sessionHandler(),
+  agentListHandler([]),
   projectHandler(project),
   goalHandler(goal),
   epicHandler(epic),
@@ -172,7 +174,9 @@ describe("EpicDetailScreen", () => {
     });
 
     expect(await screen.findByText("Eligibility")).toBeInTheDocument();
-    expect(screen.getByText("Can plan: Yes")).toBeInTheDocument();
+    expect(
+      screen.getByText("Open for planning: execution waits for the epic prerequisites below."),
+    ).toBeInTheDocument();
     expect(screen.getByText("Prerequisite epic not complete")).toBeInTheDocument();
   });
 
