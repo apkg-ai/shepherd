@@ -37,3 +37,11 @@ Never edit generated files — after changing the spec, run `node --run generate
 Screen-level integration tests render real routes against MSW: generated handlers serve spec-shaped background noise, and each test seeds the responses it asserts on (`server.use(...)` — handlers registered first win). Coverage gate: ≥95% lines on `ui/src` (`scripts/coverage-report.ts`).
 
 Playwright (`e2e/`) runs against the real Rust server serving `dist/`: shell and theme, hierarchy navigation and forms, graphs and dependency edges, the claim lease lifecycle, and an axe WCAG-AA audit of every route in both themes. `SHEPHERD_PERF=1 scripts/playwright-e2e.sh e2e/graph-scale.spec.ts` measures the maximum graph (2,000 nodes, 4,000 dependencies); it is skipped otherwise. `scripts/performance-v1.sh` runs the same measurement against a loaded release daemon and keeps the runs.
+
+## Demo workspace and screenshots
+
+`scripts/demo.sh` (repo root) builds the debug server, starts it on `127.0.0.1:7437` — the port `node --run dev` proxies to — with a fresh data directory, seeds a demo workspace (three projects, three agents, tasks in every state, one active claim) and prints the URL and the owner token: sign in with that token on the served UI, or run `node --run dev` in `ui/` against the same daemon. It refuses to start without `ui/dist` (run `node --run build` in `ui/` first). Ctrl-C stops the daemon and removes the temporary data directory.
+
+Set `DEMO_DATA_DIR` to keep a workspace between runs (seeding is skipped when "Payments platform" already exists) and `DEMO_PORT` to change the port. If something already answers on the port the script exits 1: stop that daemon to use `node --run dev` (its proxy is fixed at 127.0.0.1:7437), or set `DEMO_PORT` for `--screenshots` and direct API use.
+
+`scripts/demo.sh --screenshots DIR` also runs `ui/scripts/screenshots.ts`, which signs in per browser context, finds the demo data over the API and shoots every route at 1440×900 — the overview, Tasks page, a task, the review queue and History also at 1920×1080 and 320×800, one task in dark mode — into `DIR` as `NN-name-WIDTH.png`. It exits 1 when a route shows an error alert, logs a console error, overflows horizontally, or a wait gives up. The Test (E2E) job runs the same command on every PR and uploads the shots as the `ui-screenshots` artifact.

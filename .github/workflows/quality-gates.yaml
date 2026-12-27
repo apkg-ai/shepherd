@@ -707,3 +707,15 @@ jobs:
           name: playwright-traces
           path: ui/e2e-artifacts/test-results
           retention-days: 7
+
+      - name: Demo screenshots
+        if: ${{ !cancelled() }}
+        run: scripts/demo.sh --screenshots ui/e2e-artifacts/screenshots
+
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-screenshots
+          path: ui/e2e-artifacts/screenshots
+          retention-days: 7
