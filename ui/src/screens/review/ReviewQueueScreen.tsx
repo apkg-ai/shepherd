@@ -1,45 +1,40 @@
-import { useParams, useSearchParams } from "react-router";
+import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useGetProject } from "../../api/generated/projects/projects";
 import { Breadcrumbs } from "../../components/Breadcrumbs";
-import { FormField } from "../../components/FormField";
-import inputStyles from "../../components/Input.module.css";
+import { FilterBar } from "../../components/FilterBar";
 import { PageHeader } from "../../components/PageHeader";
+import { Segmented } from "../../components/Segmented";
 import { Tabs } from "../../components/Tabs";
 import { ErrorState, LoadingState } from "../../components/states";
-import { PendingSubmissions, type PolicyFilter } from "./PendingSubmissions";
-import { Proposals } from "./Proposals";
+import { useSearchParam } from "../../lib/useSearchParam";
+import { ReviewTable } from "./ReviewTable";
+import { useReviewQueue, type PolicyFilter, type QueueTab } from "./useReviewQueue";
 import styles from "./ReviewQueueScreen.module.css";
 
-const TABS = ["proposals", "plans", "work"] as const;
-type Tab = (typeof TABS)[number];
+const TABS: readonly QueueTab[] = ["proposals", "plans", "work"];
 const POLICIES: readonly PolicyFilter[] = ["human", "agent", "all"];
-
-const isTab = (value: string | null): value is Tab => TABS.includes(value as Tab);
-const isPolicy = (value: string | null): value is PolicyFilter =>
-  POLICIES.includes(value as PolicyFilter);
 
 export function ReviewQueueScreen() {
   const { t } = useTranslation();
   const { projectId } = useParams<{ projectId: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
   const project = useGetProject(projectId!);
-  const tabParam = searchParams.get("tab");
-  const policyParam = searchParams.get("policy");
-  const tab: Tab = isTab(tabParam) ? tabParam : "proposals";
-  const policy: PolicyFilter = isPolicy(policyParam) ? policyParam : "human";
-
-  const update = (next: { tab?: Tab; policy?: PolicyFilter }) => {
-    const params = new URLSearchParams(searchParams);
-    if (next.tab) params.set("tab", next.tab);
-    if (next.policy) params.set("policy", next.policy);
-    setSearchParams(params, { replace: true });
-  };
+  const [policy, setPolicy] = useSearchParam<PolicyFilter>("policy", POLICIES, "human");
+  const [tab, setTab] = useSearchParam<QueueTab>("tab", TABS, "proposals");
+  const queue = useReviewQueue(projectId!, policy);
 
   if (project.isPending) return <LoadingState />;
   if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   }
+
+  const ready = queue.status === "ready";
+  const empty =
+    tab === "proposals"
+      ? policy === "agent"
+        ? t("review.queue.proposalsForYou")
+        : t("review.queue.noProposals")
+      : t("review.queue.empty");
 
   return (
     <>
@@ -51,44 +46,48 @@ export function ReviewQueueScreen() {
         ]}
       />
       <PageHeader title={t("review.queue.title")} description={t("review.queue.description")} />
-      <div className={styles.body}>
-        <Tabs
-          label={t("review.queue.tabs")}
-          items={TABS.map((key) => ({ key, label: t(`review.tab.${key}`) }))}
-          selected={tab}
-          onSelect={(key) => update({ tab: key })}
-        >
-          {tab === "proposals" ? (
-            <Proposals projectId={projectId!} />
-          ) : (
+      <FilterBar>
+        <Segmented
+          label={t("review.queue.waitingFor")}
+          showLabel
+          options={POLICIES.map((value) => ({
+            value,
+            label: t(`review.filter.${value}`),
+            count: ready ? queue.counts[value] : undefined,
+          }))}
+          value={policy}
+          onChange={setPolicy}
+        />
+      </FilterBar>
+      <Tabs
+        label={t("review.queue.tabs")}
+        items={TABS.map((key) => ({
+          key,
+          label: ready ? (
             <>
-              <div className={styles.filter}>
-                <FormField label={t("review.queue.policyFilter")}>
-                  {(props) => (
-                    <select
-                      {...props}
-                      className={inputStyles.select}
-                      value={policy}
-                      onChange={(event) => update({ policy: event.target.value as PolicyFilter })}
-                    >
-                      {POLICIES.map((value) => (
-                        <option key={value} value={value}>
-                          {t(`review.filter.${value}`)}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </FormField>
-              </div>
-              <PendingSubmissions
-                projectId={projectId!}
-                kind={tab === "plans" ? "plan" : "work"}
-                policy={policy}
-              />
+              {t(`review.tab.${key}`)}{" "}
+              <span className={styles.tabCount}>{queue.tabs[key].length}</span>
             </>
-          )}
-        </Tabs>
-      </div>
+          ) : (
+            t(`review.tab.${key}`)
+          ),
+        }))}
+        selected={tab}
+        onSelect={setTab}
+      >
+        {queue.status === "pending" ? (
+          <LoadingState />
+        ) : queue.status === "error" ? (
+          <ErrorState error={queue.error} onRetry={queue.retry} />
+        ) : (
+          <ReviewTable
+            projectId={projectId!}
+            rows={queue.tabs[tab]}
+            empty={empty}
+            capped={tab !== "proposals" && queue.capped}
+          />
+        )}
+      </Tabs>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
-import { seedTask } from "./helpers/seed";
+import { post } from "./helpers/api";
+import { agentSubmitsWork, createAgent, seedTask } from "./helpers/seed";
 
 test.describe("app shell", () => {
   test("home renders the project list after login", async ({ page }) => {
@@ -63,6 +64,43 @@ test.describe("project shell", () => {
 
     await expect(page.getByRole("heading", { name: "Shell Narrow" })).toBeVisible();
     await expect(page.getByTestId("graph-canvas")).toBeVisible();
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth).toBeLessThanOrEqual(320);
+  });
+
+  test("knowledge and the review queue fit a 320 px window", async ({ page }) => {
+    const { projectId, task } = await seedTask("Shell Narrow Pages", {
+      planning_required: false,
+      work_review: "human",
+    });
+    const agent = await createAgent("shell narrow producer");
+    await agentSubmitsWork(projectId, task.id, agent.token);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await login(page);
+
+    await page.goto(`/#/projects/${projectId}/knowledge`);
+    await expect(page.getByRole("heading", { name: "Knowledge" })).toBeVisible();
+    let scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth).toBeLessThanOrEqual(320);
+
+    await page.goto(`/#/projects/${projectId}/review?tab=work`);
+    await expect(page.getByRole("heading", { name: "Review" })).toBeVisible();
+    await expect(
+      page.getByRole("tabpanel").getByRole("link", { name: /Shell Narrow Pages task/ }),
+    ).toBeVisible();
+    scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth).toBeLessThanOrEqual(320);
+  });
+
+  test("a long unbroken goal title wraps in the overview list at 320 px", async ({ page }) => {
+    const { projectId } = await seedTask("Shell Long Title");
+    await post(`/api/v1/projects/${projectId}/goals`, { title: "W".repeat(30) });
+    await page.setViewportSize({ width: 320, height: 800 });
+    await login(page);
+    await page.goto(`/#/projects/${projectId}`);
+
+    await page.getByRole("button", { name: "List view" }).click();
+    await expect(page.getByRole("link", { name: "W".repeat(30) })).toBeVisible();
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(320);
   });

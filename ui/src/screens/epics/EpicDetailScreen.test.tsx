@@ -442,4 +442,31 @@ describe("EpicDetailScreen", () => {
       "/projects/p1/documents/new?owner_kind=epic&owner_id=e1",
     );
   });
+
+  it("carries the status filter in the URL", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      makeTask({ id: "t1", project_id: "p1", epic_id: "e1", title: "Active task", status: "open" }),
+      makeTask({ id: "t2", project_id: "p1", epic_id: "e1", title: "Done task", status: "done" }),
+    ];
+    const { router } = renderRoute("/projects/p1/epics/e1?status=all", {
+      handlers: [
+        sessionHandler(),
+        projectHandler(project),
+        goalHandler(goal),
+        epicHandler(epic),
+        taskListHandler(tasks),
+        epicGraphHandler(graphOf(tasks)),
+      ],
+    });
+
+    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    expect(await screen.findByRole("button", { name: /^All/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Done/ }));
+    expect(router.state.location.search).toBe("?status=done");
+  });
 });

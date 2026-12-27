@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense } from "react";
 import { Layers } from "lucide-react";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -12,10 +12,11 @@ import { LinkButton } from "../../components/LinkButton";
 import { PageHeader } from "../../components/PageHeader";
 import { ProgressCounts } from "../../components/ProgressCounts";
 import { StatusBadge } from "../../components/StatusBadge";
-import type { FilterValue } from "../../components/StatusFilter";
+import { STATUS_FILTERS } from "../../components/StatusFilter";
 import { EmptyState, ErrorState, LoadingState } from "../../components/states";
 import { cursorPaging, loadedItems } from "../../lib/paging";
 import { isClosed } from "../../lib/status";
+import { useSearchParam } from "../../lib/useSearchParam";
 import styles from "./GoalDetailScreen.module.css";
 
 // Lazy so the React Flow + dagre stack loads only when a graph actually renders.
@@ -31,7 +32,7 @@ export function GoalDetailScreen() {
   const epics = useListEpicsInfinite(projectId!, { goal_id: goalId! }, { query: cursorPaging });
   // The graph includes archived epics, which the default list omits.
   const graphQuery = useGetGoalGraph(projectId!, goalId!);
-  const [filter, setFilter] = useState<FilterValue>("active");
+  const [filter, setFilter] = useSearchParam("status", STATUS_FILTERS, "active");
 
   if (project.isPending || goal.isPending || epics.isPending) {
     return <LoadingState />;

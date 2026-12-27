@@ -167,4 +167,32 @@ describe("GoalDetailScreen", () => {
     expect(await screen.findByText("Server Error")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
+
+  it("carries the status filter in the URL", async () => {
+    const user = userEvent.setup();
+    const epics = [
+      makeEpic({ id: "e1", project_id: "p1", goal_id: "g1", title: "Damage model" }),
+      makeEpic({ id: "e2", project_id: "p1", goal_id: "g1", title: "Targeting", status: "done" }),
+    ];
+    const { router } = renderRoute("/projects/p1/goals/g1?status=all", {
+      handlers: [
+        goalGraphHandler(
+          makeGraph({
+            nodes: epics.map((epic) => makeGraphNode({ id: epic.id, title: epic.title })),
+          }),
+        ),
+        ...baseHandlers,
+        epicListHandler(epics),
+      ],
+    });
+
+    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    expect(await screen.findByRole("button", { name: /^All/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Done/ }));
+    expect(router.state.location.search).toBe("?status=done");
+  });
 });

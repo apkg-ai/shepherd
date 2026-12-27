@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense } from "react";
 import { ClipboardList } from "lucide-react";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -15,12 +15,13 @@ import { PageHeader } from "../../components/PageHeader";
 import { PhaseBadge } from "../../components/PhaseBadge";
 import { ProgressCounts } from "../../components/ProgressCounts";
 import { StatusBadge } from "../../components/StatusBadge";
-import type { FilterValue } from "../../components/StatusFilter";
+import { STATUS_FILTERS } from "../../components/StatusFilter";
 import { EmptyState, ErrorState, LoadingState } from "../../components/states";
 import { DocumentsSection } from "../documents/DocumentsSection";
 import { Timeline } from "../history/Timeline";
 import { cursorPaging, loadedItems } from "../../lib/paging";
 import { isClosed } from "../../lib/status";
+import { useSearchParam } from "../../lib/useSearchParam";
 import styles from "./EpicDetailScreen.module.css";
 
 // Lazy so the React Flow + dagre stack loads only when a graph actually renders.
@@ -39,7 +40,7 @@ export function EpicDetailScreen() {
   const tasks = useListTasksInfinite(projectId!, { epic_id: epicId! }, { query: cursorPaging });
   // The graph includes archived tasks, which the default list omits.
   const graphQuery = useGetEpicGraph(projectId!, epicId!);
-  const [filter, setFilter] = useState<FilterValue>("active");
+  const [filter, setFilter] = useSearchParam("status", STATUS_FILTERS, "active");
 
   if (project.isLoadingError) {
     return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;

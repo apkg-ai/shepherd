@@ -385,7 +385,9 @@
       "emptyTitle": "No projects yet",
       "title": "Projects",
       "import": "Import project",
-      "showArchived": "Show archived projects",
+      "show": "Show",
+      "showActive": "Active",
+      "showAll": "Active and archived",
       "emptyText": "A project holds the goals, epics and tasks that humans and agents work through. Create one, or import a project exported from another Shepherd."
     },
     "nav": {
@@ -610,17 +612,13 @@
       "title": "Review",
       "description": "Proposals and submissions waiting for a decision, oldest first.",
       "tabs": "Review queues",
-      "policyFilter": "Review policy",
+      "waitingFor": "Waiting for",
       "empty": "No work awaiting review",
       "capped": "Showing the oldest {{count}} pending submissions.",
       "taskLoading": "Loading task…",
       "taskUnavailable": "Task details could not be loaded",
-      "agentOnly": "Needs an independent agent reviewer",
-      "agentBadge": "Agent review",
       "noProposals": "No proposals awaiting review",
-      "proposedEpics": "Proposed epics",
-      "proposedTasks": "Proposed tasks",
-      "proposedOn": "Proposed {{date}}"
+      "proposalsForYou": "Proposals are always decided by you; choose You to see them."
     },
     "tab": {
       "proposals": "Proposals",
@@ -628,9 +626,26 @@
       "work": "Work"
     },
     "filter": {
-      "human": "Human review",
-      "agent": "Agent review",
-      "all": "All policies"
+      "human": "You",
+      "agent": "Agents",
+      "all": "Anyone"
+    },
+    "reviewer": {
+      "human": "You",
+      "agent": "An agent"
+    },
+    "table": {
+      "item": "Item",
+      "kind": "Kind",
+      "where": "Where",
+      "from": "From",
+      "reviewer": "Reviewer",
+      "waiting": "Waiting",
+      "none": "—",
+      "kindEpicProposal": "Epic proposal",
+      "kindTaskProposal": "Task proposal",
+      "kindPlan": "Plan",
+      "kindWork": "Work"
     }
   },
   "connection": {
@@ -685,7 +700,7 @@
     },
     "archive": {
       "title": "Archive project",
-      "description": "Archiving is permanent. The project becomes read-only and leaves the registry, where Show archived projects still lists it. Every epic and task must be done or cancelled first.",
+      "description": "Archiving is permanent. The project becomes read-only and leaves the project list unless Show is set to Active and archived. Every epic and task must be done or cancelled first.",
       "open": "Archive project…",
       "dialogTitle": "Archive {{name}}?",
       "dialogDescription": "This cannot be undone. Explain why, for the project's history.",

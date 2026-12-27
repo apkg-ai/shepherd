@@ -1,9 +1,3 @@
-.toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--space-4);
-}
-
 .emptyText {
   max-width: 36rem;
   margin: 0 auto var(--space-4);

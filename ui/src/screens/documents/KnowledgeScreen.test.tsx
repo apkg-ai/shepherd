@@ -60,7 +60,7 @@ describe("KnowledgeScreen", () => {
     const user = userEvent.setup();
     const { router } = renderRoute("/projects/p1/knowledge", { handlers });
 
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Kind" }), "decision");
+    await user.click(await screen.findByRole("button", { name: "Decision" }));
 
     expect(router.state.location.search).toBe("?kind=decision");
     await waitFor(() =>
@@ -72,7 +72,7 @@ describe("KnowledgeScreen", () => {
       "/projects/p1/documents/new?owner_kind=project&owner_id=p1&kind=decision",
     );
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Kind" }), "");
+    await user.click(screen.getByRole("button", { name: "All kinds" }));
     expect(router.state.location.search).toBe("");
   });
 
@@ -80,7 +80,53 @@ describe("KnowledgeScreen", () => {
     renderRoute("/projects/p1/knowledge?kind=bogus", { handlers });
 
     expect(await screen.findByRole("link", { name: /Product brief/ })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Kind" })).toHaveValue("");
+    expect(screen.getByRole("button", { name: "All kinds" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("shows a chip for every kind plus All kinds", async () => {
+    renderRoute("/projects/p1/knowledge", { handlers });
+
+    for (const name of ["All kinds", "Brief", "Plan", "Finding", "Handoff", "Note", "Decision"]) {
+      expect(await screen.findByRole("button", { name })).toBeInTheDocument();
+    }
+  });
+
+  it("sends the selected kind to the documents request", async () => {
+    const user = userEvent.setup();
+    const kinds: Array<string | null> = [];
+    renderRoute("/projects/p1/knowledge", {
+      handlers: [
+        http.get("*/api/v1/projects/:projectId/documents", ({ request }) => {
+          const params = new URL(request.url).searchParams;
+          kinds.push(params.get("kind"));
+          const matches = [brief, decision, taskNote].filter(
+            (document) =>
+              (!params.get("owner_kind") || document.owner_kind === params.get("owner_kind")) &&
+              (!params.get("owner_id") || document.owner_id === params.get("owner_id")) &&
+              (!params.get("kind") || document.kind === params.get("kind")),
+          );
+          return HttpResponse.json(makePage(matches));
+        }),
+        ...handlers,
+      ],
+    });
+
+    await screen.findByRole("link", { name: /Product brief/ });
+    await user.click(screen.getByRole("button", { name: "Decision" }));
+
+    await waitFor(() => expect(kinds).toContain("decision"));
+  });
+
+  it("presses the kind carried in the URL on load", async () => {
+    renderRoute("/projects/p1/knowledge?kind=note", { handlers });
+
+    expect(await screen.findByRole("button", { name: "Note" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("shows an empty state", async () => {

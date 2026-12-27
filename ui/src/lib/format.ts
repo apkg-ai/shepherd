@@ -24,3 +24,22 @@ export function formatDuration(startIso: string, endIso: string): string {
   const hours = Math.floor(minutes / 60);
   return `${hours}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
+
+/** "now" under a minute and for future times (clock skew), else the largest whole unit. */
+export function formatRelative(iso: string, now = Date.now(), locale?: string): string {
+  const time = new Date(iso).getTime();
+  if (Number.isNaN(time)) return iso;
+  const ageSeconds = (now - time) / 1000;
+  if (ageSeconds < 60) {
+    return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
+  }
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
+  const minutes = Math.floor(ageSeconds / 60);
+  if (minutes < 60) return format.format(-minutes, "minute");
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return format.format(-hours, "hour");
+  const days = Math.floor(hours / 24);
+  if (days < 30) return format.format(-days, "day");
+  if (days < 365) return format.format(-Math.floor(days / 30), "month");
+  return format.format(-Math.floor(days / 365), "year");
+}
