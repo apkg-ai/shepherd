@@ -97,6 +97,7 @@ const LINKS: &[Reference] = &[
         )
     },
     link(Table::Reviews, "submission_id", of(Section::Submissions)),
+    link(Table::Events, "project_id", Target::Project),
 ];
 
 /// Every reference: the structural links, then each actor column.
@@ -112,9 +113,17 @@ pub(super) fn references() -> impl Iterator<Item = Reference> {
 pub(super) fn id_columns() -> impl Iterator<Item = (Table, &'static str, bool)> {
     Table::ALL
         .into_iter()
+        // events.id is an integer rowid, not a UUID: the destination renumbers it.
+        .filter(|table| *table != Table::Events)
         .map(|table| (table, "id", false))
         .chain(std::iter::once((Table::Sessions, "claim_id", false)))
         .chain(references().map(|reference| (reference.table, reference.column, reference.array)))
+        // Event UUIDs no record carries are remapped but not reference-checked.
+        .chain([
+            (Table::Events, "resource_id", false),
+            (Table::Events, "command_id", false),
+            (Table::Events, "affected_ids", true),
+        ])
 }
 
 impl Target {

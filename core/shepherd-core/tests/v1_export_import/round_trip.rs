@@ -240,13 +240,24 @@ async fn export_import_export_round_trips_modulo_documented_resets() {
         {
             assert_eq!(actual, expected, "seed {seed}: {name}");
         }
-        assert_eq!(
-            identities(&second, &unchanged),
-            identities(&first, &map),
-            "seed {seed}: actors"
+        // The re-export also carries the importing owner, whom the
+        // system.import events name.
+        let mut actual = identities(&second, &unchanged);
+        let importer = (
+            target.owner.id.as_uuid(),
+            format!("{:?} {}", target.owner.kind, target.owner.label),
         );
         assert!(
-            second.actors.iter().all(|actor| actor.revoked),
+            actual.remove(&importer),
+            "seed {seed}: the importer is exported"
+        );
+        assert_eq!(actual, identities(&first, &map), "seed {seed}: actors");
+        assert!(
+            second
+                .actors
+                .iter()
+                .filter(|actor| actor.id != target.owner.id)
+                .all(|actor| actor.revoked),
             "seed {seed}: imported actors are revoked"
         );
     }

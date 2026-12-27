@@ -14,10 +14,11 @@ pub enum Section {
     Submissions,
     Reviews,
     Actors,
+    Events,
 }
 
 impl Section {
-    pub const ALL: [Section; 11] = [
+    pub const ALL: [Section; 12] = [
         Section::Goals,
         Section::Epics,
         Section::Tasks,
@@ -29,6 +30,7 @@ impl Section {
         Section::Submissions,
         Section::Reviews,
         Section::Actors,
+        Section::Events,
     ];
 
     pub fn name(self) -> &'static str {
@@ -44,6 +46,7 @@ impl Section {
             Section::Submissions => "submissions",
             Section::Reviews => "reviews",
             Section::Actors => "actors",
+            Section::Events => "events",
         }
     }
 
@@ -64,6 +67,7 @@ impl Section {
             Section::Submissions => &[Table::Submissions],
             Section::Reviews => &[Table::Reviews],
             Section::Actors => &[Table::Actors],
+            Section::Events => &[Table::Events],
         }
     }
 }

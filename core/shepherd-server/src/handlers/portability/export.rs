@@ -5,7 +5,7 @@ use shepherd_core::model::ProjectId;
 use shepherd_core::portability::{ExportBatch, ExportReader, Section};
 use shepherd_core::storage::EXPORT_VERSION;
 
-use crate::convert::{content, hierarchy, request_id, wire_actor};
+use crate::convert::{content, hierarchy, request_id, wire_actor, work};
 use crate::handlers::{invalid_path_uuid, streamed_caller};
 use crate::middleware::domain_response;
 use crate::streaming::{Halt, JsonChunks};
@@ -119,6 +119,11 @@ async fn write_batch(
                 .await
         }
         ExportBatch::Actors(rows) => writer.elements(rows.iter().map(wire_actor), first).await,
+        ExportBatch::Events(rows) => {
+            writer
+                .elements(rows.into_iter().map(work::event), first)
+                .await
+        }
     }?;
     Ok(())
 }

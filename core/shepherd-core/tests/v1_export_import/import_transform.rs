@@ -39,6 +39,13 @@ fn old_ids(exported: &Exported) -> HashSet<Uuid> {
     ids.extend(exported.submissions.iter().map(|submission| submission.id));
     ids.extend(exported.reviews.iter().map(|review| review.id));
     ids.extend(exported.actors.iter().map(|actor| actor.id.as_uuid()));
+    for event in &exported.events {
+        ids.insert(event.project_id.as_uuid());
+        ids.insert(event.actor_id.as_uuid());
+        ids.insert(event.command_id.as_uuid());
+        ids.insert(event.resource_id);
+        ids.extend(event.affected_ids.iter().copied());
+    }
     ids
 }
 
@@ -244,8 +251,26 @@ async fn import_is_owned_by_the_caller_with_events() {
     let project = imported(&target, &Body::from(&exported)).await;
 
     let rows = events_after(&target.store, marker).await;
+    // The imported history lands first, in document order, then the
+    // system.import events, one per resource.
+    let (history, imports) = rows.split_at(exported.events.len());
+    let types: Vec<&str> = history.iter().map(|row| row.1.as_str()).collect();
+    let expected: Vec<&str> = exported
+        .events
+        .iter()
+        .map(|event| event.event_type.as_str())
+        .collect();
+    assert_eq!(
+        types, expected,
+        "the imported history comes first, in order"
+    );
+    for (row, event) in history.iter().zip(&exported.events) {
+        assert_eq!(row.3, event.resource_revision);
+        assert_eq!(row.7, event.action);
+        assert_eq!(row.8, event.reason);
+    }
     assert_group(
-        &rows,
+        imports,
         &[
             "project.changed",
             "goal.changed",
@@ -270,8 +295,8 @@ async fn import_is_owned_by_the_caller_with_events() {
         + exported.sessions.len()
         + exported.documents.len()
         + exported.reviews.len();
-    assert_eq!(rows.len(), resources, "one event per imported resource");
-    let (_, _, _, _, _, actor, _, action, reason) = &rows[0];
+    assert_eq!(imports.len(), resources, "one event per imported resource");
+    let (_, _, _, _, _, actor, _, action, reason) = &imports[0];
     assert_eq!(actor, &target.owner.id.to_string());
     assert_eq!(action, "system.import");
     assert_eq!(reason, IMPORT_REASON);

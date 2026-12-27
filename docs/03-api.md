@@ -61,7 +61,7 @@ Errors leave stdout empty, apart from events `getEvents` printed before it faile
 
 ## Project export and import
 
-The owner moves one project between daemons as a single JSON document (format 2.0.0, [plan/contracts/export.schema.json](../plan/contracts/export.schema.json)). The import becomes a new project the caller owns, with fresh ids; imported agents come back revoked, claims are not carried over, and pending reviews come back withdrawn. Task types carry `requires_pull_request` and sessions carry `pull_request_url`, `client` and `client_session_id` (empty when none); all are required in the document, so an export written before these fields existed does not import.
+The owner moves one project between daemons as a single JSON document (format 2.0.0, [plan/contracts/export.schema.json](../plan/contracts/export.schema.json)). The import becomes a new project the caller owns, with fresh ids; imported agents come back revoked, claims are not carried over, and pending reviews come back withdrawn. Task types carry `requires_pull_request` and sessions carry `pull_request_url`, `client` and `client_session_id` (empty when none); all are required in the document, so an export written before these fields existed does not import. The document also carries the project's event history: the import keeps each event's type, time, action and reason under a new event id and fresh UUIDs, then records one `system.import` event per resource.
 
 ```sh
 shepherd api exportProject --project-id P --output project.json

@@ -8,8 +8,8 @@ use super::section::Section;
 use crate::commands::{CommandContext, Replay, Stamp, live_actor};
 use crate::error::DomainError;
 use crate::model::{
-    Actor, Capability, Document, DocumentRevision, Epic, Goal, Project, ProjectId, Review, Session,
-    Submission, Task, TaskType, require_capability,
+    Actor, Capability, Document, DocumentRevision, Epic, Event, Goal, Project, ProjectId, Review,
+    Session, Submission, Task, TaskType, require_capability,
 };
 use crate::model::{Dependency, typed_id_serde};
 use crate::storage::rows::parse_uuid;
@@ -46,6 +46,7 @@ pub enum ImportRecord {
     Submission(Submission),
     Review(Review),
     Actor(Actor),
+    Event(Event),
 }
 
 /// A task with the plan links its export view carries.
@@ -79,6 +80,7 @@ impl ImportRecord {
             ImportRecord::Submission(_) => Section::Submissions,
             ImportRecord::Review(_) => Section::Reviews,
             ImportRecord::Actor(_) => Section::Actors,
+            ImportRecord::Event(_) => Section::Events,
         })
     }
 }

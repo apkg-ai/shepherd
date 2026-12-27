@@ -9,7 +9,7 @@ use sqlx::sqlite::{
 use tempfile::TempPath;
 use uuid::Uuid;
 
-use super::row::row;
+use super::row::{event_row, row};
 use super::{ImportRecord, invalid};
 use crate::error::DomainError;
 use crate::portability::section::Section;
@@ -82,6 +82,13 @@ impl Staging {
     ) -> Result<(), DomainError> {
         let kind = record.section().map_or(PROJECT, Section::name);
         let idx = i64::try_from(index).unwrap_or(i64::MAX);
+        // Events stage by position; their UUIDs join the id map in transform.
+        if let ImportRecord::Event(event) = record {
+            return event_row(idx, event)?
+                .insert(&mut self.conn)
+                .await
+                .map_err(|err| rejected(err, kind, idx));
+        }
         let (id, row) = row(record)?;
         self.register(id, kind, idx).await?;
         if let ImportRecord::Session(session) = record {

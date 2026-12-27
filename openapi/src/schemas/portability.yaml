@@ -81,6 +81,12 @@ ExportDocument:
         $ref: "#/components/schemas/Actor"
       description: Actors. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
       minItems: 0
+    events:
+      type: array
+      items:
+        $ref: "#/components/schemas/Event"
+      description: Events. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+      minItems: 0
   required:
     - version
     - exported_at
@@ -96,6 +102,7 @@ ExportDocument:
     - submissions
     - reviews
     - actors
+    - events
   description: ExportDocument contract; see the domain and workflow specifications for invariants.
 ImportResult:
   type: object

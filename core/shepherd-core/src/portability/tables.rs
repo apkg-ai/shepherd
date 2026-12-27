@@ -16,6 +16,7 @@ pub(crate) enum Table {
     Submissions,
     Reviews,
     Actors,
+    Events,
 }
 
 /// Columns that name an actor: the export carries each actor they reference.
@@ -33,6 +34,7 @@ pub(crate) const ACTOR_COLUMNS: &[(Table, &str)] = &[
     (Table::Sessions, "actor_id"),
     (Table::Submissions, "producer_id"),
     (Table::Reviews, "actor_id"),
+    (Table::Events, "actor_id"),
 ];
 
 static ACTOR_SCOPE: LazyLock<String> = LazyLock::new(|| {
@@ -51,7 +53,7 @@ static ACTOR_SCOPE: LazyLock<String> = LazyLock::new(|| {
 
 impl Table {
     /// Ordered so each table's immediate foreign keys point backwards.
-    pub(crate) const ALL: [Table; 13] = [
+    pub(crate) const ALL: [Table; 14] = [
         Table::Actors,
         Table::Projects,
         Table::Goals,
@@ -65,6 +67,7 @@ impl Table {
         Table::Sessions,
         Table::Submissions,
         Table::Reviews,
+        Table::Events,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -82,6 +85,7 @@ impl Table {
             Table::Submissions => "submissions",
             Table::Reviews => "reviews",
             Table::Actors => "actors",
+            Table::Events => "events",
         }
     }
 
@@ -106,7 +110,8 @@ impl Table {
             | Table::Tasks
             | Table::EpicDependencies
             | Table::TaskDependencies
-            | Table::Documents => "project_id = ?1",
+            | Table::Documents
+            | Table::Events => "project_id = ?1",
         }
     }
 }

@@ -2,8 +2,8 @@ use std::sync::atomic::Ordering;
 
 use shepherd_core::error::DomainError;
 use shepherd_core::model::{
-    DependencyId, DocumentKind, EpicId, EpicStatus, LifecycleRecord, ProjectId, ReviewDecision,
-    ReviewPolicy,
+    ActorId, DependencyId, DocumentKind, EpicId, EpicStatus, EventType, LifecycleRecord, ProjectId,
+    ReviewDecision, ReviewPolicy,
 };
 use shepherd_core::portability::Section;
 use shepherd_core::storage::failpoint;
@@ -98,11 +98,25 @@ fn cases(e: &Exported, rich: &Rich) -> Vec<Case> {
     };
     let reviewer_review = actors(rich.reviewer.id);
     let revisions = e.sessions[0].document_revision_ids.len();
+    let task_event = e
+        .events
+        .iter()
+        .position(|event| event.event_type == EventType::TaskChanged)
+        .unwrap();
+    let project_event = e
+        .events
+        .iter()
+        .position(|event| event.event_type == EventType::ProjectChanged)
+        .unwrap();
 
     let mut missing_section = Body::from(e);
     missing_section
         .sections
         .retain(|(section, _)| *section != Section::Reviews);
+    let mut missing_events = Body::from(e);
+    missing_events
+        .sections
+        .retain(|(section, _)| *section != Section::Events);
     let mut missing_project = Body::from(e);
     missing_project.project = None;
     let mut missing_version = Body::from(e);
@@ -127,6 +141,12 @@ fn cases(e: &Exported, rich: &Rich) -> Vec<Case> {
             "missing section",
             missing_section,
             "/reviews".into(),
+            "is required",
+        ),
+        case(
+            "missing events",
+            missing_events,
+            "/events".into(),
             "is required",
         ),
         case(
@@ -330,6 +350,34 @@ fn cases(e: &Exported, rich: &Rich) -> Vec<Case> {
             }),
             format!("/epics/{}/status", epic(rich.blocked_epic)),
             "done or waived",
+        ),
+        case(
+            "event names an unlisted actor",
+            edited(e, |x| x.events[0].actor_id = ActorId::from_uuid(random())),
+            "/events/0/actor_id".into(),
+            "must name a record in actors",
+        ),
+        case(
+            "event names a foreign project",
+            edited(e, |x| {
+                x.events[0].project_id = ProjectId::from_uuid(random())
+            }),
+            "/events/0/project_id".into(),
+            "must be the exported project's id",
+        ),
+        case(
+            "event resource is another type's record",
+            edited(e, |x| {
+                x.events[task_event].resource_id = x.goals[0].id.as_uuid()
+            }),
+            format!("/events/{task_event}/resource_id"),
+            "must name a record of the event's type",
+        ),
+        case(
+            "project event names a random resource",
+            edited(e, |x| x.events[project_event].resource_id = random()),
+            format!("/events/{project_event}/resource_id"),
+            "must be the exported project's id",
         ),
     ]
 }
