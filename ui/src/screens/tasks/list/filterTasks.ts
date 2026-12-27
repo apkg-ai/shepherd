@@ -18,7 +18,7 @@ export interface TaskFilters {
   q: string;
   status: FilterValue;
   phase: TaskPhase | "all";
-  /** "all" or a type key. */
+  /** A type key, or "" for any type: "all" is a valid custom key. */
   type: string;
   /** "all" or an epic id. */
   epic: string;
@@ -40,7 +40,7 @@ export function matches(row: TaskRow, f: TaskFilters, skip?: keyof TaskFilters):
     return false;
   }
   if (skip !== "phase" && f.phase !== "all" && row.task.phase !== f.phase) return false;
-  if (skip !== "type" && f.type !== "all" && row.task.type_key !== f.type) return false;
+  if (skip !== "type" && f.type !== "" && row.task.type_key !== f.type) return false;
   if (skip !== "epic" && f.epic !== "all" && row.task.epic_id !== f.epic) return false;
   return true;
 }

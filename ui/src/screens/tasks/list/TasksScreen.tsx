@@ -33,8 +33,8 @@ export function TasksScreen() {
   const [phase, setPhase] = useSearchParam<TaskPhase | "all">("phase", PHASE_FILTERS, "all");
   const [type, setType] = useSearchParam(
     "type",
-    ["all", ...list.types.map((option) => option.key)],
-    "all",
+    ["", ...list.types.map((option) => option.key)],
+    "",
   );
   const [epic, setEpic] = useSearchParam(
     "epic",
@@ -64,7 +64,7 @@ export function TasksScreen() {
   const facets = facetCounts(list.rows, filters);
   const ready = list.status === "ready";
   const filtersActive =
-    filters.q !== "" || status !== "active" || phase !== "all" || type !== "all" || epic !== "all";
+    filters.q !== "" || status !== "active" || phase !== "all" || type !== "" || epic !== "all";
 
   const onSearchChange = (value: string) => {
     lastWritten.current = value;
@@ -135,7 +135,7 @@ export function TasksScreen() {
               label={t("task.list.type")}
               value={type}
               options={[
-                { value: "all", label: t("task.list.typeAll") },
+                { value: "", label: t("task.list.typeAll") },
                 ...list.types.map((option) => ({ value: option.key, label: option.label })),
               ]}
               onChange={setType}

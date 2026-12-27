@@ -3,7 +3,7 @@ import type { Task } from "../../../api/generated/model/task";
 import { makeTask } from "../../../test/fixtures";
 import { facetCounts, matches, TASK_PHASES, type TaskFilters, type TaskRow } from "./filterTasks";
 
-const defaults: TaskFilters = { q: "", status: "all", phase: "all", type: "all", epic: "all" };
+const defaults: TaskFilters = { q: "", status: "all", phase: "all", type: "", epic: "all" };
 
 function makeRow(task: Partial<Task> = {}, extra: Partial<TaskRow> = {}): TaskRow {
   return { task: makeTask(task), typeLabel: "Code", ...extra };
@@ -110,7 +110,7 @@ describe("facetCounts", () => {
       q: "parser",
       status: "active",
       phase: "execution",
-      type: "all",
+      type: "",
       epic: "all",
     };
     const counts = facetCounts(rows, f);

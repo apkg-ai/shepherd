@@ -239,6 +239,30 @@ describe("TasksScreen", () => {
     await waitFor(() => expect(router.state.location.search).toBe("?type=code&epic=e1"));
   });
 
+  it("treats a custom task type keyed all as a type, not as Any type", async () => {
+    const user = userEvent.setup();
+    const allType = makeTaskType({ key: "all", label: "All hands" });
+    const allTask = makeTask({
+      id: "t-all",
+      project_id: "p1",
+      epic_id: "e1",
+      title: "Plan the offsite",
+      type_key: "all",
+      updated_at: minutesAgo(1),
+    });
+    const { router } = renderRoute("/projects/p1/tasks", {
+      handlers: [
+        taskTypeListHandler([codeType, researchType, allType]),
+        tasksHandler([allTask, ...tasks]),
+        ...handlers,
+      ],
+    });
+
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Type" }), "all");
+    await expectRows(["Plan the offsite"]);
+    await waitFor(() => expect(router.state.location.search).toBe("?type=all"));
+  });
+
   it("preselects the type and epic carried in the URL", async () => {
     renderRoute("/projects/p1/tasks?epic=e1&type=code", { handlers });
 
