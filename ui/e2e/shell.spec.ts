@@ -67,6 +67,21 @@ test.describe("project shell", () => {
     expect(scrollWidth).toBeLessThanOrEqual(320);
   });
 
+  test("a long unbroken project name wraps instead of running under the header actions", async ({
+    page,
+  }) => {
+    const name = "W".repeat(30);
+    const { projectId } = await seedTask(name);
+    await page.setViewportSize({ width: 768, height: 700 });
+    await login(page);
+    await page.goto(`/#/projects/${projectId}`);
+
+    const title = page.getByRole("heading", { name, level: 2 });
+    await expect(title).toBeVisible();
+    const fits = await title.evaluate((node) => node.scrollWidth <= node.clientWidth);
+    expect(fits).toBe(true);
+  });
+
   test("the main column fills a 1440 px window", async ({ page }) => {
     const { projectId } = await seedTask("Shell Wide");
     await page.setViewportSize({ width: 1440, height: 900 });
