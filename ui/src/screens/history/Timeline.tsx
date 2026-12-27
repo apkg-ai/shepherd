@@ -12,7 +12,7 @@ export function Timeline({ projectId, resourceId }: { projectId: string; resourc
       <h3 id={headingId} className={styles.title}>
         {t("history.timeline.title")}
       </h3>
-      <HistoryList projectId={projectId} resourceId={resourceId} />
+      <HistoryList projectId={projectId} resourceId={resourceId} headingLevel={4} />
     </section>
   );
 }
