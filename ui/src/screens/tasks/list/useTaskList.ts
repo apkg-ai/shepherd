@@ -1,7 +1,5 @@
-import { getListClaimsQueryKey, listClaims } from "../../../api/generated/claims/claims";
-import { getListEpicsQueryKey, listEpics } from "../../../api/generated/epics/epics";
-import { getListTasksQueryKey, listTasks } from "../../../api/generated/tasks/tasks";
-import { MAX_PAGE, useAllGoals, useAllPages, useAllTaskTypes } from "../../../lib/paging";
+import { useAllGoals, useAllTaskTypes } from "../../../lib/paging";
+import { useActiveClaims, useAllEpics, useAllTasks } from "../../../lib/projectLists";
 import type { TaskRow } from "./filterTasks";
 
 export interface EpicOption {
@@ -27,17 +25,11 @@ const EMPTY: TaskList = { status: "pending", retry: () => {}, rows: [], epics: [
 
 /** Every task with its epic, goal, type label and active claim; claims never block the list. */
 export function useTaskList(projectId: string): TaskList {
-  const tasks = useAllPages(getListTasksQueryKey(projectId), (cursor, signal) =>
-    listTasks(projectId, { cursor, limit: MAX_PAGE }, { signal }),
-  );
-  const epics = useAllPages(getListEpicsQueryKey(projectId), (cursor, signal) =>
-    listEpics(projectId, { cursor, limit: MAX_PAGE }, { signal }),
-  );
+  const tasks = useAllTasks(projectId);
+  const epics = useAllEpics(projectId);
   const goals = useAllGoals(projectId);
   const types = useAllTaskTypes(projectId);
-  const claims = useAllPages(getListClaimsQueryKey(projectId, { active: true }), (cursor, signal) =>
-    listClaims(projectId, { active: true, cursor, limit: MAX_PAGE }, { signal }),
-  );
+  const claims = useActiveClaims(projectId);
 
   const sources = [tasks, epics, goals, types];
   const failed = sources.filter((source) => source.isError);

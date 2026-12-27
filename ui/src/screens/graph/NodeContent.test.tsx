@@ -7,6 +7,7 @@ const baseProps = {
   title: "Deploy service",
   status: "active",
   counts: { total: 0, done: 0, cancelled: 0, waived: 0 },
+  unit: "task" as const,
   expandable: false,
   expanded: false,
   selected: false,
@@ -22,7 +23,18 @@ describe("NodeContent", () => {
 
   it("renders progress counts when total > 0", () => {
     render(<NodeContent {...baseProps} counts={{ total: 5, done: 2, cancelled: 0, waived: 0 }} />);
-    expect(screen.getByText("2 of 5")).toBeInTheDocument();
+    expect(screen.getByText("2 of 5 tasks done")).toBeInTheDocument();
+  });
+
+  it("labels the counts with the epic unit", () => {
+    render(
+      <NodeContent
+        {...baseProps}
+        unit="epic"
+        counts={{ total: 5, done: 2, cancelled: 0, waived: 0 }}
+      />,
+    );
+    expect(screen.getByText("2 of 5 epics done")).toBeInTheDocument();
   });
 
   it("omits progress counts when total is 0", () => {

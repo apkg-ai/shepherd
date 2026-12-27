@@ -31,7 +31,9 @@ import {
 } from "../../lib/graphLayout";
 import { useGraphLayout } from "../../lib/useGraphLayout";
 import { useOnScreenEdges } from "../../lib/onScreenEdges";
+import { useSearchParam } from "../../lib/useSearchParam";
 import { labelEdges } from "./edgeLabels";
+import { Segmented } from "../../components/Segmented";
 import { ErrorState, LoadingState } from "../../components/states";
 import { GraphNode, type GraphNodeType } from "./GraphNode";
 import { DagEndpointNode } from "./DagEndpointNode";
@@ -39,12 +41,16 @@ import { GraphSidePanel } from "./GraphSidePanel";
 import { GraphToolbar } from "./GraphToolbar";
 import { GraphActions } from "./GraphActions";
 import styles from "./GraphScreen.module.css";
+import viewBarStyles from "../../components/ViewBar.module.css";
 import type { ReactNode } from "react";
 
 const nodeTypes = { graphNode: GraphNode, dagEndpoint: DagEndpointNode };
 
 const MAX_VIEWPORT_CACHE = 50;
 const viewportCache = new Map<string, Viewport>();
+
+const VIEWS = ["graph", "cards"] as const;
+type View = (typeof VIEWS)[number];
 
 interface GraphScreenProps {
   projectId: string;
@@ -77,7 +83,7 @@ function GraphScreenInner({
   const sidePanelRef = useRef<HTMLElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
-  const [viewMode, setViewMode] = useState<"graph" | "list">("graph");
+  const [view, setView] = useSearchParam<View>("view", VIEWS, "graph");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [removeEdge, setRemoveEdge] = useState<{
@@ -149,6 +155,7 @@ function GraphScreenInner({
         data: {
           ...data,
           typeIcon: level === "epic" ? <Layers size={14} /> : <ListTodo size={14} />,
+          unit: "task" as const,
           selected: n.id === selection,
           dimmed: selection !== null && n.id !== selection && !neighbors.has(n.id),
           expandable: (data as GraphNodesItem).counts?.total > 0,
@@ -257,11 +264,6 @@ function GraphScreenInner({
   }, [cacheKey, fitView]);
   /* v8 ignore stop */
 
-  const handleToggleView = useCallback(
-    () => setViewMode((v) => (v === "graph" ? "list" : "graph")),
-    [],
-  );
-
   const handleAddDependency = useCallback(() => setAddDialogOpen(true), []);
 
   /* v8 ignore start -- mutation callback; covered by E2E */
@@ -272,14 +274,54 @@ function GraphScreenInner({
 
   const selectedNode = selection ? (nodes.find((n) => n.id === selection) ?? null) : null;
 
-  if (graphQuery.isPending && viewMode === "graph") {
+  if (graphQuery.isPending && view === "graph") {
     /* v8 ignore next -- loading flash; covered by E2E */
     return <LoadingState />;
+  }
+
+  // Above both views, so the page layout does not jump between states.
+  const viewSwitch = (
+    <div className={viewBarStyles.viewBar}>
+      <Segmented
+        label={t("common.view.label")}
+        showLabel
+        options={VIEWS.map((value) => ({ value, label: t(`common.view.${value}`) }))}
+        value={view}
+        onChange={setView}
+      />
+    </div>
+  );
+
+  const actions = (
+    <GraphActions
+      projectId={projectId}
+      level={level}
+      nodes={nodes}
+      selectedNodeId={selection}
+      addDialogOpen={addDialogOpen}
+      /* v8 ignore start -- dialog callbacks; covered by E2E */
+      onAddDialogClose={() => setAddDialogOpen(false)}
+      removeEdge={removeEdge}
+      onRemoveDialogClose={() => setRemoveEdge(null)}
+      /* v8 ignore stop */
+      onSuccess={handleMutationSuccess}
+    />
+  );
+
+  if (view === "cards") {
+    return (
+      <>
+        {viewSwitch}
+        {listContent}
+        {actions}
+      </>
+    );
   }
 
   if (isTooLarge) {
     return (
       <>
+        {viewSwitch}
         <div role="alert" className={styles.tooLarge}>
           {t("graph.state.tooLarge")}
         </div>
@@ -288,9 +330,10 @@ function GraphScreenInner({
     );
   }
 
-  if (graphQuery.isLoadingError && viewMode === "graph") {
+  if (graphQuery.isLoadingError) {
     return (
       <>
+        {viewSwitch}
         <ErrorState error={graphQuery.error} onRetry={() => void graphQuery.refetch()} />
         {listContent}
       </>
@@ -304,25 +347,21 @@ function GraphScreenInner({
     onZoomOut: handleZoomOut,
     onResetLayout: handleResetLayout,
     onAddDependency: handleAddDependency,
-    viewMode: viewMode as "graph" | "list",
-    onToggleView: handleToggleView,
   };
 
   return (
     <>
-      {viewMode === "list" || !positions ? (
+      {viewSwitch}
+      {!positions ? (
         <>
-          <GraphToolbar {...toolbarProps} />
-          {positions ? null : (
-            <p role="status" className={styles.layingOut}>
-              {t("graph.state.layingOut")}
-            </p>
-          )}
+          <p role="status" className={styles.layingOut}>
+            {t("graph.state.layingOut")}
+          </p>
           {listContent}
         </>
       ) : (
         <div className={styles.canvas}>
-          <GraphToolbar {...toolbarProps} floating />
+          <GraphToolbar {...toolbarProps} />
           <div className={styles.flow} data-testid="graph-canvas">
             <ReactFlow
               nodes={rfNodes}
@@ -354,20 +393,7 @@ function GraphScreenInner({
           />
         </div>
       )}
-
-      <GraphActions
-        projectId={projectId}
-        level={level}
-        nodes={nodes}
-        selectedNodeId={selection}
-        addDialogOpen={addDialogOpen}
-        /* v8 ignore start -- dialog callbacks; covered by E2E */
-        onAddDialogClose={() => setAddDialogOpen(false)}
-        removeEdge={removeEdge}
-        onRemoveDialogClose={() => setRemoveEdge(null)}
-        /* v8 ignore stop */
-        onSuccess={handleMutationSuccess}
-      />
+      {actions}
     </>
   );
 }

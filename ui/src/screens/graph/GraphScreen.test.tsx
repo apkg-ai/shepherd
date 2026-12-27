@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -51,6 +51,10 @@ const emptyGraph = makeGraph({ level: "epic", scope_id: "g1", nodes: [], depende
 
 const baseHandlers = [sessionHandler(), projectHandler(project), goalHandler(goal)];
 
+function viewGroup() {
+  return screen.getByRole("group", { name: "View" });
+}
+
 describe("GraphScreen", () => {
   it("renders graph toolbar when graph data loads", async () => {
     renderRoute("/projects/p1/goals/g1", {
@@ -59,7 +63,10 @@ describe("GraphScreen", () => {
 
     const toolbar = await screen.findByRole("group", { name: "Graph controls" });
     expect(toolbar).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "List view" })).toBeInTheDocument();
+    expect(within(viewGroup()).getByRole("button", { name: "Graph" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("leaves an empty graph to the scope's own empty state", async () => {
@@ -71,9 +78,9 @@ describe("GraphScreen", () => {
     expect(screen.queryByRole("group", { name: "Graph controls" })).not.toBeInTheDocument();
   });
 
-  it("toggles between graph and list views", async () => {
+  it("toggles between graph and cards views through the View switch", async () => {
     const user = userEvent.setup();
-    renderRoute("/projects/p1/goals/g1", {
+    const { router } = renderRoute("/projects/p1/goals/g1", {
       handlers: [...baseHandlers, epicListHandler(epics), goalGraphHandler(graphWithNodes)],
     });
 
@@ -81,18 +88,34 @@ describe("GraphScreen", () => {
     expect(toolbar).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "List view" }));
+    await user.click(within(viewGroup()).getByRole("button", { name: "Cards" }));
 
     expect(await screen.findByText("Node A")).toBeInTheDocument();
     expect(screen.getByText("Node B")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Graph view" })).toBeInTheDocument();
+    expect(screen.queryByTestId("graph-canvas")).not.toBeInTheDocument();
+    expect(new URLSearchParams(router.state.location.search).get("view")).toBe("cards");
 
-    await user.click(screen.getByRole("button", { name: "Graph view" }));
+    await user.click(within(viewGroup()).getByRole("button", { name: "Graph" }));
 
-    expect(await screen.findByRole("button", { name: "List view" })).toBeInTheDocument();
+    expect(await screen.findByTestId("graph-canvas")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Zoom out" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reset layout" })).toBeInTheDocument();
+    expect(new URLSearchParams(router.state.location.search).get("view")).toBeNull();
+  });
+
+  it("renders the cards on first paint at ?view=cards", async () => {
+    renderRoute("/projects/p1/goals/g1?view=cards", {
+      handlers: [...baseHandlers, epicListHandler(epics), goalGraphHandler(graphWithNodes)],
+    });
+
+    expect(await screen.findByText("Node A")).toBeInTheDocument();
+    expect(screen.getByText("Node B")).toBeInTheDocument();
+    expect(screen.queryByTestId("graph-canvas")).not.toBeInTheDocument();
+    expect(within(viewGroup()).getByRole("button", { name: "Cards" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("shows graph_too_large fallback when server rejects", async () => {
@@ -114,10 +137,32 @@ describe("GraphScreen", () => {
     });
 
     expect(
-      await screen.findByText("This graph is too large to display. Use the list view instead."),
+      await screen.findByText("This graph is too large to display. Use the cards view instead."),
     ).toBeInTheDocument();
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.getByText("Node A")).toBeInTheDocument();
+  });
+
+  it("shows the cards without the alert when a too-large graph is opened at ?view=cards", async () => {
+    renderRoute("/projects/p1/goals/g1?view=cards", {
+      handlers: [
+        ...baseHandlers,
+        epicListHandler(epics),
+        http.get("*/api/v1/projects/:projectId/goals/:goalId/graph", () =>
+          HttpResponse.json(
+            {
+              type: "urn:shepherd:error:graph_too_large",
+              title: "Graph too large",
+              status: 422,
+            },
+            { status: 422, headers: { "Content-Type": "application/problem+json" } },
+          ),
+        ),
+      ],
+    });
+
+    expect(await screen.findByText("Node A")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows error state when graph query fails", async () => {
@@ -144,14 +189,14 @@ describe("GraphScreen", () => {
     expect(addBtn).toBeDisabled();
   });
 
-  it("list view shows status filter and cards", async () => {
+  it("cards view shows status filter and cards", async () => {
     const user = userEvent.setup();
     renderRoute("/projects/p1/goals/g1", {
       handlers: [...baseHandlers, epicListHandler(epics), goalGraphHandler(graphWithNodes)],
     });
 
     await screen.findByRole("group", { name: "Graph controls" });
-    await user.click(screen.getByRole("button", { name: "List view" }));
+    await user.click(within(viewGroup()).getByRole("button", { name: "Cards" }));
 
     expect(await screen.findByRole("group", { name: "Filter by status" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Node A/ })).toBeInTheDocument();

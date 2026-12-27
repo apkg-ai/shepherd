@@ -35,7 +35,7 @@ describe("GoalDetailScreen", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "Combat system" })).toBeInTheDocument();
-    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 epics done")).toBeInTheDocument();
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(breadcrumb).getByRole("link", { name: "Space Game" })).toHaveAttribute(
       "href",
@@ -64,11 +64,11 @@ describe("GoalDetailScreen", () => {
       ],
     });
 
-    expect(await screen.findByRole("button", { name: /List view/ })).toBeInTheDocument();
+    expect(await screen.findByTestId("graph-canvas")).toBeInTheDocument();
     expect(screen.queryByText("No epics yet")).not.toBeInTheDocument();
   });
 
-  it("shows epic cards with status and task count in list view", async () => {
+  it("shows epic cards with status and task count in cards view", async () => {
     const user = userEvent.setup();
     const epics = [
       makeEpic({
@@ -101,7 +101,11 @@ describe("GoalDetailScreen", () => {
     });
 
     await screen.findByRole("heading", { name: "Combat system" });
-    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
 
     expect(await screen.findByText("Damage model")).toBeInTheDocument();
     expect(screen.getByText("Targeting")).toBeInTheDocument();
@@ -186,13 +190,19 @@ describe("GoalDetailScreen", () => {
       ],
     });
 
-    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
     expect(await screen.findByRole("button", { name: /^All/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
 
     await user.click(screen.getByRole("button", { name: /^Done/ }));
-    expect(router.state.location.search).toBe("?status=done");
+    const params = new URLSearchParams(router.state.location.search);
+    expect(params.get("view")).toBe("cards");
+    expect(params.get("status")).toBe("done");
   });
 });

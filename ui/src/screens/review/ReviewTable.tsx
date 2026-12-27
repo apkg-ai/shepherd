@@ -7,14 +7,8 @@ import { useActorLabels } from "../../lib/actors";
 import { formatDateTime, formatRelative } from "../../lib/format";
 import { useRenderLimit } from "../../lib/useRenderLimit";
 import { QUEUE_CAP, useRowContext, type ReviewRow } from "./useReviewQueue";
+import { KIND_KEY } from "./kindKeys";
 import styles from "./ReviewTable.module.css";
-
-const KIND_KEY: Record<ReviewRow["kind"], string> = {
-  epicProposal: "review.table.kindEpicProposal",
-  taskProposal: "review.table.kindTaskProposal",
-  plan: "review.table.kindPlan",
-  work: "review.table.kindWork",
-};
 
 interface ReviewTableProps {
   projectId: string;

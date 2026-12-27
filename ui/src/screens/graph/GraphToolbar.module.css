@@ -55,9 +55,3 @@
   height: 1px;
   width: auto;
 }
-
-.toolbar:not(.floating) .separator {
-  height: auto;
-  width: 1px;
-  align-self: stretch;
-}

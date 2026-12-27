@@ -73,7 +73,7 @@ function GoalRow({
         </span>
         <span className={styles.meta}>
           {goal.completed && <StatusBadge status="done" />}
-          {goal.epic_counts.total > 0 && <ProgressCounts counts={goal.epic_counts} />}
+          {goal.epic_counts.total > 0 && <ProgressCounts counts={goal.epic_counts} unit="epic" />}
         </span>
       </div>
       {expanded && (
@@ -154,7 +154,7 @@ function EpicRow({
         </span>
         <span className={styles.meta}>
           <StatusBadge status={epic.status} />
-          {epic.task_counts.total > 0 && <ProgressCounts counts={epic.task_counts} />}
+          {epic.task_counts.total > 0 && <ProgressCounts counts={epic.task_counts} unit="task" />}
         </span>
       </div>
       {expanded && (

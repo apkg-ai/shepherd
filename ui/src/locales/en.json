@@ -91,6 +91,12 @@
       "owner": "{{label}} (you)",
       "agent": "{{label}} (agent)",
       "unknown": "Actor {{id}}"
+    },
+    "view": {
+      "label": "View",
+      "tree": "Tree",
+      "graph": "Graph",
+      "cards": "Cards"
     }
   },
   "conflict": {
@@ -117,7 +123,10 @@
     "progress": {
       "cancelled": "{{count}} cancelled",
       "waived": "{{count}} waived",
-      "of": "of"
+      "epicsDone_one": "{{done}} of {{count}} epic done",
+      "epicsDone_other": "{{done}} of {{count}} epics done",
+      "tasksDone_one": "{{done}} of {{count}} task done",
+      "tasksDone_other": "{{done}} of {{count}} tasks done"
     }
   },
   "eligibility": {
@@ -205,9 +214,6 @@
       "addDependencySubmit": "Add",
       "addDependencyTitle": "Add dependency",
       "fit": "Fit to view",
-      "graphView": "Graph view",
-      "listView": "List view",
-      "tabsView": "Table view",
       "removeDependencyArrow": "is required by",
       "removeDependencyConfirm": "Remove",
       "removeDependencyTitle": "Remove dependency",
@@ -218,9 +224,7 @@
       "expandTasks": "Show tasks",
       "collapseTasks": "Hide tasks",
       "expandEpics": "Show epics",
-      "collapseEpics": "Hide epics",
-      "hideCompleted": "Hide completed",
-      "showCompleted": "Show completed"
+      "collapseEpics": "Hide epics"
     },
     "canvas": {
       "label": "Dependency graph"
@@ -249,7 +253,7 @@
     "state": {
       "empty": "No items to display",
       "openGoalList": "Open this goal's epic list",
-      "tooLarge": "This graph is too large to display. Use the list view instead.",
+      "tooLarge": "This graph is too large to display. Use the cards view instead.",
       "layingOut": "Laying out the graph…"
     },
     "toolbar": {
@@ -258,7 +262,7 @@
   },
   "tabs": {
     "view": {
-      "label": "Table view",
+      "label": "Tree view",
       "expandGoal": "Expand goal",
       "collapseGoal": "Collapse goal",
       "expandEpic": "Expand epic",
@@ -432,7 +436,11 @@
       "show": "Show",
       "showActive": "Active",
       "showAll": "Active and archived",
-      "emptyText": "A project holds the goals, epics and tasks that humans and agents work through. Create one, or import a project exported from another Shepherd."
+      "emptyText": "A project holds the goals, epics and tasks that humans and agents work through. Create one, or import a project exported from another Shepherd.",
+      "noEpics": "No epics yet",
+      "waiting_one": "{{count}} waiting for you",
+      "waiting_other": "{{count}} waiting for you",
+      "waitingMany": "99+ waiting for you"
     },
     "nav": {
       "label": "Project",
@@ -454,7 +462,26 @@
       "epicCount_other": "{{count}} epics",
       "goalCount_one": "{{count}} goal",
       "goalCount_other": "{{count}} goals",
-      "newGoal": "New goal"
+      "newGoal": "New goal",
+      "hideCompleted": "Hide completed"
+    },
+    "attention": {
+      "title": "Needs attention",
+      "waitingTitle_one": "Waiting for you ({{count}})",
+      "waitingTitle_other": "Waiting for you ({{count}})",
+      "waitingEmpty": "No reviews are waiting for you.",
+      "waitingMeta": "{{kind}} · <time>{{time}}</time>",
+      "openQueue": "Open the review queue",
+      "showAll_one": "Show all ({{count}})",
+      "showAll_other": "Show all ({{count}})",
+      "blockedTitle_one": "Blocked ({{count}})",
+      "blockedTitle_other": "Blocked ({{count}})",
+      "blockedEmpty": "Nothing is blocked.",
+      "claimsTitle_one": "In progress ({{count}})",
+      "claimsTitle_other": "In progress ({{count}})",
+      "claimsEmpty": "No one is working on a task right now.",
+      "claimMeta": "{{actor}} · {{phase}} · until {{time}}",
+      "unknownTask": "Task {{id}}"
     },
     "import": {
       "title": "Import a project",

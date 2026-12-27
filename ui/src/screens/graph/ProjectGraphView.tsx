@@ -17,18 +17,16 @@ import { DagEndpointNode } from "./DagEndpointNode";
 import { GraphSidePanel } from "./GraphSidePanel";
 import { GraphToolbar } from "./GraphToolbar";
 import { GraphActions } from "./GraphActions";
-import { TabsView } from "./TabsView";
 import { useProjectLayout } from "./useProjectLayout";
 import { useOnScreenEdges } from "../../lib/onScreenEdges";
 import { labelEdges } from "./edgeLabels";
 import styles from "./ProjectGraphView.module.css";
-import type { ReactNode } from "react";
 
 const nodeTypes = { graphNode: GraphNode, goalGroup: GoalGroupNode, dagEndpoint: DagEndpointNode };
 
 interface ProjectGraphViewProps {
   projectId: string;
-  listContent: ReactNode;
+  hideCompleted: boolean;
 }
 
 export function ProjectGraphView(props: ProjectGraphViewProps) {
@@ -39,15 +37,13 @@ export function ProjectGraphView(props: ProjectGraphViewProps) {
   );
 }
 
-function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps) {
+function ProjectGraphViewInner({ projectId, hideCompleted }: ProjectGraphViewProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { fitView, zoomIn, zoomOut } = useReactFlow();
   const sidePanelRef = useRef<HTMLElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
-  const [viewMode, setViewMode] = useState<"graph" | "list" | "table">("graph");
-  const [hideCompleted, setHideCompleted] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [chosenGoalId, setExpandedGoalId] = useState<string | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -119,6 +115,7 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
         data: {
           ...data,
           typeIcon: <Layers size={14} />,
+          unit: "task" as const,
           selected: n.id === selection,
           dimmed: selection !== null && n.id !== selection && !neighbors.has(n.id),
           expandable: false,
@@ -203,19 +200,6 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
   }, [refetch]);
   /* v8 ignore stop */
 
-  // Graph -> list, list -> graph, table -> list (matching the button label in each mode).
-  const handleToggleView = useCallback(
-    () => setViewMode((v) => (v === "list" ? "graph" : "list")),
-    [],
-  );
-
-  const handleToggleTable = useCallback(
-    () => setViewMode((v) => (v === "table" ? "graph" : "table")),
-    [],
-  );
-
-  const handleToggleHideCompleted = useCallback(() => setHideCompleted((v) => !v), []);
-
   const handleAddDependency = useCallback(() => setAddDialogOpen(true), []);
 
   const selectedNode = selection ? (allEpicNodes.find((n) => n.id === selection) ?? null) : null;
@@ -227,17 +211,16 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
   }, [expandedGoalId, fitView]);
   /* v8 ignore stop */
 
-  if (goalsQuery.isPending && viewMode === "graph") {
+  if (goalsQuery.isPending) {
     return <LoadingState />;
   }
 
-  if (goalsQuery.isLoadingError && viewMode === "graph") {
-    return (
-      <>
-        <ErrorState error={goalsQuery.error} onRetry={() => void goalsQuery.refetch()} />
-        {listContent}
-      </>
-    );
+  if (goalsQuery.isLoadingError) {
+    return <ErrorState error={goalsQuery.error} onRetry={() => void goalsQuery.refetch()} />;
+  }
+
+  if (!visibleGoals.length) {
+    return <EmptyState title={t("graph.state.empty")} icon={<Network />} />;
   }
 
   const toolbarProps = {
@@ -246,75 +229,51 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
     onZoomIn: handleZoomIn,
     onZoomOut: handleZoomOut,
     onAddDependency: handleAddDependency,
-    viewMode: viewMode as "graph" | "list" | "table",
-    onToggleView: handleToggleView,
-    onToggleTable: handleToggleTable,
-    hideCompleted,
-    onToggleHideCompleted: handleToggleHideCompleted,
   };
 
   return (
     <>
-      {viewMode === "table" ? (
-        <>
-          <GraphToolbar {...toolbarProps} />
-          <TabsView projectId={projectId} hideCompleted={hideCompleted} />
-        </>
-      ) : viewMode === "list" ? (
-        <>
-          <GraphToolbar {...toolbarProps} />
-          {listContent}
-        </>
-      ) : !visibleGoals.length ? (
-        <>
-          <GraphToolbar {...toolbarProps} />
-          <EmptyState title={t("graph.state.empty")} icon={<Network />} />
-        </>
-      ) : (
-        <>
-          {expandedGoalId && expandedGoalGraphQuery.isLoadingError ? (
-            <div className={styles.expansionError}>
-              <ErrorState
-                error={expandedGoalGraphQuery.error}
-                onRetry={() => void expandedGoalGraphQuery.refetch()}
-              />
-              <Link to={`/projects/${projectId}/goals/${expandedGoalId}`}>
-                {t("graph.state.openGoalList")}
-              </Link>
-            </div>
-          ) : null}
-          <div className={styles.canvas}>
-            <GraphToolbar {...toolbarProps} floating />
-            <div className={styles.flow} data-testid="graph-canvas">
-              <ReactFlow
-                nodes={rfNodes}
-                edges={onScreenEdges}
-                nodeTypes={nodeTypes}
-                aria-label={t("graph.canvas.label")}
-                onNodesChange={onNodesChange}
-                onNodeDoubleClick={onNodeDoubleClick}
-                onPaneClick={onPaneClick}
-                onEdgesChange={onEdgesChange}
-                fitView
-                onlyRenderVisibleElements
-                nodesDraggable={false}
-                nodesConnectable={false}
-                zoomOnDoubleClick={false}
-                minZoom={0.1}
-                maxZoom={2}
-                proOptions={{ hideAttribution: true }}
-              />
-            </div>
-            <GraphSidePanel
-              ref={sidePanelRef}
-              node={selectedNode}
-              level="epic"
-              projectId={projectId}
-              onClose={handleClosePanel}
-            />
-          </div>
-        </>
-      )}
+      {expandedGoalId && expandedGoalGraphQuery.isLoadingError ? (
+        <div className={styles.expansionError}>
+          <ErrorState
+            error={expandedGoalGraphQuery.error}
+            onRetry={() => void expandedGoalGraphQuery.refetch()}
+          />
+          <Link to={`/projects/${projectId}/goals/${expandedGoalId}`}>
+            {t("graph.state.openGoalList")}
+          </Link>
+        </div>
+      ) : null}
+      <div className={styles.canvas}>
+        <GraphToolbar {...toolbarProps} />
+        <div className={styles.flow} data-testid="graph-canvas">
+          <ReactFlow
+            nodes={rfNodes}
+            edges={onScreenEdges}
+            nodeTypes={nodeTypes}
+            aria-label={t("graph.canvas.label")}
+            onNodesChange={onNodesChange}
+            onNodeDoubleClick={onNodeDoubleClick}
+            onPaneClick={onPaneClick}
+            onEdgesChange={onEdgesChange}
+            fitView
+            onlyRenderVisibleElements
+            nodesDraggable={false}
+            nodesConnectable={false}
+            zoomOnDoubleClick={false}
+            minZoom={0.1}
+            maxZoom={2}
+            proOptions={{ hideAttribution: true }}
+          />
+        </div>
+        <GraphSidePanel
+          ref={sidePanelRef}
+          node={selectedNode}
+          level="epic"
+          projectId={projectId}
+          onClose={handleClosePanel}
+        />
+      </div>
 
       {expandedGoalId && (
         <GraphActions

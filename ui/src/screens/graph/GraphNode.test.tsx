@@ -20,6 +20,7 @@ function nodeProps(overrides?: Partial<GraphNodeData>): NodeProps<GraphNodeType>
     id: node.id,
     data: {
       ...node,
+      unit: "task" as const,
       selected: overrides?.selected ?? false,
       dimmed: overrides?.dimmed ?? false,
       expandable: overrides?.expandable ?? false,
@@ -58,7 +59,7 @@ describe("GraphNode", () => {
     render(
       <GraphNode {...nodeProps({ counts: { total: 5, done: 2, cancelled: 0, waived: 0 } })} />,
     );
-    expect(screen.getByText("2 of 5")).toBeInTheDocument();
+    expect(screen.getByText("2 of 5 tasks done")).toBeInTheDocument();
   });
 
   it("does not render progress counts when total is 0", () => {

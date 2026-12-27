@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
@@ -23,6 +23,10 @@ import { renderRoute } from "../../test/test-utils";
 const project = makeProject({ id: "p1", name: "Space Game", description: "A galactic adventure" });
 
 const baseHandlers = [sessionHandler(), projectHandler(project)];
+
+function viewGroup() {
+  return screen.getByRole("group", { name: "View" });
+}
 
 describe("ProjectOverviewScreen", () => {
   it("shows project title and breadcrumbs", async () => {
@@ -66,8 +70,7 @@ describe("ProjectOverviewScreen", () => {
     expect(await screen.findByRole("heading", { name: "Space Game Archived" })).toBeInTheDocument();
   });
 
-  it("shows goals in table view", async () => {
-    const user = userEvent.setup();
+  it("opens on the tree view with no view param and renders no graph canvas", async () => {
     const goals = [
       makeGoal({
         id: "g1",
@@ -83,16 +86,20 @@ describe("ProjectOverviewScreen", () => {
       }),
     ];
     renderRoute("/projects/p1", {
-      handlers: [...baseHandlers, goalListHandler(goals), goalGraphHandler()],
+      handlers: [...baseHandlers, goalListHandler(goals)],
     });
 
-    await user.click(await screen.findByRole("button", { name: /Table view/ }));
-
-    expect(await screen.findByText(/Combat system/)).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Tree view" })).toBeInTheDocument();
+    expect(screen.getByText(/Combat system/)).toBeInTheDocument();
     expect(screen.getByText(/Economy/)).toBeInTheDocument();
+    expect(screen.queryByTestId("graph-canvas")).not.toBeInTheDocument();
+    expect(within(viewGroup()).getByRole("button", { name: "Tree" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
-  it("navigates between graph, table, and list views", async () => {
+  it("switches between tree, graph and cards through the View group", async () => {
     const user = userEvent.setup();
     const goals = [
       makeGoal({
@@ -102,43 +109,85 @@ describe("ProjectOverviewScreen", () => {
         epic_counts: { total: 3, done: 1, cancelled: 0, waived: 0 },
       }),
     ];
-    renderRoute("/projects/p1", {
+    const { router } = renderRoute("/projects/p1", {
       handlers: [...baseHandlers, goalListHandler(goals), goalGraphHandler()],
     });
 
-    // Graph is the default view; the table toggle is labeled by its destination.
-    await user.click(await screen.findByRole("button", { name: "Table view" }));
+    await screen.findByRole("group", { name: "Tree view" });
 
-    expect(await screen.findByRole("button", { name: "List view" })).toBeInTheDocument();
-    expect(await screen.findByText(/Combat system/)).toBeInTheDocument();
-
-    // From table mode, "List view" must go to the list — not back to the graph.
-    await user.click(screen.getByRole("button", { name: "List view" }));
-    expect(await screen.findByRole("button", { name: "Table view" })).toBeInTheDocument();
-    expect(screen.getByText("Combat system")).toBeInTheDocument();
-    expect(screen.queryByTestId("graph-canvas")).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Graph view" }));
+    await user.click(within(viewGroup()).getByRole("button", { name: "Graph" }));
     expect(await screen.findByTestId("graph-canvas")).toBeInTheDocument();
+    expect(new URLSearchParams(router.state.location.search).get("view")).toBe("graph");
+
+    await user.click(within(viewGroup()).getByRole("button", { name: "Cards" }));
+    expect(await screen.findByRole("link", { name: /Combat system/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("graph-canvas")).not.toBeInTheDocument();
+    expect(new URLSearchParams(router.state.location.search).get("view")).toBe("cards");
+
+    await user.click(within(viewGroup()).getByRole("button", { name: "Tree" }));
+    expect(await screen.findByRole("group", { name: "Tree view" })).toBeInTheDocument();
+    expect(new URLSearchParams(router.state.location.search).get("view")).toBeNull();
   });
 
-  it("shows empty state with CTA when no goals", async () => {
+  it("opens the cards directly at ?view=cards", async () => {
+    const goals = [makeGoal({ id: "g1", project_id: "p1", title: "Combat system" })];
+    renderRoute("/projects/p1?view=cards", {
+      handlers: [...baseHandlers, goalListHandler(goals), goalGraphHandler()],
+    });
+
+    expect(await screen.findByRole("link", { name: /Combat system/ })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Tree view" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("graph-canvas")).not.toBeInTheDocument();
+    expect(within(viewGroup()).getByRole("button", { name: "Cards" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("shows Hide completed in the tree and graph views but not in cards", async () => {
+    const user = userEvent.setup();
+    const goals = [
+      makeGoal({ id: "g1", project_id: "p1", title: "Combat system" }),
+      makeGoal({ id: "g2", project_id: "p1", title: "Economy", completed: true }),
+    ];
+    const { router } = renderRoute("/projects/p1", {
+      handlers: [...baseHandlers, goalListHandler(goals), goalGraphHandler()],
+    });
+
+    const checkbox = await screen.findByRole("checkbox", { name: "Hide completed" });
+    expect(checkbox).not.toBeChecked();
+    expect(await screen.findByText(/Economy/)).toBeInTheDocument();
+
+    await user.click(checkbox);
+    expect(new URLSearchParams(router.state.location.search).get("completed")).toBe("hide");
+    await waitFor(() => expect(screen.queryByText(/Economy/)).not.toBeInTheDocument());
+
+    await user.click(within(viewGroup()).getByRole("button", { name: "Graph" }));
+    expect(await screen.findByRole("checkbox", { name: "Hide completed" })).toBeChecked();
+
+    await user.click(within(viewGroup()).getByRole("button", { name: "Cards" }));
+    expect(screen.queryByRole("checkbox", { name: "Hide completed" })).not.toBeInTheDocument();
+  });
+
+  it("shows empty state with CTA when no goals, with the panel's groups empty", async () => {
     renderRoute("/projects/p1", {
       handlers: [...baseHandlers, goalListHandler([])],
     });
 
     expect(await screen.findByText("No goals yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Create your first goal/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Needs attention" })).toBeInTheDocument();
+    expect(await screen.findByText("No reviews are waiting for you.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing is blocked.")).toBeInTheDocument();
+    expect(screen.getByText("No one is working on a task right now.")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "View" })).not.toBeInTheDocument();
   });
 
-  it("goal links to goal detail in table view", async () => {
-    const user = userEvent.setup();
+  it("goal links to goal detail in the tree view", async () => {
     const goal = makeGoal({ id: "g1", project_id: "p1", title: "Combat" });
     renderRoute("/projects/p1", {
       handlers: [...baseHandlers, goalListHandler([goal]), goalGraphHandler()],
     });
-
-    await user.click(await screen.findByRole("button", { name: /Table view/ }));
 
     const link = await screen.findByRole("link", { name: /Combat/ });
     expect(link).toHaveAttribute("href", "/projects/p1/goals/g1");
@@ -207,10 +256,13 @@ describe("ProjectOverviewScreen", () => {
       ["Combat system", "Damage model", "Trade routes"],
       ["Economy", "Trade routes", "Damage model"],
     ]) {
-      await user.click(await screen.findByRole("button", { name: /Table view/ }));
       await user.click(await screen.findByRole("link", { name: new RegExp(goal) }));
       expect(await screen.findByRole("heading", { name: goal })).toBeInTheDocument();
-      await user.click(await screen.findByRole("button", { name: /List view/ }));
+      await user.click(
+        within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+          name: "Cards",
+        }),
+      );
       expect(await screen.findByRole("link", { name: new RegExp(own) })).toBeInTheDocument();
       expect(screen.queryByText(other)).not.toBeInTheDocument();
       await user.click(
@@ -218,6 +270,7 @@ describe("ProjectOverviewScreen", () => {
           name: "Space Game",
         }),
       );
+      expect(await screen.findByRole("group", { name: "Tree view" })).toBeInTheDocument();
     }
   });
 
@@ -231,13 +284,19 @@ describe("ProjectOverviewScreen", () => {
       handlers: [...baseHandlers, goalListHandler(goals), goalGraphHandler()],
     });
 
-    await user.click(await screen.findByRole("button", { name: "List view" }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
     expect(await screen.findByRole("button", { name: /^All/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
 
     await user.click(screen.getByRole("button", { name: /^Done/ }));
-    expect(router.state.location.search).toBe("?status=done");
+    const params = new URLSearchParams(router.state.location.search);
+    expect(params.get("view")).toBe("cards");
+    expect(params.get("status")).toBe("done");
   });
 });

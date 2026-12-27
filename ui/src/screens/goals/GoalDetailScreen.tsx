@@ -73,7 +73,7 @@ export function GoalDetailScreen() {
         <div className={styles.meta}>
           {goal.data.completed ? <StatusBadge status="done" /> : null}
           {goal.data.epic_counts.total > 0 ? (
-            <ProgressCounts counts={goal.data.epic_counts} />
+            <ProgressCounts counts={goal.data.epic_counts} unit="epic" />
           ) : null}
         </div>
       </PageHeader>
@@ -107,7 +107,7 @@ export function GoalDetailScreen() {
                       <>
                         <StatusBadge status={epic.status} />
                         {epic.task_counts.total > 0 ? (
-                          <ProgressCounts counts={epic.task_counts} />
+                          <ProgressCounts counts={epic.task_counts} unit="task" />
                         ) : null}
                       </>
                     }
