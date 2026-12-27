@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { claimTask } from "../../../api/generated/claims/claims";
+import { claimTask, getListClaimsQueryKey } from "../../../api/generated/claims/claims";
 import {
   acceptTask,
   blockTask,
@@ -76,7 +76,10 @@ export function TaskActions({ projectId, taskId, revision, eligibility }: TaskAc
         expiresAt: grant.claim.expires_at,
       });
     },
-    onSettled: () => void invalidateTask(),
+    onSettled: () => {
+      void invalidateTask();
+      void queryClient.invalidateQueries({ queryKey: getListClaimsQueryKey(projectId) });
+    },
   });
 
   const transition = useMutation({

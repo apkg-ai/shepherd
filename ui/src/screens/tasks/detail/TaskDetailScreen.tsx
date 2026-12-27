@@ -56,6 +56,8 @@ export function TaskDetailScreen() {
     taskTypes.data?.find((tt) => tt.key === taskData.type_key)?.label ?? taskData.type_key;
   // No claim while the list loads or fails: the server's reasons still explain.
   const claim = claims.data?.items[0];
+  // A stored lease outlives its claim, so only the server's active claim confirms it.
+  const holdsLease = lease !== undefined && claim?.id === lease.claimId;
 
   return (
     <>
@@ -97,7 +99,7 @@ export function TaskDetailScreen() {
               <h3 id={nextStepId} className={sidePanel.heading}>
                 {t("task.detail.nextStep")}
               </h3>
-              {lease ? null : (
+              {holdsLease ? null : (
                 <EligibilityPanel
                   bare
                   kind="task"
