@@ -75,6 +75,12 @@ describe("EpicDetailScreen", () => {
     expect(await within(timeline).findByText("Epic blocked")).toBeInTheDocument();
     expect(within(timeline).getByText("Art")).toBeInTheDocument();
     expect(queries).toContain("?resource_id=e1");
+    expect(
+      within(timeline)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Timeline"]);
+    expect(within(timeline).getAllByRole("heading", { level: 4 }).length).toBeGreaterThan(0);
   });
 
   it("shows epic title and breadcrumbs", async () => {

@@ -4,18 +4,19 @@ Vite + React + TypeScript app. `node --run dev` proxies `/api` to the shepherd d
 
 ## Routes
 
-| Route                                                                   | Screen                                                                                                        |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `#/login`                                                               | Sign in with the owner token                                                                                  |
-| `#/`                                                                    | Project list                                                                                                  |
-| `#/projects/:projectId`                                                 | Project overview: Needs attention panel, then goals as a tree (default), graph or cards, view kept in the URL |
-| `#/projects/:projectId/tasks`                                           | Task list: search, status, phase, type and epic filters kept in the URL, and who holds each claim             |
-| `#/projects/:projectId/goals/new`, `…/goals/:goalId/edit`               | Goal form                                                                                                     |
-| `#/projects/:projectId/goals/:goalId`                                   | Goal detail with its epic graph                                                                               |
-| `#/projects/:projectId/goals/:goalId/epics/new`, `…/epics/:epicId/edit` | Epic form                                                                                                     |
-| `#/projects/:projectId/epics/:epicId`                                   | Epic detail with its task graph                                                                               |
-| `#/projects/:projectId/epics/:epicId/tasks/new`, `…/tasks/:taskId/edit` | Task form                                                                                                     |
-| `#/projects/:projectId/tasks/:taskId`                                   | Task detail: eligibility, actions, and the owner's claim lease (renew, release, report)                       |
+| Route                                                                   | Screen                                                                                                             |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `#/login`                                                               | Sign in with the owner token                                                                                       |
+| `#/`                                                                    | Project list                                                                                                       |
+| `#/projects/:projectId`                                                 | Project overview: Needs attention panel, then goals as a tree (default), graph or cards, view kept in the URL      |
+| `#/projects/:projectId/tasks`                                           | Task list: search, status, phase, type and epic filters kept in the URL, and who holds each claim                  |
+| `#/projects/:projectId/goals/new`, `…/goals/:goalId/edit`               | Goal form                                                                                                          |
+| `#/projects/:projectId/goals/:goalId`                                   | Goal detail with its epic graph                                                                                    |
+| `#/projects/:projectId/goals/:goalId/epics/new`, `…/epics/:epicId/edit` | Epic form                                                                                                          |
+| `#/projects/:projectId/epics/:epicId`                                   | Epic detail with its task graph                                                                                    |
+| `#/projects/:projectId/epics/:epicId/tasks/new`, `…/tasks/:taskId/edit` | Task form                                                                                                          |
+| `#/projects/:projectId/tasks/:taskId`                                   | Task detail: eligibility, actions, and the owner's claim lease (renew, release, report)                            |
+| `#/projects/:projectId/history`                                         | History: rows name what changed, grouped by day, with kind and actor filters over the loaded pages kept in the URL |
 
 Inside a project, a sidebar links the overview, tasks, review queue (with the number of items waiting for you), knowledge, history and settings; below 1024 px it folds into a Project menu button.
 

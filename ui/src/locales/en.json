@@ -829,6 +829,31 @@
       "system": "Shepherd (automatic)",
       "meta": "{{actor}} · {{date}}"
     },
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "subject": {
+      "dependency": "{{dependent}} needs {{prerequisite}}"
+    },
+    "filter": {
+      "show": "Show",
+      "by": "By",
+      "kindAll": "Everything",
+      "kindWork": "Tasks and claims",
+      "kindReviews": "Reviews",
+      "kindPlanning": "Goals and epics",
+      "kindDocuments": "Documents",
+      "kindSettings": "Settings",
+      "byAnyone": "Anyone",
+      "byYou": "You",
+      "byAgents": "Agents",
+      "bySystem": "Shepherd",
+      "clear": "Clear filters",
+      "summary": "{{matching}} of {{loaded}} loaded changes",
+      "noneLoaded": "No loaded change matches. Load older changes to look further back.",
+      "none": "No change matches these filters."
+    },
     "target": {
       "project": "Open project",
       "goal": "Open goal",

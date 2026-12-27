@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatDateTime, formatDuration, formatRelative } from "./format";
+import {
+  dayKey,
+  formatDateTime,
+  formatDay,
+  formatDuration,
+  formatRelative,
+  formatTime,
+} from "./format";
 
 describe("formatDateTime", () => {
   it("formats ISO timestamps", () => {
@@ -8,6 +15,47 @@ describe("formatDateTime", () => {
 
   it("passes through unparseable input", () => {
     expect(formatDateTime("not-a-date")).toBe("not-a-date");
+  });
+});
+
+describe("dayKey", () => {
+  it("gives the local calendar date", () => {
+    expect(dayKey(new Date(2026, 11, 23, 11, 59).toISOString())).toBe("2026-12-23");
+    expect(dayKey(new Date(2026, 0, 1, 0, 5).toISOString())).toBe("2026-01-01");
+  });
+
+  it("passes through unparseable input", () => {
+    expect(dayKey("not-a-date")).toBe("not-a-date");
+  });
+});
+describe("formatDay", () => {
+  const now = new Date(2026, 11, 23, 12).getTime();
+
+  it("formats the weekday, month and day within now's year", () => {
+    expect(formatDay(new Date(2026, 11, 23, 11, 59).toISOString(), now, "en-US")).toBe(
+      "Wednesday, December 23",
+    );
+  });
+
+  it("adds the year when it differs from now's", () => {
+    expect(formatDay(new Date(2025, 11, 23, 12).toISOString(), now, "en-US")).toBe(
+      "Tuesday, December 23, 2025",
+    );
+  });
+
+  it("passes through unparseable input", () => {
+    expect(formatDay("not-a-date", now, "en-US")).toBe("not-a-date");
+  });
+});
+
+describe("formatTime", () => {
+  it("gives hours and minutes only", () => {
+    expect(formatTime(new Date(2026, 11, 23, 13, 5).toISOString(), "en-US")).toBe("1:05 PM");
+    expect(formatTime(new Date(2026, 11, 23, 0, 5).toISOString(), "en-US")).toBe("12:05 AM");
+  });
+
+  it("passes through unparseable input", () => {
+    expect(formatTime("not-a-date", "en-US")).toBe("not-a-date");
   });
 });
 

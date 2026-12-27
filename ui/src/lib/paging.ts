@@ -46,14 +46,18 @@ export function useAllPages<T>(
   });
 }
 
-export const useAllGoals = (projectId: string) =>
-  useAllPages(getListGoalsQueryKey(projectId), (cursor, signal) =>
-    listGoals(projectId, { cursor, limit: MAX_PAGE }, { signal }),
+export const useAllGoals = (projectId: string, enabled = true) =>
+  useAllPages(
+    getListGoalsQueryKey(projectId),
+    (cursor, signal) => listGoals(projectId, { cursor, limit: MAX_PAGE }, { signal }),
+    enabled,
   );
 
-export const useAllTaskTypes = (projectId: string) =>
-  useAllPages(getListTaskTypesQueryKey(projectId), (cursor, signal) =>
-    listTaskTypes(projectId, { cursor, limit: MAX_PAGE }, { signal }),
+export const useAllTaskTypes = (projectId: string, enabled = true) =>
+  useAllPages(
+    getListTaskTypesQueryKey(projectId),
+    (cursor, signal) => listTaskTypes(projectId, { cursor, limit: MAX_PAGE }, { signal }),
+    enabled,
   );
 
 export const useAllAgents = () =>

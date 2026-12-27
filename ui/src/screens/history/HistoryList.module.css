@@ -6,6 +6,23 @@
   list-style: none;
 }
 
+.day + .day {
+  margin-top: var(--space-4);
+}
+
+.dayTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.subject {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
 .item {
   padding: var(--space-2) var(--space-3);
   border-left: 3px solid var(--color-border-strong);
@@ -37,6 +54,12 @@
 
 .empty {
   margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.summary {
+  margin: 0 0 var(--space-2);
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }

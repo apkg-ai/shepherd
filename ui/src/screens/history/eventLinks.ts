@@ -47,3 +47,19 @@ export function eventTarget(projectId: string, event: Event): EventTarget | null
       return null;
   }
 }
+
+/** Where the subject links; a submission's or review's subject is its task. */
+export function subjectTarget(projectId: string, event: Event): string | null {
+  const base = `/projects/${projectId}`;
+  const [first, second] = event.affected_ids;
+  switch (event.type) {
+    case "submission.changed":
+      return first ? `${base}/tasks/${first}` : null;
+    case "review.recorded":
+      return second ? `${base}/tasks/${second}` : null;
+    case "dependency.changed":
+      return null;
+    default:
+      return eventTarget(projectId, event)?.path ?? null;
+  }
+}

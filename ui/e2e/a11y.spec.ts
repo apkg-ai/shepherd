@@ -313,6 +313,11 @@ test.describe("settings, identity and history a11y", () => {
     expect((await get(`/api/v1/projects/${projectId}/history`)).items.length).toBeGreaterThan(0);
   });
 
+  test("project history with a filter applied passes WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, `/#/projects/${projectId}/history?kind=work`, "history-filtered");
+  });
+
   test("import dialog passes WCAG AA", async ({ page }) => {
     await login(page);
     await page.goto("/#/");
