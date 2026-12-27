@@ -98,12 +98,14 @@ export function taskHandler(task: Task) {
   return http.get(`/api/v1/projects/:projectId/tasks/${task.id}`, () => HttpResponse.json(task));
 }
 
-/** Claims filtered by the list's `active` query, in cursor pages like the API's keyset lists. */
+/** Claims filtered by the list's `active` and `task_id` queries, in cursor pages. */
 export function claimListHandler(claims: Claim[], pageSize = 50) {
   return http.get("*/api/v1/projects/:projectId/claims", ({ request }) => {
     const params = new URL(request.url).searchParams;
     const matches = claims.filter(
-      (claim) => params.get("active") !== "true" || claim.status === "active",
+      (claim) =>
+        (params.get("active") !== "true" || claim.status === "active") &&
+        (!params.get("task_id") || claim.task_id === params.get("task_id")),
     );
     const start = Number(params.get("cursor") ?? 0);
     const end = start + Math.min(Number(params.get("limit") ?? 50), pageSize);

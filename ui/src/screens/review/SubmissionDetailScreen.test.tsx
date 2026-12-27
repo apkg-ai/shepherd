@@ -119,6 +119,33 @@ function captureCommand(path: "reviews" | "withdraw", respond: () => Response) {
 const dialog = () => screen.findByRole("dialog");
 
 describe("SubmissionDetailScreen", () => {
+  it("puts the status and the decision actions in the Decision region, before the report", async () => {
+    renderRoute("/projects/p1/submissions/s1", { handlers: handlers() });
+
+    const decision = await screen.findByRole("region", { name: "Decision" });
+    expect(decision).toHaveTextContent("Pending review");
+    expect(within(decision).getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(within(decision).getByRole("button", { name: "Request changes" })).toBeInTheDocument();
+
+    const report = await screen.findByRole("heading", { name: "Report" });
+    expect(
+      decision.compareDocumentPosition(report) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("moves the closed notice into the Decision region", async () => {
+    const decided = { ...pending, status: "rejected" as const };
+    renderRoute("/projects/p1/submissions/s1", { handlers: handlers(decided) });
+
+    const decision = await screen.findByRole("region", { name: "Decision" });
+    const notices = screen.getAllByText(/Changes were requested on this submission/);
+    expect(notices).toHaveLength(1);
+    expect(
+      within(decision).getByText(/Changes were requested on this submission/),
+    ).toBeInTheDocument();
+    expect(within(decision).getByText("Changes requested")).toBeInTheDocument();
+  });
+
   it("review display uses the exact submitted revision", async () => {
     renderRoute("/projects/p1/submissions/s1", { handlers: handlers() });
 

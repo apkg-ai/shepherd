@@ -1,0 +1,32 @@
+.layout {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.aside,
+.main {
+  min-width: 0;
+}
+
+/* The aside comes first in the DOM, so grid areas put it on the right. */
+@media (min-width: 1280px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) var(--width-aside);
+    grid-template-areas: "main aside";
+    gap: var(--space-6);
+  }
+
+  .main {
+    grid-area: main;
+  }
+
+  .aside {
+    grid-area: aside;
+    position: sticky;
+    top: var(--space-4);
+    align-self: start;
+    max-height: calc(100vh - 2 * var(--space-4));
+    overflow-y: auto;
+  }
+}

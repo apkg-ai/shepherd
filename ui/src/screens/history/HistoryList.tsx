@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useListHistoryInfinite } from "../../api/generated/history/history";
 import type { Event } from "../../api/generated/model/event";
@@ -13,6 +13,7 @@ import styles from "./HistoryList.module.css";
 function HistoryItem({ projectId, event }: { projectId: string; event: Event }) {
   const { t } = useTranslation();
   const actorLabel = useActorLabels();
+  const { pathname } = useLocation();
   const target = eventTarget(projectId, event);
   // Keys cannot hold dots: `system.expire` reads as `systemExpire`.
   const actionKey = event.action.replace(/\.(\w)/g, (_, c: string) => c.toUpperCase());
@@ -27,7 +28,9 @@ function HistoryItem({ projectId, event }: { projectId: string; event: Event }) 
     <li className={styles.item}>
       <div className={styles.header}>
         <span className={styles.action}>{action}</span>
-        {target ? <Link to={target.path}>{t(`history.target.${target.kind}`)}</Link> : null}
+        {target && target.path !== pathname ? (
+          <Link to={target.path}>{t(`history.target.${target.kind}`)}</Link>
+        ) : null}
       </div>
       <p className={styles.meta}>
         {t("history.list.meta", { actor, date: formatDateTime(event.occurred_at) })}

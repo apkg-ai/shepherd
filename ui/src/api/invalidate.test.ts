@@ -69,6 +69,7 @@ const CACHE: Record<string, { key: QueryKey; data?: unknown }> = {
   sessions: { key: getListTaskSessionsQueryKey(P, task) },
   work: { key: getListWorkQueryKey(P) },
   claims: { key: getListClaimsQueryKey(P) },
+  taskClaims: { key: getListClaimsQueryKey(P, { task_id: task, active: true }) },
   dependencies: { key: getListDependenciesQueryKey(P, { scope_id: epic }) },
   submissions: { key: getListSubmissionsInfiniteQueryKey(P, { status: "pending" }) },
   submission: { key: getGetSubmissionQueryKey(P, submission) },
@@ -207,13 +208,22 @@ describe("invalidateForEvents", () => {
   it("claim-only change refreshes the graph drawing the task without its list or epic", async () => {
     const changed = event({ type: "claim.changed", action: "acquireClaim", affected_ids: [task] });
     expect(await invalidatedBy(changed)).toEqual(
-      ["claims", "context", "epicGraph", "history", "submissions", "task", "work"].sort(),
+      [
+        "claims",
+        "context",
+        "epicGraph",
+        "history",
+        "submissions",
+        "task",
+        "taskClaims",
+        "work",
+      ].sort(),
     );
   });
 
   it("a lease renewal touches only claims and the task context", async () => {
     const renewed = event({ type: "claim.changed", action: "renewClaim", affected_ids: [task] });
-    expect(await invalidatedBy(renewed)).toEqual(["claims", "context", "history"]);
+    expect(await invalidatedBy(renewed)).toEqual(["claims", "context", "history", "taskClaims"]);
   });
 
   it("a recorded session refreshes the task and its sessions", async () => {
