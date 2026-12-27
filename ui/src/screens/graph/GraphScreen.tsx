@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import { Layers, ListTodo } from "lucide-react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -147,7 +148,7 @@ function GraphScreenInner({
         }),
         data: {
           ...data,
-          typeIcon: level === "epic" ? "\u{1F3D7}\u{FE0F}" : "\u{1F4CB}",
+          typeIcon: level === "epic" ? <Layers size={14} /> : <ListTodo size={14} />,
           selected: n.id === selection,
           dimmed: selection !== null && n.id !== selection && !neighbors.has(n.id),
           expandable: (data as GraphNodesItem).counts?.total > 0,

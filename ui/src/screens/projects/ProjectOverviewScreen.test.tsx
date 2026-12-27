@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
@@ -31,19 +31,26 @@ describe("ProjectOverviewScreen", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "Space Game" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
   });
 
-  it("links to the project settings and history", async () => {
-    renderRoute("/projects/p1", { handlers: [...baseHandlers, goalListHandler([])] });
+  it("keeps only New goal in the page header actions", async () => {
+    renderRoute("/projects/p1", {
+      handlers: [...baseHandlers, goalListHandler([])],
+    });
 
-    expect(await screen.findByRole("link", { name: "Settings" })).toHaveAttribute(
+    await screen.findByRole("heading", { name: "Space Game" });
+    const header = screen.getByRole("main").querySelector("header");
+    expect(header).not.toBeNull();
+    const actions = within(header as HTMLElement);
+    expect(actions.queryByRole("link", { name: "Review" })).not.toBeInTheDocument();
+    expect(actions.queryByRole("link", { name: "Knowledge" })).not.toBeInTheDocument();
+    expect(actions.queryByRole("link", { name: "History" })).not.toBeInTheDocument();
+    expect(actions.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+    expect(actions.getByRole("link", { name: "New goal" })).toHaveAttribute(
       "href",
-      "/projects/p1/settings",
-    );
-    expect(screen.getByRole("link", { name: "History" })).toHaveAttribute(
-      "href",
-      "/projects/p1/history",
+      "/projects/p1/goals/new",
     );
   });
 
@@ -165,20 +172,6 @@ describe("ProjectOverviewScreen", () => {
     expect(await screen.findByText("Not found")).toBeInTheDocument();
   });
 
-  it("links to the project's review queue and knowledge", async () => {
-    renderRoute("/projects/p1", {
-      handlers: [...baseHandlers, goalListHandler([])],
-    });
-
-    expect(await screen.findByRole("link", { name: "Review" })).toHaveAttribute(
-      "href",
-      "/projects/p1/review",
-    );
-    expect(screen.getByRole("link", { name: "Knowledge" })).toHaveAttribute(
-      "href",
-      "/projects/p1/knowledge",
-    );
-  });
   it("a project with two goals navigates to each goal and its own epics", async () => {
     const user = userEvent.setup();
     const goals = [
@@ -220,7 +213,11 @@ describe("ProjectOverviewScreen", () => {
       await user.click(await screen.findByRole("button", { name: /List view/ }));
       expect(await screen.findByRole("link", { name: new RegExp(own) })).toBeInTheDocument();
       expect(screen.queryByText(other)).not.toBeInTheDocument();
-      await user.click(screen.getByRole("link", { name: "Space Game" }));
+      await user.click(
+        within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", {
+          name: "Space Game",
+        }),
+      );
     }
   });
 });

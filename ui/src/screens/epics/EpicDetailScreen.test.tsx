@@ -79,12 +79,13 @@ describe("EpicDetailScreen", () => {
     renderRoute("/projects/p1/epics/e1", { handlers: baseHandlers });
 
     expect(await screen.findByRole("heading", { name: "Combat rules" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Space Game" })).toHaveAttribute(
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
+    expect(within(breadcrumb).getByRole("link", { name: "Space Game" })).toHaveAttribute(
       "href",
       "/projects/p1",
     );
-    expect(screen.getByRole("link", { name: "Combat" })).toHaveAttribute(
+    expect(within(breadcrumb).getByRole("link", { name: "Combat" })).toHaveAttribute(
       "href",
       "/projects/p1/goals/g1",
     );

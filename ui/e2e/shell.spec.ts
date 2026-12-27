@@ -1,5 +1,6 @@
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
+import { seedTask } from "./helpers/seed";
 
 test.describe("app shell", () => {
   test("home renders the project list after login", async ({ page }) => {
@@ -50,6 +51,88 @@ test.describe("app shell", () => {
     await page.getByRole("link", { name: "Back home" }).click();
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     await expect(page).toHaveURL(/#\/login$/);
+  });
+});
+
+test.describe("project shell", () => {
+  test("a project overview fits a 320 px window", async ({ page }) => {
+    const { projectId } = await seedTask("Shell Narrow");
+    await page.setViewportSize({ width: 320, height: 800 });
+    await login(page);
+    await page.goto(`/#/projects/${projectId}`);
+
+    await expect(page.getByRole("heading", { name: "Shell Narrow" })).toBeVisible();
+    await expect(page.getByTestId("graph-canvas")).toBeVisible();
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth).toBeLessThanOrEqual(320);
+  });
+
+  test("a long unbroken project name wraps instead of running under the header actions", async ({
+    page,
+  }) => {
+    const name = "W".repeat(30);
+    const { projectId } = await seedTask(name);
+    await page.setViewportSize({ width: 768, height: 700 });
+    await login(page);
+    await page.goto(`/#/projects/${projectId}`);
+
+    const title = page.getByRole("heading", { name, level: 2 });
+    await expect(title).toBeVisible();
+    const fits = await title.evaluate((node) => node.scrollWidth <= node.clientWidth);
+    expect(fits).toBe(true);
+  });
+
+  test("the main column fills a 1440 px window", async ({ page }) => {
+    const { projectId } = await seedTask("Shell Wide");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page);
+    await page.goto(`/#/projects/${projectId}`);
+
+    await expect(page.getByRole("heading", { name: "Shell Wide" })).toBeVisible();
+    const contentWidth = await page.evaluate(() => {
+      const main = document.querySelector("main")!;
+      const style = getComputedStyle(main);
+      return main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    });
+    expect(contentWidth).toBeGreaterThan(1200);
+  });
+
+  test("the project navigation folds into a menu button below 1024 px", async ({ page }) => {
+    const { projectId } = await seedTask("Shell Menu");
+    await page.setViewportSize({ width: 320, height: 800 });
+    await login(page);
+    await page.goto(`/#/projects/${projectId}`);
+    await expect(page.getByRole("heading", { name: "Shell Menu" })).toBeVisible();
+
+    const button = page.getByRole("button", { name: "Project menu" });
+    const list = page.locator(`[id="${await button.getAttribute("aria-controls")}"]`);
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(list).toBeHidden();
+
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await expect(list).toBeVisible();
+    await expect(list.getByRole("link", { name: "Overview" })).toBeVisible();
+
+    await list.getByRole("link", { name: "History" }).click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/history$`));
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(list).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
+  test("the project navigation is a visible sidebar at 1440 px", async ({ page }) => {
+    const { projectId } = await seedTask("Shell Sidebar");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page);
+    await page.goto(`/#/projects/${projectId}`);
+    await expect(page.getByRole("heading", { name: "Shell Sidebar" })).toBeVisible();
+
+    await expect(page.getByRole("button", { name: "Project menu" })).toBeHidden();
+    const nav = page.getByRole("navigation", { name: "Project" });
+    await expect(nav.getByRole("link", { name: "Overview" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "History" })).toBeVisible();
   });
 });
 

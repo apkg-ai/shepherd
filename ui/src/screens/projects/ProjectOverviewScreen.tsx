@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
+import { Target } from "lucide-react";
 import { useGetProject } from "../../api/generated/projects/projects";
 import { Breadcrumbs } from "../../components/Breadcrumbs";
 import { ArchivedBadge } from "../../components/ArchivedBadge";
@@ -68,28 +69,14 @@ export function ProjectOverviewScreen() {
         }
         description={project.data.description || undefined}
         actions={
-          <>
-            <LinkButton to={`/projects/${projectId}/review`}>
-              {t("project.overview.review")}
-            </LinkButton>
-            <LinkButton to={`/projects/${projectId}/knowledge`}>
-              {t("project.overview.knowledge")}
-            </LinkButton>
-            <LinkButton to={`/projects/${projectId}/history`}>
-              {t("project.overview.history")}
-            </LinkButton>
-            <LinkButton to={`/projects/${projectId}/settings`}>
-              {t("project.overview.settings")}
-            </LinkButton>
-            <LinkButton to={`/projects/${projectId}/goals/new`} variant="primary">
-              {t("project.overview.newGoal")}
-            </LinkButton>
-          </>
+          <LinkButton to={`/projects/${projectId}/goals/new`} variant="primary">
+            {t("project.overview.newGoal")}
+          </LinkButton>
         }
       />
 
       {allGoals.length === 0 ? (
-        <EmptyState title={t("project.overview.emptyGoalsTitle")} icon="🎯">
+        <EmptyState title={t("project.overview.emptyGoalsTitle")} icon={<Target />}>
           <LinkButton to={`/projects/${projectId}/goals/new`} variant="primary">
             {t("project.overview.emptyGoalsCta")}
           </LinkButton>

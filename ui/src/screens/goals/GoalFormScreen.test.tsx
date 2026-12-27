@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
@@ -214,11 +214,12 @@ describe("GoalFormScreen — create mode", () => {
   it("shows breadcrumbs back to project", async () => {
     renderRoute("/projects/p1/goals/new", { handlers: baseHandlers });
 
-    expect(await screen.findByRole("link", { name: "Space Game" })).toHaveAttribute(
+    const breadcrumb = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).getByRole("link", { name: "Space Game" })).toHaveAttribute(
       "href",
       "/projects/p1",
     );
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
+    expect(within(breadcrumb).getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
   });
 });
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { ChevronDown, ChevronRight, Layers, ListTodo, Target } from "lucide-react";
 import { useListEpicsInfinite } from "../../api/generated/epics/epics";
 import { useListTasksInfinite } from "../../api/generated/tasks/tasks";
 import type { Goal } from "../../api/generated/model/goal";
@@ -63,11 +64,11 @@ function GoalRow({
           aria-expanded={expanded}
           aria-label={label}
         >
-          {expanded ? "▼" : "▶"}
+          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
         <span className={styles.title}>
           <Link className={styles.titleLink} to={`/projects/${projectId}/goals/${goal.id}`}>
-            {"\u{1F3AF}"} {goal.title}
+            <Target size={14} /> {goal.title}
           </Link>
         </span>
         <span className={styles.meta}>
@@ -144,11 +145,11 @@ function EpicRow({
           aria-expanded={expanded}
           aria-label={label}
         >
-          {expanded ? "▼" : "▶"}
+          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
         <span className={styles.title}>
           <Link className={styles.titleLink} to={`/projects/${projectId}/epics/${epic.id}`}>
-            {"\u{1F3D7}\u{FE0F}"} {epic.title}
+            <Layers size={14} /> {epic.title}
           </Link>
         </span>
         <span className={styles.meta}>
@@ -197,7 +198,7 @@ function TaskList({
           >
             <span className={styles.title}>
               <Link className={styles.titleLink} to={`/projects/${projectId}/tasks/${task.id}`}>
-                {"\u{1F4CB}"} {task.title}
+                <ListTodo size={14} /> {task.title}
               </Link>
             </span>
             <span className={styles.meta}>

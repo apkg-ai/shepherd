@@ -2,6 +2,7 @@
   font-size: var(--text-md);
   line-height: 1.6;
   overflow-wrap: anywhere;
+  max-width: var(--width-prose);
 }
 
 .markdown > :first-child {

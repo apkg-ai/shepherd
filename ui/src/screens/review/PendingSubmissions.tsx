@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { CircleCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getListSubmissionsQueryKey, listSubmissions } from "../../api/generated/reviews/reviews";
 import { getGetTaskQueryOptions } from "../../api/generated/tasks/tasks";
@@ -78,7 +79,7 @@ export function PendingSubmissions({
     return <ErrorState error={queue.error} onRetry={() => void queue.refetch()} />;
   }
   if (queue.data.items.length === 0) {
-    return <EmptyState title={t("review.queue.empty")} icon="✅" />;
+    return <EmptyState title={t("review.queue.empty")} icon={<CircleCheck />} />;
   }
 
   return (

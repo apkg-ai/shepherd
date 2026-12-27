@@ -60,7 +60,10 @@ test.describe("hierarchy flow", () => {
     await page.getByRole("link", { name: "E2E Goal" }).click();
     await expect(page.getByRole("heading", { name: "E2E Goal" })).toBeVisible();
 
-    await page.getByRole("link", { name: "E2E Test Project" }).click();
+    await page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "E2E Test Project" })
+      .click();
     await expect(page.getByRole("heading", { name: "E2E Test Project" })).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
@@ -78,7 +81,7 @@ test.describe("hierarchy flow", () => {
     await login(page);
     await page.goto("/#/");
 
-    await page.getByRole("link", { name: "E2E Test Project" }).click();
+    await page.getByRole("main").getByRole("link", { name: "E2E Test Project" }).click();
     // Project overview defaults to graph — switch to table to click goal link
     await page.getByRole("button", { name: "Table view" }).click();
     await page.getByRole("link", { name: "E2E Goal" }).click();
@@ -105,7 +108,7 @@ test.describe("hierarchy flow", () => {
     await login(page);
     await page.goto("/#/");
 
-    await page.getByRole("link", { name: "E2E Test Project" }).click();
+    await page.getByRole("main").getByRole("link", { name: "E2E Test Project" }).click();
     // Project overview defaults to graph — switch to table to click goal link
     await page.getByRole("button", { name: "Table view" }).click();
     await page.getByRole("link", { name: "Updated Goal" }).click();

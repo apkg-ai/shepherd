@@ -5,7 +5,8 @@
     },
     "nav": {
       "label": "Main",
-      "agents": "Agents"
+      "agents": "Agents",
+      "projects": "Projects"
     }
   },
   "auth": {
@@ -14,7 +15,7 @@
       "description": "Enter your owner token to continue.",
       "tokenLabel": "Owner token",
       "tokenPlaceholder": "Paste your token",
-      "tokenHint": "Your token is in the .shepherd/identity file created when the daemon starts.",
+      "tokenHint": "Your token is in the owner-token file of the daemon's data directory: by default ~/.local/share/shepherd/v1 on Linux ($XDG_DATA_HOME/shepherd/v1 when set) and ~/Library/Application Support/Shepherd/v1 on macOS.",
       "submit": "Sign in",
       "invalidToken": "Invalid or expired token.",
       "forbidden": "This token does not have browser session capability."
@@ -387,6 +388,18 @@
       "showArchived": "Show archived projects",
       "emptyText": "A project holds the goals, epics and tasks that humans and agents work through. Create one, or import a project exported from another Shepherd."
     },
+    "nav": {
+      "label": "Project",
+      "menu": "Project menu",
+      "overview": "Overview",
+      "review": "Review",
+      "knowledge": "Knowledge",
+      "history": "History",
+      "settings": "Settings",
+      "reviewCount_one": ", {{count}} waiting for you",
+      "reviewCount_other": ", {{count}} waiting for you",
+      "reviewCountMany": ", more than 99 waiting for you"
+    },
     "overview": {
       "emptyGoalsCta": "Create your first goal",
       "emptyGoalsTitle": "No goals yet",
@@ -394,11 +407,7 @@
       "epicCount_other": "{{count}} epics",
       "goalCount_one": "{{count}} goal",
       "goalCount_other": "{{count}} goals",
-      "newGoal": "New goal",
-      "knowledge": "Knowledge",
-      "review": "Review",
-      "settings": "Settings",
-      "history": "History"
+      "newGoal": "New goal"
     },
     "import": {
       "title": "Import a project",

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import { Layers, Network } from "lucide-react";
 import { ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { Edge, EdgeChangeset, Node, NodeChangeset } from "@xyflow/react";
@@ -117,7 +118,7 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
         }),
         data: {
           ...data,
-          typeIcon: "\u{1F3D7}\u{FE0F}",
+          typeIcon: <Layers size={14} />,
           selected: n.id === selection,
           dimmed: selection !== null && n.id !== selection && !neighbors.has(n.id),
           expandable: false,
@@ -267,7 +268,7 @@ function ProjectGraphViewInner({ projectId, listContent }: ProjectGraphViewProps
       ) : !visibleGoals.length ? (
         <>
           <GraphToolbar {...toolbarProps} />
-          <EmptyState title={t("graph.state.empty")} icon="🔗" />
+          <EmptyState title={t("graph.state.empty")} icon={<Network />} />
         </>
       ) : (
         <>

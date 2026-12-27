@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import { ClipboardList } from "lucide-react";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useGetProject } from "../../api/generated/projects/projects";
@@ -91,7 +92,7 @@ export function EpicDetailScreen() {
       <EligibilityPanel eligibility={epic.data.eligibility} projectId={projectId!} />
 
       {graphQuery.isSuccess && graphQuery.data.nodes.length === 0 ? (
-        <EmptyState title={t("epic.detail.emptyTasksTitle")} icon="📋">
+        <EmptyState title={t("epic.detail.emptyTasksTitle")} icon={<ClipboardList />}>
           <p className={styles.emptyHint}>{t("epic.detail.emptyTasksCta")}</p>
         </EmptyState>
       ) : (

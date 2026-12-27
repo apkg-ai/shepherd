@@ -15,9 +15,13 @@
 
 .emptyIcon {
   display: block;
-  font-size: 40px;
   margin-bottom: var(--space-3);
   line-height: 1;
+}
+
+.emptyIcon svg {
+  width: 32px;
+  height: 32px;
 }
 
 .emptyTitle {

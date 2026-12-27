@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import { Layers } from "lucide-react";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useGetProject } from "../../api/generated/projects/projects";
@@ -77,7 +78,7 @@ export function GoalDetailScreen() {
       </PageHeader>
 
       {graphQuery.isSuccess && graphQuery.data.nodes.length === 0 ? (
-        <EmptyState title={t("goal.detail.emptyEpicsTitle")} icon="🏗️">
+        <EmptyState title={t("goal.detail.emptyEpicsTitle")} icon={<Layers />}>
           <p className={styles.emptyHint}>{t("goal.detail.emptyEpicsCta")}</p>
         </EmptyState>
       ) : (

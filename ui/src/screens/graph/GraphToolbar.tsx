@@ -1,4 +1,16 @@
 import { useTranslation } from "react-i18next";
+import {
+  Eye,
+  EyeOff,
+  List,
+  ListTree,
+  Maximize,
+  Network,
+  Plus,
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import styles from "./GraphToolbar.module.css";
 
 interface GraphToolbarProps {
@@ -49,7 +61,7 @@ export function GraphToolbar({
             aria-label={t("graph.action.zoomIn")}
             title={t("graph.action.zoomIn")}
           >
-            ⊕
+            <ZoomIn size={16} />
           </button>
           <button
             type="button"
@@ -58,7 +70,7 @@ export function GraphToolbar({
             aria-label={t("graph.action.zoomOut")}
             title={t("graph.action.zoomOut")}
           >
-            ⊖
+            <ZoomOut size={16} />
           </button>
           <button
             type="button"
@@ -67,7 +79,7 @@ export function GraphToolbar({
             aria-label={t("graph.action.fit")}
             title={t("graph.action.fit")}
           >
-            ⊡
+            <Maximize size={16} />
           </button>
           {onResetLayout && (
             <button
@@ -77,7 +89,7 @@ export function GraphToolbar({
               aria-label={t("graph.action.resetLayout")}
               title={t("graph.action.resetLayout")}
             >
-              ↺
+              <RotateCcw size={16} />
             </button>
           )}
           <div className={styles.separator} />
@@ -89,7 +101,7 @@ export function GraphToolbar({
             aria-label={t("graph.action.addDependency")}
             title={t("graph.action.addDependency")}
           >
-            +
+            <Plus size={16} />
           </button>
         </>
       )}
@@ -106,7 +118,7 @@ export function GraphToolbar({
               }
               title={viewMode === "list" ? t("graph.action.graphView") : t("graph.action.listView")}
             >
-              {viewMode === "list" ? "⊞" : "☰"}
+              {viewMode === "list" ? <Network size={16} /> : <List size={16} />}
             </button>
           )}
           {onToggleTable && (
@@ -121,7 +133,7 @@ export function GraphToolbar({
                 viewMode === "table" ? t("graph.action.graphView") : t("graph.action.tabsView")
               }
             >
-              {viewMode === "table" ? "⊞" : "▤"}
+              {viewMode === "table" ? <Network size={16} /> : <ListTree size={16} />}
             </button>
           )}
           {onToggleHideCompleted && (
@@ -137,7 +149,7 @@ export function GraphToolbar({
               }
               aria-pressed={hideCompleted}
             >
-              ✓
+              {hideCompleted ? <Eye size={16} /> : <EyeOff size={16} />}
             </button>
           )}
         </>

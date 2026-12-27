@@ -107,11 +107,12 @@ describe("TaskDetailScreen", () => {
   it("shows breadcrumbs to project", async () => {
     renderRoute("/projects/p1/tasks/t1", { handlers: baseHandlers });
 
-    expect(await screen.findByRole("link", { name: "Space Game" })).toHaveAttribute(
+    const breadcrumb = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).getByRole("link", { name: "Space Game" })).toHaveAttribute(
       "href",
       "/projects/p1",
     );
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
+    expect(within(breadcrumb).getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/");
   });
 
   it("renders task action buttons from allowed_actions", async () => {

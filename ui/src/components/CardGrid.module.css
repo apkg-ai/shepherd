@@ -9,38 +9,39 @@
 
 .card {
   border: 1px solid var(--color-border);
-  border-left: 3px solid transparent;
   border-radius: var(--radius-2);
   background: var(--color-surface-raised);
+  box-shadow: inset 3px 0 0 var(--card-stripe, transparent);
   transition:
     box-shadow 0.15s,
     border-color 0.15s;
 }
 
 .card:hover {
-  box-shadow: var(--shadow-1);
-  border-left-color: var(--color-accent);
+  box-shadow:
+    var(--shadow-1),
+    inset 3px 0 0 var(--card-stripe, var(--color-accent));
 }
 
-/* Status-colored left border */
+/* Status-colored left stripe */
 .card[data-status="proposed"] {
-  border-left-color: var(--color-warning);
+  --card-stripe: var(--color-warning);
 }
 
 .card[data-status="open"] {
-  border-left-color: var(--color-info);
+  --card-stripe: var(--color-info);
 }
 
 .card[data-status="active"] {
-  border-left-color: var(--color-accent);
+  --card-stripe: var(--color-accent);
 }
 
 .card[data-status="done"] {
-  border-left-color: var(--color-success);
+  --card-stripe: var(--color-success);
 }
 
 .card[data-status="cancelled"] {
-  border-left-color: var(--color-danger);
+  --card-stripe: var(--color-danger);
 }
 
 .cardLink {

@@ -165,7 +165,11 @@ describe("ProjectSettingsScreen — details and defaults", () => {
     const defaults = await section("Details and defaults");
     await user.type(within(defaults).getByLabelText("Description"), " Updated.");
 
-    await user.click(screen.getByRole("link", { name: "Projects" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", {
+        name: "Projects",
+      }),
+    );
 
     const dialog = await screen.findByRole("dialog", { name: "Discard your changes?" });
     await user.click(within(dialog).getByRole("button", { name: "Discard changes" }));
