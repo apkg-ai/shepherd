@@ -51,6 +51,10 @@ describe("ProjectSidebar", () => {
       "href",
       "/projects/p1",
     );
+    expect(within(nav).getByRole("link", { name: "Tasks" })).toHaveAttribute(
+      "href",
+      "/projects/p1/tasks",
+    );
     expect(within(nav).getByRole("link", { name: "Review" })).toHaveAttribute(
       "href",
       "/projects/p1/review",
@@ -89,6 +93,28 @@ describe("ProjectSidebar", () => {
       "page",
     );
     expect(within(nav).getByRole("link", { name: "Review" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks Tasks current on the task list", async () => {
+    renderSidebar("/projects/p1/tasks");
+
+    const nav = await screen.findByRole("navigation", { name: "Project" });
+    expect(within(nav).getByRole("link", { name: "Tasks" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("highlights Tasks without aria-current on a task detail page", async () => {
+    renderSidebar("/projects/p1/tasks/t1");
+
+    const nav = await screen.findByRole("navigation", { name: "Project" });
+    const tasks = within(nav).getByRole("link", { name: "Tasks" });
+    expect(tasks).toHaveAttribute("data-active", "true");
+    expect(tasks).not.toHaveAttribute("aria-current");
+    const overview = within(nav).getByRole("link", { name: "Overview" });
+    expect(overview).not.toHaveAttribute("data-active");
+    expect(overview).not.toHaveAttribute("aria-current");
   });
 
   it("shows the project name as plain text, with the archived badge when archived", () => {

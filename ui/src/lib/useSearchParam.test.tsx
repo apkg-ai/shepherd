@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useNavigationType } from "react-router";
 import { describe, expect, it } from "vitest";
-import { useSearchParam } from "./useSearchParam";
+import { useSearchParam, useSearchText } from "./useSearchParam";
 
 function Probe() {
   const [value, setValue] = useSearchParam("tab", ["a", "b"], "a");
@@ -68,5 +68,60 @@ describe("useSearchParam", () => {
     await user.click(screen.getByRole("button", { name: "set b" }));
 
     expect(screen.getByTestId("navigation")).toHaveTextContent("REPLACE");
+  });
+});
+
+function TextProbe() {
+  const [value, setValue] = useSearchText("q");
+  const location = useLocation();
+  return (
+    <>
+      <output data-testid="text">{value}</output>
+      <output data-testid="search">{location.search}</output>
+      <button type="button" onClick={() => setValue("parser")}>
+        set parser
+      </button>
+      <button type="button" onClick={() => setValue("")}>
+        clear
+      </button>
+    </>
+  );
+}
+
+function renderTextProbe(entry: string) {
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <TextProbe />
+    </MemoryRouter>,
+  );
+}
+
+describe("useSearchText", () => {
+  it("reads the raw value, or empty when the param is missing", () => {
+    renderTextProbe("/?q=parser&keep=1");
+    expect(screen.getByTestId("text")).toHaveTextContent("parser");
+
+    cleanup();
+    renderTextProbe("/");
+    expect(screen.getByTestId("text")).toHaveTextContent("");
+  });
+
+  it("setting a value keeps the other params", async () => {
+    const user = userEvent.setup();
+    renderTextProbe("/?keep=1");
+
+    await user.click(screen.getByRole("button", { name: "set parser" }));
+
+    expect(screen.getByTestId("search")).toHaveTextContent("?keep=1&q=parser");
+  });
+
+  it("setting an empty value removes the param and keeps the others", async () => {
+    const user = userEvent.setup();
+    renderTextProbe("/?q=parser&keep=1");
+
+    await user.click(screen.getByRole("button", { name: "clear" }));
+
+    expect(screen.getByTestId("search")).toHaveTextContent("?keep=1");
+    expect(screen.getByTestId("text")).toHaveTextContent("");
   });
 });

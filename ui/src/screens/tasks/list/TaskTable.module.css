@@ -1,0 +1,7 @@
+.table {
+  composes: table from "../../../styles/surfaces.module.css";
+}
+
+.scroll {
+  overflow-x: auto;
+}

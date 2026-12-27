@@ -1,0 +1,27 @@
+.root {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
+.label {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.select {
+  composes: select from "./Input.module.css";
+}
+
+/* Element plus class outranks Input.module.css, whatever order the CSS files load in. */
+select.select {
+  box-sizing: border-box;
+  width: auto;
+  min-height: 32px;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  max-width: min(24rem, 100%);
+}

@@ -1,9 +1,9 @@
-export type Section = "overview" | "review" | "knowledge" | "history" | "settings";
+export type Section = "overview" | "tasks" | "review" | "knowledge" | "history" | "settings";
 
 const BY_FIRST_SEGMENT: Record<string, Section> = {
   goals: "overview",
   epics: "overview",
-  tasks: "overview",
+  tasks: "tasks",
   review: "review",
   submissions: "review",
   knowledge: "knowledge",

@@ -61,6 +61,9 @@
     "link": {
       "pullRequest": "Pull request"
     },
+    "list": {
+      "showMore": "Show {{count}} more"
+    },
     "phase": {
       "planning": "Planning",
       "planReview": "Plan review",
@@ -323,6 +326,34 @@
       "updateSubmit": "Save changes",
       "workReviewLabel": "Work review"
     },
+    "list": {
+      "title": "Tasks",
+      "description": "Every task in the project, most recently updated first.",
+      "search": "Search tasks",
+      "searchPlaceholder": "Title or description",
+      "status": "Status",
+      "phase": "Phase",
+      "phaseAll": "Any",
+      "type": "Type",
+      "typeAll": "Any type",
+      "epic": "Epic",
+      "epicAll": "Any epic",
+      "showing": "{{matching}} of {{total}} tasks",
+      "clear": "Clear filters",
+      "emptyTitle": "No tasks yet",
+      "emptyText": "Tasks are created inside an epic: open an epic and choose New task.",
+      "noMatch": "No tasks match these filters."
+    },
+    "table": {
+      "task": "Task",
+      "status": "Status",
+      "phase": "Phase",
+      "type": "Type",
+      "where": "Where",
+      "claimedBy": "Claimed by",
+      "claimUntil": "Claimed until {{time}}",
+      "updated": "Updated"
+    },
     "lease": {
       "heldExecute": "You hold the execution claim until {{time}}.",
       "heldPlan": "You hold the planning claim until {{time}}."
@@ -394,6 +425,7 @@
       "label": "Project",
       "menu": "Project menu",
       "overview": "Overview",
+      "tasks": "Tasks",
       "review": "Review",
       "knowledge": "Knowledge",
       "history": "History",

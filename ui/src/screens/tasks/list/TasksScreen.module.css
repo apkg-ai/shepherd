@@ -1,0 +1,21 @@
+/* Outranks index.css input[type="search"] and Input.module.css, whatever order they load in. */
+.search[type="search"] {
+  box-sizing: border-box;
+  width: min(20rem, 100%);
+  min-height: 32px;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.summary p {
+  margin: 0;
+}

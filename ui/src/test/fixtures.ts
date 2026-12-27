@@ -1,5 +1,6 @@
 import type { Actor } from "../api/generated/model/actor";
 import type { BrowserSession } from "../api/generated/model/browserSession";
+import type { Claim } from "../api/generated/model/claim";
 import type { Counts } from "../api/generated/model/counts";
 import type { Dependency } from "../api/generated/model/dependency";
 import type { Document } from "../api/generated/model/document";
@@ -280,6 +281,23 @@ export function makeSession(overrides?: Partial<Session>): Session {
     client_session_id: "",
     document_revision_ids: [],
     links: [],
+    ...overrides,
+  };
+}
+
+export function makeClaim(overrides?: Partial<Claim>): Claim {
+  const ts = now();
+  return {
+    id: crypto.randomUUID(),
+    task_id: crypto.randomUUID(),
+    actor_id: crypto.randomUUID(),
+    phase: "execute",
+    submission_ids: [],
+    acquired_at: ts,
+    expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    status: "active",
+    task_revision: 1,
+    plan_revision_ids: [],
     ...overrides,
   };
 }

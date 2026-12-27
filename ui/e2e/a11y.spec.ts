@@ -108,6 +108,11 @@ test.describe("hierarchy a11y", () => {
     await auditRoute(page, `/#/projects/${projectId}/epics/${epicId}`, "epic-detail");
   });
 
+  test("project tasks pass WCAG AA", async ({ page }) => {
+    await login(page);
+    await auditRoute(page, `/#/projects/${projectId}/tasks`, "project-tasks");
+  });
+
   test("task detail passes WCAG AA", async ({ page }) => {
     await login(page);
     await auditRoute(page, `/#/projects/${projectId}/tasks/${taskId}`, "task-detail");

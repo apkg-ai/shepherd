@@ -10,6 +10,7 @@ import { GoalFormScreen } from "./screens/goals/GoalFormScreen";
 import { EpicDetailScreen } from "./screens/epics/EpicDetailScreen";
 import { EpicFormScreen } from "./screens/epics/EpicFormScreen";
 import { TaskFormScreen } from "./screens/tasks/TaskFormScreen";
+import { TasksScreen } from "./screens/tasks/list/TasksScreen";
 import { TaskDetailScreen } from "./screens/tasks/detail/TaskDetailScreen";
 import { DocumentDetailScreen } from "./screens/documents/DocumentDetailScreen";
 import { DocumentEditorScreen } from "./screens/documents/DocumentEditorScreen";
@@ -50,6 +51,7 @@ export const routes: RouteObject[] = [
               { path: "epics/:epicId", element: <EpicDetailScreen /> },
               { path: "epics/:epicId/edit", element: <EpicFormScreen /> },
               { path: "epics/:epicId/tasks/new", element: <TaskFormScreen /> },
+              { path: "tasks", element: <TasksScreen /> },
               { path: "tasks/:taskId", element: <TaskDetailScreen /> },
               { path: "tasks/:taskId/edit", element: <TaskFormScreen /> },
               { path: "documents/new", element: <DocumentEditorScreen /> },

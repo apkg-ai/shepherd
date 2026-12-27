@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router";
-import { BookOpen, History, Inbox, LayoutDashboard, Settings } from "lucide-react";
+import { BookOpen, History, Inbox, LayoutDashboard, ListTodo, Settings } from "lucide-react";
 import type { Project } from "../api/generated/model/project";
 import { ArchivedBadge } from "../components/ArchivedBadge";
 import { REVIEW_COUNT_CAP, useReviewCount } from "../lib/reviewCount";
@@ -20,6 +20,13 @@ const LINKS: {
     to: (id) => `/projects/${id}`,
     labelKey: "project.nav.overview",
     icon: LayoutDashboard,
+    end: true,
+  },
+  {
+    section: "tasks",
+    to: (id) => `/projects/${id}/tasks`,
+    labelKey: "project.nav.tasks",
+    icon: ListTodo,
     end: true,
   },
   {
@@ -96,6 +103,7 @@ export function ProjectSidebar({ project }: { project: Project }) {
                 to={to(project.id)}
                 end={end}
                 onClick={closeFromLink}
+                data-active={section === key ? "true" : undefined}
                 className={({ isActive }) =>
                   isActive || section === key ? `${styles.link} ${styles.linkActive}` : styles.link
                 }

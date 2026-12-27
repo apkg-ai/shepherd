@@ -11,9 +11,18 @@ interface StatusFilterProps {
   counts: { active: number; done: number; total: number };
   /** Counts cover loaded pages only, so each is a lower bound. */
   partial?: boolean;
+  label?: string;
+  showLabel?: boolean;
 }
 
-export function StatusFilter({ value, onChange, counts, partial = false }: StatusFilterProps) {
+export function StatusFilter({
+  value,
+  onChange,
+  counts,
+  partial = false,
+  label,
+  showLabel = false,
+}: StatusFilterProps) {
   const { t } = useTranslation();
 
   const count = (n: number) => (partial ? t("filter.status.atLeast", { count: n }) : n);
@@ -25,7 +34,8 @@ export function StatusFilter({ value, onChange, counts, partial = false }: Statu
 
   return (
     <Segmented
-      label={t("filter.status.label")}
+      label={label ?? t("filter.status.label")}
+      showLabel={showLabel}
       options={options}
       value={value}
       onChange={onChange}

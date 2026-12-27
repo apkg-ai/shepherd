@@ -1,9 +1,11 @@
 import { CircleCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { ShowMore } from "../../components/ShowMore";
 import { EmptyState } from "../../components/states";
 import { useActorLabels } from "../../lib/actors";
 import { formatDateTime, formatRelative } from "../../lib/format";
+import { useRenderLimit } from "../../lib/useRenderLimit";
 import { QUEUE_CAP, useRowContext, type ReviewRow } from "./useReviewQueue";
 import styles from "./ReviewTable.module.css";
 
@@ -24,7 +26,8 @@ interface ReviewTableProps {
 export function ReviewTable({ projectId, rows, empty, capped = false }: ReviewTableProps) {
   const { t } = useTranslation();
   const actorLabel = useActorLabels();
-  const context = useRowContext(projectId, rows);
+  const { visible, remaining, showMore } = useRenderLimit(rows);
+  const context = useRowContext(projectId, visible);
 
   if (rows.length === 0) {
     return <EmptyState title={empty} icon={<CircleCheck />} />;
@@ -50,7 +53,7 @@ export function ReviewTable({ projectId, rows, empty, capped = false }: ReviewTa
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {visible.map((row) => {
               const { title, epicTitle, goalTitle } = context(row);
               const where = [goalTitle, epicTitle].filter(Boolean).join(" › ");
               return (
@@ -77,6 +80,7 @@ export function ReviewTable({ projectId, rows, empty, capped = false }: ReviewTa
           </tbody>
         </table>
       </div>
+      <ShowMore remaining={remaining} onClick={showMore} />
     </>
   );
 }
