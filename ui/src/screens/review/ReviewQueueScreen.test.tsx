@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Epic } from "../../api/generated/model/epic";
@@ -246,7 +246,7 @@ describe("ReviewQueueScreen", () => {
     expect(await screen.findByText("No proposals awaiting review")).toBeInTheDocument();
   });
 
-  it("caps a very long queue at its oldest submissions", async () => {
+  it("caps a very long queue at its oldest submissions and pages the table", async () => {
     const user = userEvent.setup();
     // Newest first, as the API lists them: q0 is the newest, q1000 the oldest.
     const many = Array.from({ length: 1001 }, (_, i) =>
@@ -259,10 +259,18 @@ describe("ReviewQueueScreen", () => {
     expect(
       await screen.findByText("Showing the oldest 1000 pending submissions."),
     ).toBeInTheDocument();
-    const links = within(await panel()).getAllByRole("link");
-    expect(links).toHaveLength(1000);
-    expect(links[0]).toHaveAttribute("href", "/projects/p1/submissions/q1000");
-    expect(links.at(-1)).toHaveAttribute("href", "/projects/p1/submissions/q1");
+    const links = () => within(screen.getByRole("tabpanel")).getAllByRole("link");
+    await waitFor(() => expect(links()).toHaveLength(200));
+    expect(links()[0]).toHaveAttribute("href", "/projects/p1/submissions/q1000");
+
+    await user.click(screen.getByRole("button", { name: "Show 200 more" }));
+    await waitFor(() => expect(links()).toHaveLength(400));
+
+    // Switching tab remounts the table, back to the first 200 rows.
+    await user.click(screen.getByRole("tab", { name: /^Plans/ }));
+    await user.click(screen.getByRole("tab", { name: /^Work/ }));
+    await waitFor(() => expect(links()).toHaveLength(200));
+    expect(screen.getByRole("button", { name: "Show 200 more" })).toBeInTheDocument();
 
     // The notice belongs to the submission tabs; proposals never show it.
     await user.click(screen.getByRole("tab", { name: /^Proposals/ }));

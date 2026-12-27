@@ -17,6 +17,7 @@ import type { DocumentRevision } from "../api/generated/model/documentRevision";
 import type { Review } from "../api/generated/model/review";
 import type { Session } from "../api/generated/model/session";
 import type { Submission } from "../api/generated/model/submission";
+import type { Claim } from "../api/generated/model/claim";
 import { makeDependency, makeGraph } from "./fixtures";
 
 // Empty pages for the sidebar's review count; per-test server.use handlers take precedence.
@@ -95,6 +96,21 @@ export function taskListHandler(tasks: Task[]) {
 
 export function taskHandler(task: Task) {
   return http.get(`/api/v1/projects/:projectId/tasks/${task.id}`, () => HttpResponse.json(task));
+}
+
+/** Claims filtered by the list's `active` query, in cursor pages like the API's keyset lists. */
+export function claimListHandler(claims: Claim[], pageSize = 50) {
+  return http.get("*/api/v1/projects/:projectId/claims", ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const matches = claims.filter(
+      (claim) => params.get("active") !== "true" || claim.status === "active",
+    );
+    const start = Number(params.get("cursor") ?? 0);
+    const end = start + Math.min(Number(params.get("limit") ?? 50), pageSize);
+    return HttpResponse.json(
+      makePage(matches.slice(start, end), end < matches.length ? String(end) : undefined),
+    );
+  });
 }
 
 export function taskTypeListHandler(taskTypes: TaskType[]) {

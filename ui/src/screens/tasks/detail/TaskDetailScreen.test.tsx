@@ -81,7 +81,8 @@ describe("TaskDetailScreen", () => {
     renderRoute("/projects/p1/tasks/t1", { handlers: baseHandlers });
 
     const metadata = await screen.findByRole("region", { name: "Task metadata" });
-    expect(metadata).toHaveTextContent("Code");
+    // The registry label replaces the raw type key once task types load.
+    await waitFor(() => expect(metadata).toHaveTextContent("Code"));
     expect(metadata).toHaveTextContent("Yes");
     expect(metadata).toHaveTextContent("Agent");
     expect(metadata).toHaveTextContent("Human");
@@ -196,7 +197,8 @@ describe("TaskDetailScreen", () => {
     renderRoute("/projects/p1/tasks/t1", { handlers: baseHandlers });
 
     const metadata = await screen.findByRole("region", { name: "Task metadata" });
-    expect(metadata).toHaveTextContent("Code");
+    // The registry label replaces the raw type key once task types load.
+    await waitFor(() => expect(metadata).toHaveTextContent("Code"));
     expect(metadata).not.toHaveTextContent("code_change");
   });
 

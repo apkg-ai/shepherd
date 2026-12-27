@@ -81,6 +81,7 @@ export function ReviewQueueScreen() {
           <ErrorState error={queue.error} onRetry={queue.retry} />
         ) : (
           <ReviewTable
+            key={`${tab}-${policy}`}
             projectId={projectId!}
             rows={queue.tabs[tab]}
             empty={empty}

@@ -152,6 +152,7 @@ test.describe("project shell", () => {
     await expect(button).toHaveAttribute("aria-expanded", "true");
     await expect(list).toBeVisible();
     await expect(list.getByRole("link", { name: "Overview" })).toBeVisible();
+    await expect(list.getByRole("link", { name: "Tasks" })).toBeVisible();
 
     await list.getByRole("link", { name: "History" }).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}/history$`));
@@ -170,6 +171,7 @@ test.describe("project shell", () => {
     await expect(page.getByRole("button", { name: "Project menu" })).toBeHidden();
     const nav = page.getByRole("navigation", { name: "Project" });
     await expect(nav.getByRole("link", { name: "Overview" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Tasks" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "History" })).toBeVisible();
   });
 });
