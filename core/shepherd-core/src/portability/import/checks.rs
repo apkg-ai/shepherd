@@ -7,6 +7,7 @@ use super::staging::pointer;
 use crate::error::DomainError;
 use crate::model::{Counts, DependencyLevel};
 use crate::portability::dag::find_cycle;
+use crate::portability::section::Section;
 use crate::queries::graph::{dependency_table, scope_parent, scope_rule};
 use crate::queries::hierarchy::{CountScope, task_counts_by};
 use crate::storage::StorageError;
@@ -81,6 +82,25 @@ const RULES: &[(&str, &str)] = &[
          WHERE e.status IN ('done', 'cancelled') AND t.status NOT IN ('done', 'cancelled') ORDER BY t.rowid",
         "a done or cancelled epic cannot hold unfinished tasks",
     ),
+    // An event's resource names a record of its own type, when it names one.
+    (
+        "SELECT CAST(e.id AS TEXT), 'resource_id' FROM events e \
+         WHERE EXISTS (SELECT 1 FROM id_map m WHERE m.old_id = e.resource_id) AND NOT EXISTS \
+         (SELECT 1 FROM id_map m WHERE m.old_id = e.resource_id AND m.kind = CASE e.type \
+         WHEN 'project.changed' THEN 'project' WHEN 'goal.changed' THEN 'goals' \
+         WHEN 'epic.changed' THEN 'epics' WHEN 'task.changed' THEN 'tasks' \
+         WHEN 'dependency.changed' THEN 'dependencies' WHEN 'claim.changed' THEN 'claim' \
+         WHEN 'session.recorded' THEN 'sessions' WHEN 'document.changed' THEN 'documents' \
+         WHEN 'submission.changed' THEN 'submissions' WHEN 'review.recorded' THEN 'reviews' \
+         WHEN 'task_type.changed' THEN 'task_types' END) ORDER BY e.id",
+        "must name a record of the event's type",
+    ),
+    (
+        "SELECT CAST(e.id AS TEXT), 'resource_id' FROM events e \
+         WHERE e.type = 'project.changed' AND e.resource_id != (SELECT id FROM projects) \
+         ORDER BY e.id",
+        "must be the exported project's id",
+    ),
 ];
 
 /// Cross-record invariants (plan/13), all before any destination write.
@@ -109,14 +129,14 @@ fn reference_sql(reference: &Reference) -> String {
     );
     if reference.array {
         format!(
-            "SELECT t.id, '{column}/' || j.key FROM {table} t, json_each(t.{column}) j \
+            "SELECT CAST(t.id AS TEXT), '{column}/' || j.key FROM {table} t, json_each(t.{column}) j \
              WHERE NOT EXISTS (SELECT 1 FROM id_map m WHERE m.old_id = j.value AND m.kind = {kind}) \
              ORDER BY t.rowid, j.key"
         )
     } else {
         let field = wire_field(column);
         format!(
-            "SELECT t.id, '{field}' FROM {table} t WHERE t.{column} IS NOT NULL AND NOT EXISTS \
+            "SELECT CAST(t.id AS TEXT), '{field}' FROM {table} t WHERE t.{column} IS NOT NULL AND NOT EXISTS \
              (SELECT 1 FROM id_map m WHERE m.old_id = t.{column} AND m.kind = {kind}) \
              ORDER BY t.rowid"
         )
@@ -151,12 +171,22 @@ async fn reject(
     let Some((id, field)) = hit else {
         return Ok(());
     };
-    let (kind, idx): (String, i64) =
+    let found: Option<(String, i64)> =
         sqlx::query_as("SELECT kind, idx FROM id_map WHERE old_id = ?1")
             .bind(&id)
-            .fetch_one(conn)
+            .fetch_optional(conn)
             .await
             .map_err(StorageError::from)?;
+    let (kind, idx) = match found {
+        Some(found) => found,
+        // Record ids are UUIDs; an integer id is a staged event's position.
+        None => {
+            let Ok(position) = id.parse::<i64>() else {
+                return Err(StorageError::Corrupt(format!("unstaged id {id}")).into());
+            };
+            (Section::Events.name().to_string(), position - 1)
+        }
+    };
     Err(invalid(pointer(&kind, idx, &field), message))
 }
 

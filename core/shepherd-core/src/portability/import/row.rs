@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use super::ImportRecord;
 use crate::error::DomainError;
-use crate::model::{LifecycleRecord, Revision};
+use crate::model::{Event, LifecycleRecord, Revision};
 use crate::queries::graph::dependency_table;
 use crate::storage::StorageError;
 use crate::storage::rows::format_ts;
@@ -110,6 +110,22 @@ fn json(value: &impl Serialize) -> Result<String, DomainError> {
 
 fn id_list(ids: &[Uuid]) -> Result<String, DomainError> {
     json(&ids.iter().map(Uuid::to_string).collect::<Vec<_>>())
+}
+
+/// A staged event keeps its document position as id; the destination renumbers.
+pub(super) fn event_row(index: i64, e: &Event) -> Result<Row, DomainError> {
+    Ok(Row::new("events")
+        .int("id", index + 1)
+        .text("project_id", e.project_id)
+        .text("actor_id", e.actor_id)
+        .text("command_id", e.command_id)
+        .text("type", e.event_type.as_str())
+        .text("resource_id", e.resource_id)
+        .int("resource_revision", e.resource_revision)
+        .time("occurred_at", &e.occurred_at)
+        .text("affected_ids", id_list(&e.affected_ids)?)
+        .text("action", &e.action)
+        .text("reason", &e.reason))
 }
 
 pub(super) fn row(record: &ImportRecord) -> Result<(Uuid, Row), DomainError> {
@@ -272,5 +288,6 @@ pub(super) fn row(record: &ImportRecord) -> Result<(Uuid, Row), DomainError> {
                 .flag("revoked", a.revoked)
                 .time("created_at", &a.created_at),
         ),
+        ImportRecord::Event(_) => unreachable!("events stage through event_row"),
     })
 }

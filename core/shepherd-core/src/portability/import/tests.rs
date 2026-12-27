@@ -21,7 +21,9 @@ async fn every_id_column_in_the_staged_schema_is_remapped() {
         assert!(!columns.is_empty(), "{} is staged", table.name());
         for column in columns {
             // client_session_id is the client's external id, not an imported record.
+            // events.id is an integer rowid the destination renumbers, not a UUID.
             let names_an_id = column != "client_session_id"
+                && !(table == Table::Events && column == "id")
                 && (column == "id" || column.ends_with("_id") || column.ends_with("_ids"));
             assert_eq!(
                 names_an_id,

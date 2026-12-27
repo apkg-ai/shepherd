@@ -16,6 +16,7 @@ pub(super) async fn run(
     conn: &mut SqliteConnection,
     now: DateTime<Utc>,
 ) -> Result<(), DomainError> {
+    register_event_ids(conn).await?;
     mint(conn, now).await?;
     for (table, column, array) in id_columns() {
         let table = table.name();
@@ -34,6 +35,24 @@ pub(super) async fn run(
         execute(conn, sql).await?;
     }
     normalize(conn, &format_ts(&now)).await
+}
+
+// Event UUIDs no record carries get one fresh id each, minted in document
+// order; registering first keeps the array remap from dropping unknown ids.
+async fn register_event_ids(conn: &mut SqliteConnection) -> Result<(), DomainError> {
+    sqlx::query(
+        "INSERT INTO id_map (old_id, kind, idx) \
+         SELECT old_id, 'event', MIN(event_id) - 1 FROM ( \
+         SELECT resource_id AS old_id, id AS event_id, 0 AS pos FROM events \
+         UNION ALL SELECT command_id, id, 1 FROM events \
+         UNION ALL SELECT j.value, e.id, 2 + j.key FROM events e, json_each(e.affected_ids) j \
+         ) WHERE true GROUP BY old_id ORDER BY MIN(event_id), MIN(pos) \
+         ON CONFLICT DO NOTHING",
+    )
+    .execute(conn)
+    .await
+    .map_err(StorageError::from)?;
+    Ok(())
 }
 
 // Input order: new ids sort, and their events land, as the records arrived.

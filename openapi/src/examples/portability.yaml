@@ -561,3 +561,15 @@ ExportDocument:
       kind: agent
       label: Executor C
       revoked: false
+  events:
+    - id: "1"
+      project_id: 01994a00-0000-7000-8000-000000000001
+      actor_id: 01994a00-0000-7000-8000-0000000000c8
+      command_id: 01994a00-0000-7000-8000-0000000000d0
+      type: project.changed
+      resource_id: 01994a00-0000-7000-8000-000000000001
+      resource_revision: 1
+      occurred_at: 2026-09-14T09:00:00Z
+      affected_ids: []
+      action: createProject
+      reason: ""

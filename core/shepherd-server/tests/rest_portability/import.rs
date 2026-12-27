@@ -10,8 +10,9 @@ use super::{
 
 const ORIGIN: &str = "http://127.0.0.1:7437";
 
-/// Every id the import must remap: each record's own id and each session's
-/// historical claim id.
+/// Every id the import must remap: each record's own id, each session's
+/// historical claim id, and every UUID an event carries (event ids are
+/// decimal strings, not UUIDs).
 fn record_ids(export: &Value) -> BTreeSet<String> {
     let mut ids = BTreeSet::from([export["project"]["id"].as_str().unwrap().to_string()]);
     for (member, records) in export.as_object().unwrap() {
@@ -19,6 +20,15 @@ fn record_ids(export: &Value) -> BTreeSet<String> {
             continue;
         };
         for record in records {
+            if member == "events" {
+                for field in ["project_id", "actor_id", "command_id", "resource_id"] {
+                    ids.insert(record[field].as_str().unwrap().to_string());
+                }
+                for id in record["affected_ids"].as_array().unwrap() {
+                    ids.insert(id.as_str().unwrap().to_string());
+                }
+                continue;
+            }
             ids.insert(record["id"].as_str().unwrap().to_string());
             if member == "sessions" {
                 ids.insert(record["claim_id"].as_str().unwrap().to_string());
@@ -64,6 +74,61 @@ async fn an_import_creates_a_project_and_streams_its_complete_id_map() {
     assert_eq!(status, StatusCode::OK, "{copy}");
     assert_eq!(copy["name"], export["project"]["name"]);
     assert!(staging_is_empty(&w));
+}
+
+#[tokio::test]
+async fn an_import_carries_the_event_history_then_its_own_events() {
+    let w = world().await;
+    let (_, export) = seeded_export(&w).await;
+    let source = export["events"].as_array().unwrap().clone();
+    assert!(!source.is_empty(), "any creation writes an event");
+    let (status, _, result) = import(&w, export.clone()).send(&w.app).await;
+    assert_eq!(status, StatusCode::CREATED, "{result}");
+    let project = result["project_id"].as_str().unwrap();
+    let (status, _, history) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{project}/history?limit=200"),
+        )
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{history}");
+    let items = history["items"].as_array().unwrap();
+    // One system.import event per resource; revisions, actors and the
+    // history itself get none.
+    let imported = 1 + [
+        "goals",
+        "epics",
+        "tasks",
+        "task_types",
+        "dependencies",
+        "submissions",
+        "sessions",
+        "documents",
+        "reviews",
+    ]
+    .iter()
+    .map(|member| export[*member].as_array().unwrap().len())
+    .sum::<usize>();
+    assert_eq!(items.len(), imported + source.len());
+    assert!(
+        items[..imported]
+            .iter()
+            .all(|event| event["action"] == "system.import"),
+        "the system.import events are the newest"
+    );
+    // Newest first, so the imported history reads last, oldest event last.
+    for (event, original) in items[imported..].iter().rev().zip(source.iter()) {
+        for field in [
+            "type",
+            "action",
+            "reason",
+            "occurred_at",
+            "resource_revision",
+        ] {
+            assert_eq!(event[field], original[field], "{field}");
+        }
+    }
 }
 
 #[tokio::test]

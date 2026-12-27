@@ -32,7 +32,7 @@ jsonpath "$.version" == "2.0.0"
 jsonpath "$.project.id" == "{{project}}"
 jsonpath "$.goals[0].id" == "{{goal}}"
 jsonpath "$.task_types" count == 6
-jsonpath "$.actors" count == 0
+jsonpath "$.actors" count == 1
 
 POST {{base_url}}/api/v1/imports
 Authorization: Bearer {{owner_token}}
@@ -47,7 +47,7 @@ copy: jsonpath "$.project_id"
 [Asserts]
 header "Content-Type" == "application/json"
 jsonpath "$.project_id" != "{{project}}"
-jsonpath "$.id_map" count == 8
+jsonpath "$.id_map" count == 11
 
 GET {{base_url}}/api/v1/projects/{{copy}}/goals
 Authorization: Bearer {{owner_token}}

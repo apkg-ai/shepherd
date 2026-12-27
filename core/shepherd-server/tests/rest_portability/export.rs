@@ -30,6 +30,10 @@ async fn the_export_matches_the_export_schema() {
     assert_eq!(export["tasks"][0]["id"], h.task);
     assert_eq!(export["documents"].as_array().unwrap().len(), 1);
     assert_eq!(export["document_revisions"].as_array().unwrap().len(), 1);
+    assert!(
+        !export["events"].as_array().unwrap().is_empty(),
+        "any creation writes an event"
+    );
 }
 
 #[tokio::test]

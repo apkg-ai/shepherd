@@ -35,6 +35,7 @@ pub(crate) fn import_record(
         Some(Section::Submissions) => ImportRecord::Submission(submission(at, at.decode(value)?)?),
         Some(Section::Reviews) => ImportRecord::Review(review(at.decode(value)?)),
         Some(Section::Actors) => ImportRecord::Actor(actor(at.decode(value)?)),
+        Some(Section::Events) => ImportRecord::Event(event(at, at.decode(value)?)?),
     })
 }
 
@@ -332,6 +333,37 @@ fn actor(value: wire::Actor) -> core::Actor {
         // The wire carries no creation time; the import stamps its own.
         created_at: DateTime::UNIX_EPOCH,
     }
+}
+
+fn event(at: At, value: wire::Event) -> Result<core::Event, DomainError> {
+    Ok(core::Event {
+        id: value
+            .id
+            .parse()
+            .map_err(|_| at.invalid("/id", "is outside the allowed range"))?,
+        project_id: core::ProjectId::from_uuid(value.project_id),
+        actor_id: core::ActorId::from_uuid(value.actor_id),
+        command_id: core::CommandId::from_uuid(value.command_id),
+        event_type: match value.r#type {
+            wire::EventType::ProjectChanged => core::EventType::ProjectChanged,
+            wire::EventType::GoalChanged => core::EventType::GoalChanged,
+            wire::EventType::EpicChanged => core::EventType::EpicChanged,
+            wire::EventType::TaskChanged => core::EventType::TaskChanged,
+            wire::EventType::TaskTypeChanged => core::EventType::TaskTypeChanged,
+            wire::EventType::DependencyChanged => core::EventType::DependencyChanged,
+            wire::EventType::ClaimChanged => core::EventType::ClaimChanged,
+            wire::EventType::SessionRecorded => core::EventType::SessionRecorded,
+            wire::EventType::DocumentChanged => core::EventType::DocumentChanged,
+            wire::EventType::SubmissionChanged => core::EventType::SubmissionChanged,
+            wire::EventType::ReviewRecorded => core::EventType::ReviewRecorded,
+        },
+        resource_id: value.resource_id,
+        resource_revision: i64::from(value.resource_revision),
+        occurred_at: value.occurred_at,
+        affected_ids: at.uuids("affected_ids", &value.affected_ids)?,
+        action: value.action,
+        reason: value.reason,
+    })
 }
 
 #[cfg(test)]

@@ -2620,6 +2620,14 @@
           },
           "description": "Actors. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.",
           "minItems": 0
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Event"
+          },
+          "description": "Events. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.",
+          "minItems": 0
         }
       },
       "required": [
@@ -2636,7 +2644,8 @@
         "sessions",
         "submissions",
         "reviews",
-        "actors"
+        "actors",
+        "events"
       ],
       "description": "ExportDocument contract; see the domain and workflow specifications for invariants."
     },

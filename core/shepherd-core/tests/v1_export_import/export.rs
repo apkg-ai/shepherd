@@ -1,7 +1,7 @@
 use chrono::TimeDelta;
 use shepherd_core::error::DomainError;
 use shepherd_core::model::{
-    Actor, Clock, Dependency, DependencyLevel, Document, DocumentRevision, Goal, Project,
+    Actor, Clock, Dependency, DependencyLevel, Document, DocumentRevision, Event, Goal, Project,
     ProjectId, Review, Session, Submission, TaskPhase, TaskStatus, TaskType, TextPatch,
 };
 use shepherd_core::portability::{ExportBatch, ExportReader, Section};
@@ -25,6 +25,7 @@ pub struct Exported {
     pub submissions: Vec<Submission>,
     pub reviews: Vec<Review>,
     pub actors: Vec<Actor>,
+    pub events: Vec<Event>,
 }
 
 pub async fn drain(reader: &mut ExportReader, out: &mut Exported) {
@@ -42,6 +43,7 @@ pub async fn drain(reader: &mut ExportReader, out: &mut Exported) {
                 ExportBatch::Submissions(items) => out.submissions.extend(items),
                 ExportBatch::Reviews(items) => out.reviews.extend(items),
                 ExportBatch::Actors(items) => out.actors.extend(items),
+                ExportBatch::Events(items) => out.events.extend(items),
             }
         }
     }
@@ -185,7 +187,7 @@ async fn export_includes_archived_records_and_historical_actors() {
 }
 
 #[tokio::test]
-async fn export_excludes_claims_credentials_audit_and_events() {
+async fn export_excludes_claims_credentials_and_audit() {
     let s = setup().await;
     let rich = rich_project(&s).await;
     let exported = export_all(&s, rich.project).await;
@@ -242,6 +244,29 @@ async fn export_excludes_claims_credentials_audit_and_events() {
             "sessions keep their historical claim id"
         );
     }
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM events WHERE project_id = ?1")
+        .bind(rich.project.to_string())
+        .fetch_one(s.store.pool())
+        .await
+        .unwrap();
+    assert_eq!(
+        exported.events.len() as i64,
+        count,
+        "the project's events are exported"
+    );
+    assert!(
+        exported
+            .events
+            .windows(2)
+            .all(|pair| pair[0].id < pair[1].id),
+        "events export in id order"
+    );
+    assert!(
+        exported
+            .events
+            .iter()
+            .all(|event| event.project_id.as_uuid() == rich.project.as_uuid())
+    );
 }
 
 #[tokio::test]

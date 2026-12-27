@@ -22,21 +22,31 @@ pub(super) async fn copy_rows(
     tx: &mut SqliteConnection,
 ) -> Result<(), DomainError> {
     for table in Table::ALL {
-        let table = table.name();
-        let columns: Vec<String> =
+        let name = table.name();
+        let mut columns: Vec<String> =
             sqlx::query_scalar("SELECT name FROM pragma_table_info(?1) ORDER BY cid")
-                .bind(table)
+                .bind(name)
                 .fetch_all(&mut *staged)
                 .await
                 .map_err(StorageError::from)?;
+        // Staged event ids are document positions; the destination renumbers.
+        if table == Table::Events {
+            columns.retain(|column| column != "id");
+        }
         let fields: Vec<String> = columns.iter().map(|c| format!("'{c}', {c}")).collect();
         let values: Vec<String> = columns.iter().map(|c| format!("value ->> '{c}'")).collect();
+        // ORDER BY key keeps the destination's fresh ids in staged order.
+        let order = if table == Table::Events {
+            " ORDER BY key"
+        } else {
+            ""
+        };
         transfer(
             staged,
             tx,
-            &format!("json_object({}) FROM {table}", fields.join(", ")),
+            &format!("json_object({}) FROM {name}", fields.join(", ")),
             &format!(
-                "INSERT INTO {table} ({}) SELECT {} FROM json_each(?1)",
+                "INSERT INTO {name} ({}) SELECT {} FROM json_each(?1){order}",
                 columns.join(", "),
                 values.join(", ")
             ),

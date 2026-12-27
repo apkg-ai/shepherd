@@ -55,6 +55,7 @@ impl From<&Exported> for Body {
                 Section::Submissions => wrap(&exported.submissions, ImportRecord::Submission),
                 Section::Reviews => wrap(&exported.reviews, ImportRecord::Review),
                 Section::Actors => wrap(&exported.actors, ImportRecord::Actor),
+                Section::Events => wrap(&exported.events, ImportRecord::Event),
             }
         };
         Body {

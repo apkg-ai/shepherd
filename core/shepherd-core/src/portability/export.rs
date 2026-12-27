@@ -7,8 +7,8 @@ use super::tables::Table;
 use crate::commands::live_actor;
 use crate::error::DomainError;
 use crate::model::{
-    Actor, Capability, Dependency, DependencyLevel, Document, DocumentRevision, EpicId, Goal,
-    Project, ProjectId, Review, Session, Submission, TaskId, TaskType, require_capability,
+    Actor, Capability, Dependency, DependencyLevel, Document, DocumentRevision, EpicId, Event,
+    Goal, Project, ProjectId, Review, Session, Submission, TaskId, TaskType, require_capability,
 };
 use crate::queries::context::session_from_row;
 use crate::queries::documents::{document_from_row, revision_from_row};
@@ -16,6 +16,7 @@ use crate::queries::graph::dependency_from_row;
 use crate::queries::hierarchy::{
     attach_goal_counts, find_project, goal_from_row, task_type_from_row,
 };
+use crate::queries::history::event_from_row;
 use crate::queries::submissions::{review_from_row, submission_from_row};
 use crate::queries::views::{EpicView, TaskView, epic_views_in, task_views_in};
 use crate::storage::Store;
@@ -37,6 +38,7 @@ pub enum ExportBatch {
     Submissions(Vec<Submission>),
     Reviews(Vec<Review>),
     Actors(Vec<Actor>),
+    Events(Vec<Event>),
 }
 
 /// A whole-project export read from one snapshot (plan/13): every page comes
@@ -206,6 +208,7 @@ impl ExportReader {
                     .map(actor_from_row)
                     .collect::<Result<_, _>>()?,
             ),
+            Table::Events => ExportBatch::Events(decoded(&rows, event_from_row)?),
             Table::Projects => unreachable!("the project is read once, before any section"),
         })
     }
