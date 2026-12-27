@@ -90,7 +90,7 @@ async fn open_repairs_legacy_immutable_event_revisions() {
     assert_eq!(immutable, vec![1, 1]);
 }
 
-// One project, task type, task and session, written before any column addition.
+// One project, task type, task, claim and session, written before any column addition.
 async fn seed_session_chain(pool: &sqlx::SqlitePool) {
     for statement in [
         "INSERT INTO actors (id, kind, label, revoked, created_at) \
@@ -112,6 +112,9 @@ async fn seed_session_chain(pool: &sqlx::SqlitePool) {
          archived, attempt_count) VALUES ('t1', 1, '2026-09-14T09:00:00.000Z', \
          '2026-09-14T09:00:00.000Z', 'p1', 'e1', 'T', '', 'code', 'active', 'execution', 0, \
          'human', 'human', 0, 0)",
+        "INSERT INTO claims (id, project_id, task_id, actor_id, phase, acquired_at, expires_at, \
+         status, task_revision, lease_hash) VALUES ('c1', 'p1', 't1', 'a1', 'execute', \
+         '2026-09-14T09:00:00.000Z', '2026-09-14T09:05:00.000Z', 'active', 1, 'hash')",
         "INSERT INTO sessions (id, task_id, claim_id, actor_id, phase, started_at, ended_at, \
          outcome, summary, failure_reason, document_revision_ids, links) VALUES ('s1', 't1', \
          'c1', 'a1', 'execute', '2026-09-14T09:00:00.000Z', '2026-09-14T09:00:00.000Z', \
@@ -156,4 +159,9 @@ async fn added_columns_backfill_existing_rows() {
     .await
     .unwrap();
     assert_eq!(session, (String::new(), String::new(), String::new()));
+    let lease_seconds: i64 = sqlx::query_scalar("SELECT lease_seconds FROM claims WHERE id = 'c1'")
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+    assert_eq!(lease_seconds, 300);
 }

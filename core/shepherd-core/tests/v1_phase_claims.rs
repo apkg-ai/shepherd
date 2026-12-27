@@ -753,6 +753,132 @@ async fn renew_resets_the_ttl_from_now_rather_than_extending() {
     assert!(renewed.expires_at < grant.claim.expires_at);
 }
 
+#[tokio::test]
+async fn renew_without_a_ttl_keeps_the_claims_lease_length() {
+    let s = setup().await;
+    let project = create_project(&s, "P").await;
+    let goal = create_goal(&s, project.id, "G").await;
+    let epic = create_epic(&s, project.id, goal.id, "E").await;
+    let task = create_task(&s, project.id, epic.id, "T").await;
+
+    s.clock.advance(TimeDelta::milliseconds(1));
+    let grant = s
+        .store
+        .claim_task(
+            ctx(&s.owner, s.clock.now(), Some(task.revision.value())),
+            project.id,
+            task.id,
+            claim_input(ClaimPhase::Execute, Some(900)),
+            "claim-hash",
+        )
+        .await
+        .unwrap()
+        .into_inner();
+
+    s.clock.advance(TimeDelta::seconds(1));
+    let first_at = s.clock.now();
+    let first = s
+        .store
+        .renew_claim(
+            ctx(&s.owner, first_at, None),
+            project.id,
+            grant.claim.id,
+            &grant.lease_token,
+            RenewInput { ttl_seconds: None },
+            "renew-keep-hash",
+        )
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(first.expires_at, first_at + TimeDelta::seconds(900));
+
+    s.clock.advance(TimeDelta::seconds(1));
+    let second_at = s.clock.now();
+    let second = s
+        .store
+        .renew_claim(
+            ctx(&s.owner, second_at, None),
+            project.id,
+            grant.claim.id,
+            &grant.lease_token,
+            RenewInput {
+                ttl_seconds: Some(120),
+            },
+            "renew-set-hash",
+        )
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(second.expires_at, second_at + TimeDelta::seconds(120));
+
+    s.clock.advance(TimeDelta::seconds(1));
+    let third_at = s.clock.now();
+    let third = s
+        .store
+        .renew_claim(
+            ctx(&s.owner, third_at, None),
+            project.id,
+            grant.claim.id,
+            &grant.lease_token,
+            RenewInput { ttl_seconds: None },
+            "renew-sticks-hash",
+        )
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(third.expires_at, third_at + TimeDelta::seconds(120));
+}
+
+#[tokio::test]
+async fn renew_rejects_an_out_of_range_ttl() {
+    let s = setup().await;
+    let project = create_project(&s, "P").await;
+    let goal = create_goal(&s, project.id, "G").await;
+    let epic = create_epic(&s, project.id, goal.id, "E").await;
+    let task = create_task(&s, project.id, epic.id, "T").await;
+
+    s.clock.advance(TimeDelta::milliseconds(1));
+    let grant = s
+        .store
+        .claim_task(
+            ctx(&s.owner, s.clock.now(), Some(task.revision.value())),
+            project.id,
+            task.id,
+            claim_input(ClaimPhase::Execute, None),
+            "claim-hash",
+        )
+        .await
+        .unwrap()
+        .into_inner();
+
+    for (ttl, hash) in [(20, "renew-low-hash"), (901, "renew-high-hash")] {
+        let err = s
+            .store
+            .renew_claim(
+                ctx(&s.owner, s.clock.now(), None),
+                project.id,
+                grant.claim.id,
+                &grant.lease_token,
+                RenewInput {
+                    ttl_seconds: Some(ttl),
+                },
+                hash,
+            )
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                DomainError::Validation {
+                    field: "ttl_seconds",
+                    ..
+                }
+            ),
+            "expected ttl_seconds validation, got: {err:?}"
+        );
+    }
+}
+
 // --- Expiry reconciliation on a later claim ---
 
 #[tokio::test]
@@ -1207,7 +1333,7 @@ INSERT INTO claims SELECT id, task_id, actor_id, phase, submission_id, acquired_
 DROP TABLE claims_scoped;
 CREATE UNIQUE INDEX one_active_claim_per_task ON claims(task_id) WHERE status='active';
 CREATE INDEX claims_expiry ON claims(status,expires_at);
-DELETE FROM _sqlx_migrations WHERE version = 20261129000003;
+DELETE FROM _sqlx_migrations WHERE version IN (20261129000003, 20261227000002);
 ";
 
 #[tokio::test]
@@ -1243,6 +1369,12 @@ async fn claims_from_before_the_project_scope_are_backfilled_on_open() {
         .await
         .unwrap();
     assert_eq!(scope, project.id.to_string());
+    let lease_seconds: i64 = sqlx::query_scalar("SELECT lease_seconds FROM claims WHERE id = ?1")
+        .bind(grant.claim.id.to_string())
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+    assert_eq!(lease_seconds, 300);
     let listed = |project| {
         let store = &store;
         async move {
