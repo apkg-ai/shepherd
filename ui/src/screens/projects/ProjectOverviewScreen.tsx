@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense } from "react";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Target } from "lucide-react";
@@ -11,9 +11,10 @@ import { LinkButton } from "../../components/LinkButton";
 import { PageHeader } from "../../components/PageHeader";
 import { ProgressCounts } from "../../components/ProgressCounts";
 import { StatusBadge } from "../../components/StatusBadge";
-import type { FilterValue } from "../../components/StatusFilter";
+import { STATUS_FILTERS } from "../../components/StatusFilter";
 import { EmptyState, ErrorState, LoadingState } from "../../components/states";
 import { useAllGoals } from "../../lib/paging";
+import { useSearchParam } from "../../lib/useSearchParam";
 import styles from "./ProjectOverviewScreen.module.css";
 
 // Lazy so the React Flow + dagre stack loads only when a graph actually renders.
@@ -27,7 +28,7 @@ export function ProjectOverviewScreen() {
   const project = useGetProject(projectId!);
   // Every goal: the graph draws each one and the header counts them.
   const goals = useAllGoals(projectId!);
-  const [filter, setFilter] = useState<FilterValue>("active");
+  const [filter, setFilter] = useSearchParam("status", STATUS_FILTERS, "active");
 
   if (project.isPending || goals.isPending) return <LoadingState />;
   if (project.isLoadingError) {

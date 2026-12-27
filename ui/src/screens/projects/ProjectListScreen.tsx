@@ -7,25 +7,31 @@ import { useListProjectsInfinite } from "../../api/generated/projects/projects";
 import { ArchivedBadge } from "../../components/ArchivedBadge";
 import { Button } from "../../components/Button";
 import { Card, CardGrid } from "../../components/CardGrid";
-import { CheckboxField } from "../../components/CheckboxField";
+import { FilterBar } from "../../components/FilterBar";
 import { LoadMore } from "../../components/LoadMore";
 import { PageHeader } from "../../components/PageHeader";
 import { ProgressCounts } from "../../components/ProgressCounts";
+import { Segmented } from "../../components/Segmented";
 import { EmptyState, ErrorState, LoadingState } from "../../components/states";
 import { cursorPaging, loadedItems } from "../../lib/paging";
+import { useSearchParam } from "../../lib/useSearchParam";
 import { CreateProjectDialog } from "./CreateProjectDialog";
 import { ImportProjectDialog } from "./ImportProjectDialog";
 import styles from "./ProjectListScreen.module.css";
 
 type OpenDialog = "create" | "import" | null;
+type ShowFilter = "active" | "all";
 
 export function ProjectListScreen() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [showArchived, setShowArchived] = useState(false);
-  const projects = useListProjectsInfinite(showArchived ? { include_archived: true } : undefined, {
-    query: { ...cursorPaging, placeholderData: keepPreviousData },
-  });
+  const [show, setShow] = useSearchParam<ShowFilter>("show", ["active", "all"], "active");
+  const projects = useListProjectsInfinite(
+    show === "all" ? { include_archived: true } : undefined,
+    {
+      query: { ...cursorPaging, placeholderData: keepPreviousData },
+    },
+  );
   const [dialog, setDialog] = useState<OpenDialog>(null);
 
   if (projects.isPending) return <LoadingState />;
@@ -55,13 +61,18 @@ export function ProjectListScreen() {
           </>
         }
       />
-      <div className={styles.toolbar}>
-        <CheckboxField
-          label={t("project.list.showArchived")}
-          checked={showArchived}
-          onChange={setShowArchived}
+      <FilterBar>
+        <Segmented
+          label={t("project.list.show")}
+          showLabel
+          options={[
+            { value: "active", label: t("project.list.showActive") },
+            { value: "all", label: t("project.list.showAll") },
+          ]}
+          value={show}
+          onChange={setShow}
         />
-      </div>
+      </FilterBar>
 
       {allItems.length === 0 ? (
         <EmptyState title={t("project.list.emptyTitle")} icon={<FolderOpen />}>

@@ -65,7 +65,7 @@ describe("ProjectListScreen", () => {
     const user = userEvent.setup();
     const archived = makeProject({ name: "Old Game", archived: true });
     const queries: Array<string | null> = [];
-    renderRoute("/", {
+    const { router } = renderRoute("/", {
       handlers: [
         sessionHandler(),
         http.get("/api/v1/projects", ({ request }) => {
@@ -78,13 +78,16 @@ describe("ProjectListScreen", () => {
     });
     await screen.findByText("Space Game");
     expect(screen.queryByText("Old Game")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Active" })).toHaveAttribute("aria-pressed", "true");
+    expect(queries).toEqual([null]);
 
-    await user.click(screen.getByLabelText("Show archived projects"));
+    await user.click(screen.getByRole("button", { name: "Active and archived" }));
 
     const card = await screen.findByRole("link", { name: /Old Game/ });
     expect(within(card).getByText("Archived")).toBeInTheDocument();
     expect(screen.getByText("Space Game")).toBeInTheDocument();
     expect(queries).toEqual([null, "true"]);
+    expect(router.state.location.search).toBe("?show=all");
   });
 
   it("project cards link to /projects/:id", async () => {

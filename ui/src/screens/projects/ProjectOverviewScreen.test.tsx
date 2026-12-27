@@ -220,4 +220,24 @@ describe("ProjectOverviewScreen", () => {
       );
     }
   });
+
+  it("carries the status filter in the URL", async () => {
+    const user = userEvent.setup();
+    const goals = [
+      makeGoal({ id: "g1", project_id: "p1", title: "Combat system" }),
+      makeGoal({ id: "g2", project_id: "p1", title: "Economy", completed: true }),
+    ];
+    const { router } = renderRoute("/projects/p1?status=all", {
+      handlers: [...baseHandlers, goalListHandler(goals), goalGraphHandler()],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "List view" }));
+    expect(await screen.findByRole("button", { name: /^All/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Done/ }));
+    expect(router.state.location.search).toBe("?status=done");
+  });
 });

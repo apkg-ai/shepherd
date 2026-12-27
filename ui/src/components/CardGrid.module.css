@@ -79,6 +79,8 @@
 }
 
 .cardTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-lg);
   font-weight: 600;
   color: var(--color-text);
@@ -91,6 +93,7 @@
 .cardDescription {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
+  overflow-wrap: anywhere;
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;

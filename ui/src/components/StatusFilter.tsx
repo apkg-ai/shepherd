@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
-import styles from "./StatusFilter.module.css";
+import { Segmented, type SegmentedOption } from "./Segmented";
 
 export type FilterValue = "active" | "done" | "all";
+
+export const STATUS_FILTERS: readonly FilterValue[] = ["active", "done", "all"];
 
 interface StatusFilterProps {
   value: FilterValue;
@@ -11,39 +13,22 @@ interface StatusFilterProps {
   partial?: boolean;
 }
 
-const OPTIONS: Array<{ value: FilterValue; key: string }> = [
-  { value: "active", key: "filter.status.active" },
-  { value: "done", key: "filter.status.done" },
-  { value: "all", key: "filter.status.all" },
-];
-
 export function StatusFilter({ value, onChange, counts, partial = false }: StatusFilterProps) {
   const { t } = useTranslation();
 
-  const countMap: Record<FilterValue, number> = {
-    active: counts.active,
-    done: counts.done,
-    all: counts.total,
-  };
+  const count = (n: number) => (partial ? t("filter.status.atLeast", { count: n }) : n);
+  const options: SegmentedOption<FilterValue>[] = [
+    { value: "active", label: t("filter.status.active"), count: count(counts.active) },
+    { value: "done", label: t("filter.status.done"), count: count(counts.done) },
+    { value: "all", label: t("filter.status.all"), count: count(counts.total) },
+  ];
 
   return (
-    <div className={styles.bar} role="group" aria-label={t("filter.status.label")}>
-      {OPTIONS.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          className={value === opt.value ? styles.active : styles.option}
-          aria-pressed={value === opt.value}
-          onClick={() => onChange(opt.value)}
-        >
-          {t(opt.key)}
-          <span className={styles.count}>
-            {partial
-              ? t("filter.status.atLeast", { count: countMap[opt.value] })
-              : countMap[opt.value]}
-          </span>
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label={t("filter.status.label")}
+      options={options}
+      value={value}
+      onChange={onChange}
+    />
   );
 }

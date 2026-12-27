@@ -6,6 +6,8 @@ import type { Epic } from "../../api/generated/model/epic";
 import type { Task } from "../../api/generated/model/task";
 import {
   agentListHandler,
+  epicHandler,
+  goalHandler,
   problemResponse,
   projectHandler,
   sessionHandler,
@@ -15,6 +17,7 @@ import {
 import {
   makeActor,
   makeEpic,
+  makeGoal,
   makePage,
   makeProject,
   makeSubmission,
@@ -24,9 +27,29 @@ import { renderRoute } from "../../test/test-utils";
 
 const agent = makeActor({ id: "a1", kind: "agent", label: "builder" });
 const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
-const older = makeTask({ id: "t1", project_id: "p1", title: "Older task" });
-const newer = makeTask({ id: "t2", project_id: "p1", title: "Newer task" });
-const agentTask = makeTask({ id: "t3", project_id: "p1", title: "Agent task" });
+
+const goal = makeGoal({ id: "g1", project_id: "p1", title: "Goal title" });
+const epic = makeEpic({ id: "e1", project_id: "p1", goal_id: "g1", title: "Epic title" });
+const proposedEpic = makeEpic({
+  id: "e2",
+  project_id: "p1",
+  goal_id: "g1",
+  title: "Proposed epic",
+  status: "proposed",
+  created_at: minutesAgo(30),
+});
+const older = makeTask({ id: "t1", project_id: "p1", epic_id: "e1", title: "Older task" });
+const newer = makeTask({ id: "t2", project_id: "p1", epic_id: "e1", title: "Newer task" });
+const agentTask = makeTask({ id: "t3", project_id: "p1", epic_id: "e1", title: "Agent task" });
+const proposedTask = makeTask({
+  id: "t8",
+  project_id: "p1",
+  epic_id: "e1",
+  title: "Proposed task",
+  status: "proposed",
+  created_at: minutesAgo(40),
+});
+
 const submissions = [
   makeSubmission({
     id: "s2",
@@ -47,9 +70,16 @@ const submissions = [
     task_id: "t3",
     kind: "plan",
     policy: "agent",
+    producer_id: "a1",
     created_at: minutesAgo(5),
   }),
-  makeSubmission({ id: "s4", task_id: "t1", kind: "work", created_at: minutesAgo(3) }),
+  makeSubmission({
+    id: "s4",
+    task_id: "t1",
+    kind: "work",
+    producer_id: "a1",
+    created_at: minutesAgo(3),
+  }),
 ];
 
 /** A list that honours the `status` filter, as the proposal queries rely on it. */
@@ -65,95 +95,127 @@ const handlers = [
   agentListHandler([agent]),
   projectHandler(makeProject({ id: "p1", name: "Shepherd" })),
   submissionListHandler(submissions),
+  goalHandler(goal),
+  epicHandler(epic),
   taskHandler(older),
   taskHandler(newer),
   taskHandler(agentTask),
-  statusListHandler("epics", [
-    makeEpic({ id: "e1", project_id: "p1", title: "Proposed epic", status: "proposed" }),
-    makeEpic({ id: "e2", project_id: "p1", title: "Open epic", status: "open" }),
-  ]),
-  statusListHandler("tasks", [
-    makeTask({ id: "t8", project_id: "p1", title: "Proposed task", status: "proposed" }),
-    older,
-  ]),
+  statusListHandler("epics", [proposedEpic, epic]),
+  statusListHandler("tasks", [proposedTask, older]),
 ];
 
 const panel = () => screen.findByRole("tabpanel");
-const TITLES = ["Older task", "Newer task", "Agent task"];
-const cardTitles = (container: HTMLElement) =>
-  within(container)
-    .getAllByRole("link")
-    .map((link) => TITLES.find((title) => link.textContent?.includes(title)));
+const linkTitles = async () =>
+  (await within(await panel()).findAllByRole("link")).map((link) => link.textContent);
 
 describe("ReviewQueueScreen", () => {
-  it("opens on proposals, listing proposed epics and tasks", async () => {
+  it("counts every row across the three tabs in the Waiting for group", async () => {
     renderRoute("/projects/p1/review", { handlers });
 
-    expect(await screen.findByRole("tab", { name: "Proposals" })).toHaveAttribute(
+    const group = await screen.findByRole("group", { name: "Waiting for" });
+    expect(await within(group).findByRole("button", { name: "You 5" })).toBeInTheDocument();
+    expect(within(group).getByRole("button", { name: "Agents 1" })).toBeInTheDocument();
+    expect(within(group).getByRole("button", { name: "Anyone 6" })).toBeInTheDocument();
+  });
+
+  it("counts each tab under the current filter", async () => {
+    renderRoute("/projects/p1/review", { handlers });
+
+    expect(await screen.findByRole("tab", { name: "Proposals 2" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    const content = await panel();
-    expect(await within(content).findByRole("link", { name: /Proposed epic/ })).toHaveAttribute(
-      "href",
-      "/projects/p1/epics/e1",
-    );
-    expect(within(content).getByRole("link", { name: /Proposed task/ })).toHaveAttribute(
-      "href",
-      "/projects/p1/tasks/t8",
-    );
-    expect(within(content).queryByText("Open epic")).not.toBeInTheDocument();
-    expect(within(content).queryByText("Older task")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Plans 2" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Work 1" })).toBeInTheDocument();
   });
 
-  it("lists pending plans oldest first for human review by default", async () => {
+  it("keeps the filter group in the document on every tab", async () => {
+    const user = userEvent.setup();
+    renderRoute("/projects/p1/review", { handlers });
+
+    await screen.findByRole("group", { name: "Waiting for" });
+    for (const name of [/^Proposals/, /^Plans/, /^Work/]) {
+      await user.click(screen.getByRole("tab", { name }));
+      expect(screen.getByRole("group", { name: "Waiting for" })).toBeInTheDocument();
+    }
+  });
+
+  it("selecting Agents updates the URL and empties the proposals tab", async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute("/projects/p1/review", { handlers });
+
+    await user.click(await screen.findByRole("button", { name: /^Agents/ }));
+
+    expect(await screen.findByRole("tab", { name: "Proposals 0" })).toBeInTheDocument();
+    expect(router.state.location.search).toBe("?policy=agent");
+    expect(
+      await screen.findByText("Proposals are always decided by you; choose You to see them."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows an agent-policy row's reviewer under Agents and Anyone, oldest first", async () => {
+    const user = userEvent.setup();
+    renderRoute("/projects/p1/review?tab=plans&policy=agent", { handlers });
+
+    const row = await screen.findByRole("row", { name: /Agent task/ });
+    expect(within(row).getByRole("cell", { name: "An agent" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Anyone/ }));
+
+    const anyoneRow = await screen.findByRole("row", { name: /Agent task/ });
+    expect(within(anyoneRow).getByRole("cell", { name: "An agent" })).toBeInTheDocument();
+    expect(await linkTitles()).toEqual(["Older task", "Agent task", "Newer task"]);
+  });
+
+  it("shows plan rows with kind, where, from, reviewer and waiting", async () => {
     renderRoute("/projects/p1/review?tab=plans", { handlers });
 
-    const content = await panel();
-    await within(content).findByRole("link", { name: /Older task/ });
-    await within(content).findByRole("link", { name: /Newer task/ });
-    expect(cardTitles(content)).toEqual(["Older task", "Newer task"]);
-    expect(within(content).getByRole("link", { name: /Older task/ })).toHaveAttribute(
-      "href",
-      "/projects/p1/submissions/s1",
+    const row = await screen.findByRole("row", { name: /Older task/ });
+    expect(within(row).getByRole("cell", { name: "Plan" })).toBeInTheDocument();
+    expect(
+      await within(row).findByRole("cell", { name: "Goal title › Epic title" }),
+    ).toBeInTheDocument();
+    expect(await within(row).findByRole("cell", { name: "builder (agent)" })).toBeInTheDocument();
+    expect(within(row).getByRole("cell", { name: "You" })).toBeInTheDocument();
+    const time = await within(row).findByText(/ago$/);
+    expect(time.tagName).toBe("TIME");
+    expect(time).toHaveAttribute("datetime", submissions[1]?.created_at);
+    expect(await linkTitles()).toEqual(["Older task", "Newer task"]);
+  });
+
+  it("lists the epic and task proposals in one table, oldest first", async () => {
+    renderRoute("/projects/p1/review", { handlers });
+
+    // The task proposal is older than the epic proposal, though epics are listed first.
+    const links = await within(await panel()).findAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Proposed task", "Proposed epic"]);
+    expect(links[0]).toHaveAttribute("href", "/projects/p1/tasks/t8");
+    expect(links[1]).toHaveAttribute("href", "/projects/p1/epics/e2");
+  });
+
+  it("selects the tab and policy carried in the URL on load", async () => {
+    renderRoute("/projects/p1/review?tab=work&policy=all", { handlers });
+
+    expect(await screen.findByRole("tab", { name: /^Work/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
-    expect(await within(content).findAllByText(/Submitted by builder \(agent\)/)).toHaveLength(2);
-    expect(screen.getByLabelText("Review policy")).toHaveValue("human");
-  });
-
-  it("agent-policy items are read-only and say who may review them", async () => {
-    const user = userEvent.setup();
-    const { router } = renderRoute("/projects/p1/review?tab=plans", { handlers });
-
-    await user.selectOptions(await screen.findByLabelText("Review policy"), "agent");
-
-    const content = await panel();
-    const card = await within(content).findByRole("link", { name: /Agent task/ });
-    expect(card).toHaveTextContent("Agent review");
-    expect(card).toHaveTextContent("Needs an independent agent reviewer");
-    expect(within(content).queryByRole("button")).not.toBeInTheDocument();
-    expect(router.state.location.search).toBe("?tab=plans&policy=agent");
-  });
-
-  it("shows every policy together, still oldest first", async () => {
-    renderRoute("/projects/p1/review?tab=plans&policy=all", { handlers });
-
-    const content = await panel();
-    await within(content).findByRole("link", { name: /Agent task/ });
-    await within(content).findByRole("link", { name: /Newer task/ });
-    expect(cardTitles(content)).toEqual(["Older task", "Agent task", "Newer task"]);
+    expect(screen.getByRole("button", { name: /^Anyone/ })).toHaveAttribute("aria-pressed", "true");
+    expect(await within(await panel()).findByRole("link", { name: /Older task/ })).toHaveAttribute(
+      "href",
+      "/projects/p1/submissions/s4",
+    );
   });
 
   it("switches to work with the keyboard and keeps the choice in the URL", async () => {
     const user = userEvent.setup();
     const { router } = renderRoute("/projects/p1/review?tab=plans", { handlers });
 
-    await user.click(await screen.findByRole("tab", { name: "Plans" }));
+    await user.click(await screen.findByRole("tab", { name: /^Plans/ }));
     await user.keyboard("{ArrowRight}");
 
-    expect(screen.getByRole("tab", { name: "Work" })).toHaveFocus();
-    const content = await panel();
-    expect(await within(content).findByRole("link", { name: /Older task/ })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: /^Work/ })).toHaveFocus();
+    expect(await within(await panel()).findByRole("link", { name: /Older task/ })).toHaveAttribute(
       "href",
       "/projects/p1/submissions/s4",
     );
@@ -163,10 +225,11 @@ describe("ReviewQueueScreen", () => {
   it("ignores unknown tab and policy values", async () => {
     renderRoute("/projects/p1/review?tab=bogus&policy=bogus", { handlers });
 
-    expect(await screen.findByRole("tab", { name: "Proposals" })).toHaveAttribute(
+    expect(await screen.findByRole("tab", { name: /^Proposals/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );
+    expect(screen.getByRole("button", { name: /^You/ })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("says when nothing awaits review", async () => {
@@ -184,6 +247,7 @@ describe("ReviewQueueScreen", () => {
   });
 
   it("caps a very long queue at its oldest submissions", async () => {
+    const user = userEvent.setup();
     // Newest first, as the API lists them: q0 is the newest, q1000 the oldest.
     const many = Array.from({ length: 1001 }, (_, i) =>
       makeSubmission({ id: `q${i}`, task_id: "t1", kind: "work", created_at: minutesAgo(i) }),
@@ -199,6 +263,15 @@ describe("ReviewQueueScreen", () => {
     expect(links).toHaveLength(1000);
     expect(links[0]).toHaveAttribute("href", "/projects/p1/submissions/q1000");
     expect(links.at(-1)).toHaveAttribute("href", "/projects/p1/submissions/q1");
+
+    // The notice belongs to the submission tabs; proposals never show it.
+    await user.click(screen.getByRole("tab", { name: /^Proposals/ }));
+    expect(
+      await within(await panel()).findByRole("link", { name: /Proposed task/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Showing the oldest 1000 pending submissions."),
+    ).not.toBeInTheDocument();
   });
 
   it("says when a task title cannot load instead of loading forever", async () => {
@@ -211,21 +284,31 @@ describe("ReviewQueueScreen", () => {
       ],
     });
 
-    expect(await screen.findByText("Task details could not be loaded")).toBeInTheDocument();
+    expect(await screen.findAllByText("Task details could not be loaded")).not.toHaveLength(0);
     expect(screen.queryByText("Loading task…")).not.toBeInTheDocument();
   });
 
-  it("reports a queue that fails to load", async () => {
+  it("reports a queue that fails to load and retries the failed source", async () => {
+    const user = userEvent.setup();
+    // The sidebar's count query also reads submissions, but with a policy param.
+    let failed = false;
     renderRoute("/projects/p1/review?tab=plans", {
       handlers: [
-        http.get("*/api/v1/projects/:projectId/submissions", () =>
-          problemResponse(500, "internal", { title: "Queue unavailable" }),
-        ),
+        http.get("*/api/v1/projects/:projectId/submissions", ({ request }) => {
+          const params = new URL(request.url).searchParams;
+          if (params.get("policy") === null && !failed) {
+            failed = true;
+            return problemResponse(500, "internal", { title: "Queue unavailable" });
+          }
+          return HttpResponse.json(makePage(submissions));
+        }),
         ...handlers,
       ],
     });
 
-    expect(await screen.findByText("Queue unavailable")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Queue unavailable");
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("link", { name: /Older task/ })).toBeInTheDocument();
   });
 
   it("reports proposals that fail to load", async () => {
@@ -238,6 +321,6 @@ describe("ReviewQueueScreen", () => {
       ],
     });
 
-    expect(await screen.findByText("Tasks unavailable")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tasks unavailable");
   });
 });

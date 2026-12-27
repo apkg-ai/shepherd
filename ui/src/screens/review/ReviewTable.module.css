@@ -1,0 +1,15 @@
+.table {
+  composes: table from "../../styles/surfaces.module.css";
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.notice {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-info);
+  background: var(--color-info-subtle);
+  font-size: var(--text-sm);
+}

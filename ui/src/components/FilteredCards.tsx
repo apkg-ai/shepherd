@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CardGrid } from "./CardGrid";
+import { FilterBar } from "./FilterBar";
 import { LoadMore } from "./LoadMore";
 import { StatusFilter, type FilterValue } from "./StatusFilter";
 import styles from "./FilteredCards.module.css";
@@ -37,12 +38,14 @@ export function FilteredCards<T>({
 
   return (
     <>
-      <StatusFilter
-        value={filter}
-        onChange={onFilterChange}
-        counts={{ active: active.length, done: done.length, total: items.length }}
-        partial={more}
-      />
+      <FilterBar>
+        <StatusFilter
+          value={filter}
+          onChange={onFilterChange}
+          counts={{ active: active.length, done: done.length, total: items.length }}
+          partial={more}
+        />
+      </FilterBar>
       {visible.length === 0 ? (
         <p className={styles.noResults}>
           {more ? t("filter.status.noLoadedResults") : t("filter.status.noResults")}

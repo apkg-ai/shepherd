@@ -117,10 +117,16 @@ test("owner cannot decide an agent-policy submission", async ({ page }) => {
   await login(page);
   await page.goto(`/#/projects/${projectId}/review?tab=work`);
   await expect(page.getByText("No work awaiting review")).toBeVisible();
-  await page.getByLabel("Review policy").selectOption("agent");
-  const card = page.getByRole("tabpanel").getByRole("link", { name: /Agent Policy task/ });
-  await expect(card).toContainText("Needs an independent agent reviewer");
-  await card.click();
+  await page
+    .getByRole("group", { name: "Waiting for" })
+    .getByRole("button", { name: /^Agents/ })
+    .click();
+  const row = page
+    .getByRole("tabpanel")
+    .getByRole("row")
+    .filter({ has: page.getByRole("link", { name: /Agent Policy task/ }) });
+  await expect(row.getByRole("cell", { name: "An agent", exact: true })).toBeVisible();
+  await row.getByRole("link", { name: /Agent Policy task/ }).click();
 
   await expect(
     page.getByText(/needs an independent agent reviewer: an agent other than the producer/),
