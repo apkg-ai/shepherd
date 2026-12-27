@@ -125,6 +125,7 @@ impl StorageError {
             StorageError::Sqlx(sqlx::Error::Database(db)) => {
                 primary_code(db.as_ref()) == Some(SQLITE_BUSY)
             }
+            StorageError::WriteWaitTimedOut => true,
             _ => false,
         }
     }

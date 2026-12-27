@@ -22,7 +22,7 @@ sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio
 subtle = "=2.6.1"
 tempfile = "3.27.0"
 thiserror = "2.0.24"
-tokio = { version = "1.55.0", default-features = false, features = ["sync"] }
+tokio = { version = "1.55.0", default-features = false, features = ["sync", "time"] }
 uuid = { version = "1.30.0", features = ["v7"] }
 
 [dev-dependencies]

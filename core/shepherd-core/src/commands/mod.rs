@@ -29,7 +29,7 @@ use crate::model::{
 use crate::queries::hierarchy::{epic_row, goal_row, project_archived, task_row};
 use crate::queries::history::high_water;
 use crate::storage::rows::format_ts;
-use crate::storage::{EventNotice, IdempotencyAad, StorageError, Store, rows};
+use crate::storage::{CommandTx, EventNotice, IdempotencyAad, StorageError, Store, rows};
 
 #[derive(Debug, Clone)]
 pub struct CommandContext {
@@ -134,9 +134,7 @@ impl Store {
         Ok(committed)
     }
 
-    async fn begin_write(
-        &self,
-    ) -> Result<(Transaction<'static, Sqlite>, DateTime<Utc>, EventId), DomainError> {
+    async fn begin_write(&self) -> Result<(CommandTx, DateTime<Utc>, EventId), DomainError> {
         let mut tx = self.begin_command().await?;
         let now = self.clock().now();
         let before = high_water(&mut tx).await?;
@@ -145,7 +143,7 @@ impl Store {
 
     async fn finish_write<T>(
         &self,
-        mut tx: Transaction<'static, Sqlite>,
+        mut tx: CommandTx,
         before: EventId,
         outcome: Result<T, DomainError>,
     ) -> Result<T, DomainError> {

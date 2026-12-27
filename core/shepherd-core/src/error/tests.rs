@@ -171,6 +171,16 @@ fn busy_sqlite_codes_map_to_storage_busy() {
 }
 
 #[test]
+fn write_wait_timeout_is_a_retryable_busy() {
+    let err = DomainError::Storage(StorageError::WriteWaitTimedOut);
+    assert_eq!(err.code(), "storage_busy");
+    assert_eq!(
+        err.log_cause().unwrap(),
+        "timed out waiting for the write lock"
+    );
+}
+
+#[test]
 fn damaged_pages_read_as_integrity_failures() {
     // SQLITE_CORRUPT (11), its extended form, and SQLITE_NOTADB (26).
     for code in ["11", "267", "26"] {
