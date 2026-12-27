@@ -69,7 +69,7 @@ describe("EpicFormScreen — create mode", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p1/epics/new-e"));
     await router.navigate("/projects/p1/goals/g1");
 
-    expect(await screen.findByRole("button", { name: /List view/ })).toBeInTheDocument();
+    expect(await screen.findByTestId("graph-canvas")).toBeInTheDocument();
     expect(screen.queryByText("No epics yet")).not.toBeInTheDocument();
   });
 

@@ -85,7 +85,7 @@ export function EpicDetailScreen() {
         <div className={styles.meta}>
           <StatusBadge status={epic.data.status} />
           {epic.data.task_counts.total > 0 ? (
-            <ProgressCounts counts={epic.data.task_counts} />
+            <ProgressCounts counts={epic.data.task_counts} unit="task" />
           ) : null}
         </div>
       </PageHeader>

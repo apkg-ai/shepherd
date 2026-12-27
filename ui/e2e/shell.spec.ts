@@ -60,7 +60,7 @@ test.describe("project shell", () => {
     const { projectId } = await seedTask("Shell Narrow");
     await page.setViewportSize({ width: 320, height: 800 });
     await login(page);
-    await page.goto(`/#/projects/${projectId}`);
+    await page.goto(`/#/projects/${projectId}?view=graph`);
 
     await expect(page.getByRole("heading", { name: "Shell Narrow" })).toBeVisible();
     await expect(page.getByTestId("graph-canvas")).toBeVisible();
@@ -99,7 +99,10 @@ test.describe("project shell", () => {
     await login(page);
     await page.goto(`/#/projects/${projectId}`);
 
-    await page.getByRole("button", { name: "List view" }).click();
+    await page
+      .getByRole("group", { name: "View", exact: true })
+      .getByRole("button", { name: "Cards", exact: true })
+      .click();
     await expect(page.getByRole("link", { name: "W".repeat(30) })).toBeVisible();
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(320);

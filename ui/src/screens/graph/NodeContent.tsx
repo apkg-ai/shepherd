@@ -11,6 +11,7 @@ export interface NodeContentProps {
   title: string;
   status: string;
   counts: Counts;
+  unit: "epic" | "task";
   expandable: boolean;
   expanded: boolean;
   selected: boolean;
@@ -24,6 +25,7 @@ export function NodeContent({
   title,
   status,
   counts,
+  unit,
   expandable,
   expanded,
   selected,
@@ -48,7 +50,7 @@ export function NodeContent({
         </div>
         <div className={styles.tags}>
           <StatusBadge status={status} />
-          {counts.total > 0 && <ProgressCounts counts={counts} />}
+          {counts.total > 0 && <ProgressCounts counts={counts} unit={unit} />}
         </div>
       </div>
       {expandable && onExpandClick && (

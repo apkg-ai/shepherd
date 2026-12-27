@@ -92,10 +92,16 @@ test.describe("hierarchy a11y", () => {
     await login(page);
     await page.goto(`/#/projects/${projectId}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    // Switch to table view — React Flow graph has nested-interactive by design
-    await page.getByRole("button", { name: "Table view" }).click();
+    // The tree is the default view; the graph stays excluded — React Flow nodes nest
+    // interactive elements by design
     await expect(page.getByText("A11y Goal")).toBeVisible();
-    await auditBothThemes(page, "project-overview-table");
+    await auditBothThemes(page, "project-overview-tree");
+    await page
+      .getByRole("group", { name: "View", exact: true })
+      .getByRole("button", { name: "Cards", exact: true })
+      .click();
+    await expect(page.getByRole("group", { name: "Filter by status" })).toBeVisible();
+    await auditBothThemes(page, "project-overview-cards");
   });
 
   test("goal detail passes WCAG AA", async ({ page }) => {
@@ -199,12 +205,15 @@ test.describe("graph a11y", () => {
     await page.evaluate(() => localStorage.removeItem("shepherd-theme"));
   });
 
-  test("graph list view passes WCAG AA", async ({ page }) => {
+  test("graph cards view passes WCAG AA", async ({ page }) => {
     await login(page);
     await page.goto(`/#/projects/${graphProjectId}/goals/${graphGoalId}`);
-    await page.getByRole("button", { name: "List view" }).click();
+    await page
+      .getByRole("group", { name: "View", exact: true })
+      .getByRole("button", { name: "Cards", exact: true })
+      .click();
     await expect(page.getByRole("group", { name: "Filter by status" })).toBeVisible();
-    await auditBothThemes(page, "graph-list-view");
+    await auditBothThemes(page, "graph-cards-view");
   });
 });
 

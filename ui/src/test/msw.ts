@@ -20,12 +20,14 @@ import type { Submission } from "../api/generated/model/submission";
 import type { Claim } from "../api/generated/model/claim";
 import { makeDependency, makeGraph } from "./fixtures";
 
-// Empty pages for the sidebar's review count; per-test server.use handlers take precedence.
+// Empty pages for the sidebar count and the overview panel; per-test handlers take precedence.
 export const server = setupServer(
   ...getSystemMock(),
   http.get("/api/v1/projects/:projectId/epics", () => HttpResponse.json(makePage([]))),
   http.get("/api/v1/projects/:projectId/tasks", () => HttpResponse.json(makePage([]))),
   http.get("/api/v1/projects/:projectId/submissions", () => HttpResponse.json(makePage([]))),
+  http.get("/api/v1/projects/:projectId/claims", () => HttpResponse.json(makePage([]))),
+  http.get("/api/v1/agents", () => HttpResponse.json(makePage([]))),
 );
 
 export function problemResponse(

@@ -57,7 +57,7 @@ test.describe("dependency graph", () => {
         }),
       }),
     );
-    await page.goto(`/#/projects/${projectId}`);
+    await page.goto(`/#/projects/${projectId}?view=graph`);
     await page.getByRole("button", { name: "Show epics" }).click();
 
     const alert = page.getByRole("alert");
@@ -82,13 +82,15 @@ test.describe("dependency graph", () => {
 
     const toolbar = page.getByRole("group", { name: "Graph controls" });
     await expect(toolbar).toBeVisible();
-    await expect(page.getByRole("button", { name: "List view" })).toBeVisible();
+    const viewSwitch = page.getByRole("group", { name: "View", exact: true });
+    await expect(viewSwitch.getByRole("button", { name: "Graph", exact: true })).toBeVisible();
+    await expect(viewSwitch.getByRole("button", { name: "Cards", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Fit to view" })).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
   });
 
-  test("toggle between graph and list views", async ({ page }) => {
+  test("toggle between graph and cards views", async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on("console", (msg) => {
       if (msg.type() === "error" && !msg.text().includes("Content Security Policy"))
@@ -101,14 +103,15 @@ test.describe("dependency graph", () => {
     // Wait for graph to load — toolbar and Fit button indicate graph mode is active
     await expect(page.getByRole("button", { name: "Fit to view" })).toBeVisible();
 
-    // Switch to list view
-    await page.getByRole("button", { name: "List view" }).click();
+    // Switch to the cards view
+    const viewSwitch = page.getByRole("group", { name: "View", exact: true });
+    await viewSwitch.getByRole("button", { name: "Cards", exact: true }).click();
     await expect(page.getByText("Epic Alpha")).toBeVisible();
     await expect(page.getByText("Epic Beta")).toBeVisible();
     await expect(page.getByText("Epic Gamma")).toBeVisible();
 
-    // Switch back to graph view
-    await page.getByRole("button", { name: "Graph view" }).click();
+    // Switch back to the graph view
+    await viewSwitch.getByRole("button", { name: "Graph", exact: true }).click();
     await expect(page.getByRole("button", { name: "Fit to view" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Zoom out" })).toBeVisible();
@@ -116,7 +119,7 @@ test.describe("dependency graph", () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test("list view shows epic cards with status filter", async ({ page }) => {
+  test("cards view shows epic cards with status filter", async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on("console", (msg) => {
       if (msg.type() === "error" && !msg.text().includes("Content Security Policy"))
@@ -125,7 +128,10 @@ test.describe("dependency graph", () => {
 
     await login(page);
     await page.goto(`/#/projects/${projectId}/goals/${goalId}`);
-    await page.getByRole("button", { name: "List view" }).click();
+    await page
+      .getByRole("group", { name: "View", exact: true })
+      .getByRole("button", { name: "Cards", exact: true })
+      .click();
 
     const filterGroup = page.getByRole("group", { name: "Filter by status" });
     await expect(filterGroup).toBeVisible();
@@ -292,7 +298,7 @@ test.describe("dependency graph", () => {
     expect(graph.dependencies).toEqual([]);
   });
 
-  test("keyboard navigation: Enter on list view toggle works", async ({ page }) => {
+  test("keyboard navigation: Enter on the Cards option works", async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on("console", (msg) => {
       if (msg.type() === "error" && !msg.text().includes("Content Security Policy"))
@@ -302,9 +308,11 @@ test.describe("dependency graph", () => {
     await login(page);
     await page.goto(`/#/projects/${projectId}/goals/${goalId}`);
 
-    // Focus the List view button and activate with Enter
-    const listViewButton = page.getByRole("button", { name: "List view" });
-    await listViewButton.focus();
+    // Focus the Cards option and activate with Enter
+    const cardsButton = page
+      .getByRole("group", { name: "View", exact: true })
+      .getByRole("button", { name: "Cards", exact: true });
+    await cardsButton.focus();
     await page.keyboard.press("Enter");
 
     await expect(page.getByRole("group", { name: "Filter by status" })).toBeVisible();
@@ -329,9 +337,10 @@ test.describe("dependency graph", () => {
     await page.getByRole("button", { name: "Zoom out" }).click();
 
     // Toggle views back and forth
-    await page.getByRole("button", { name: "List view" }).click();
+    const viewSwitch = page.getByRole("group", { name: "View", exact: true });
+    await viewSwitch.getByRole("button", { name: "Cards", exact: true }).click();
     await expect(page.getByText("Epic Alpha")).toBeVisible();
-    await page.getByRole("button", { name: "Graph view" }).click();
+    await viewSwitch.getByRole("button", { name: "Graph", exact: true }).click();
     await expect(page.getByRole("button", { name: "Fit to view" })).toBeVisible();
 
     expect(consoleErrors).toEqual([]);

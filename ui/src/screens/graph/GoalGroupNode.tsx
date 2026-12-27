@@ -32,6 +32,7 @@ export function GoalGroupNode({ id, data }: NodeProps<GoalGroupNodeType>) {
         title={data.title}
         status={data.completed ? "done" : "open"}
         counts={data.epicCounts}
+        unit="epic"
         expandable={true}
         expanded={data.expanded}
         selected={false}

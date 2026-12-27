@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { makeProject, makePage } from "../../test/fixtures";
+import { makeProject, makePage, makeSubmission } from "../../test/fixtures";
 import {
   sessionHandler,
   pagedListHandler,
@@ -57,8 +57,118 @@ describe("ProjectListScreen", () => {
     renderRoute("/", { handlers: [sessionHandler(), projectListHandler([counted])] });
 
     const card = await screen.findByRole("link", { name: /Space Game/ });
-    expect(within(card).getByText("3 epics")).toBeInTheDocument();
-    expect(within(card).getByText("1 of 3")).toBeInTheDocument();
+    expect(within(card).getByText("1 of 3 epics done")).toBeInTheDocument();
+    expect(within(card).queryByText("3 epics")).not.toBeInTheDocument();
+  });
+
+  it("shows No epics yet for a project without epics", async () => {
+    renderRoute("/", { handlers: [sessionHandler(), projectListHandler([project1])] });
+
+    const card = await screen.findByRole("link", { name: /Space Game/ });
+    expect(within(card).getByText("No epics yet")).toBeInTheDocument();
+  });
+
+  it("shows a waiting tag when reviews are pending", async () => {
+    const submissions = [
+      makeSubmission({ id: "s1", policy: "human", status: "pending" }),
+      makeSubmission({ id: "s2", policy: "human", status: "pending" }),
+    ];
+    renderRoute("/", {
+      handlers: [
+        sessionHandler(),
+        projectListHandler([project1]),
+        http.get("*/api/v1/projects/:projectId/submissions", ({ request }) => {
+          const params = new URL(request.url).searchParams;
+          const items = submissions.filter(
+            (s) =>
+              (!params.get("status") || s.status === params.get("status")) &&
+              (!params.get("policy") || s.policy === params.get("policy")),
+          );
+          return HttpResponse.json(makePage(items));
+        }),
+      ],
+    });
+
+    const card = await screen.findByRole("link", { name: /Space Game/ });
+    expect(await within(card).findByText("2 waiting for you")).toBeInTheDocument();
+  });
+
+  it("caps the waiting tag at 99+ once the count reaches the cap", async () => {
+    // One page at the cap: countWaiting stops paging there, per lib/reviewCount.ts.
+    const submissions = Array.from({ length: 100 }, (_, i) =>
+      makeSubmission({ id: `s${i}`, policy: "human", status: "pending" }),
+    );
+    renderRoute("/", {
+      handlers: [
+        sessionHandler(),
+        projectListHandler([project1]),
+        http.get("*/api/v1/projects/:projectId/submissions", ({ request }) => {
+          const params = new URL(request.url).searchParams;
+          const items = submissions.filter(
+            (s) =>
+              (!params.get("status") || s.status === params.get("status")) &&
+              (!params.get("policy") || s.policy === params.get("policy")),
+          );
+          return HttpResponse.json(makePage(items));
+        }),
+      ],
+    });
+
+    const card = await screen.findByRole("link", { name: /Space Game/ });
+    expect(await within(card).findByText("99+ waiting for you")).toBeInTheDocument();
+    expect(within(card).queryByText("100 waiting for you")).not.toBeInTheDocument();
+  });
+
+  it("shows no waiting tag when nothing is pending", async () => {
+    const reads = { epics: 0, tasks: 0, submissions: 0 };
+    renderRoute("/", {
+      handlers: [
+        sessionHandler(),
+        projectListHandler([project2]),
+        http.get("*/api/v1/projects/:projectId/epics", () => {
+          reads.epics++;
+          return HttpResponse.json(makePage([]));
+        }),
+        http.get("*/api/v1/projects/:projectId/tasks", () => {
+          reads.tasks++;
+          return HttpResponse.json(makePage([]));
+        }),
+        http.get("*/api/v1/projects/:projectId/submissions", () => {
+          reads.submissions++;
+          return HttpResponse.json(makePage([]));
+        }),
+      ],
+    });
+
+    const card = await screen.findByRole("link", { name: /Website Redesign/ });
+    await waitFor(() =>
+      expect(reads.epics + reads.tasks + reads.submissions).toBeGreaterThanOrEqual(3),
+    );
+    expect(within(card).queryByText(/waiting for you/)).not.toBeInTheDocument();
+  });
+
+  it("shows the waiting tag on an archived project with pending reviews", async () => {
+    const archived = makeProject({ name: "Old Game", archived: true });
+    const submission = makeSubmission({ id: "s1", policy: "human", status: "pending" });
+    renderRoute("/", {
+      handlers: [
+        sessionHandler(),
+        projectListHandler([archived]),
+        http.get("*/api/v1/projects/:projectId/submissions", ({ request }) => {
+          const params = new URL(request.url).searchParams;
+          const items = [submission].filter(
+            (s) =>
+              (!params.get("status") || s.status === params.get("status")) &&
+              (!params.get("policy") || s.policy === params.get("policy")),
+          );
+          return HttpResponse.json(makePage(items));
+        }),
+      ],
+    });
+
+    const card = await screen.findByRole("link", { name: /Old Game/ });
+    expect(within(card).getByText("Archived")).toBeInTheDocument();
+    expect(await within(card).findByText("1 waiting for you")).toBeInTheDocument();
   });
 
   it("lists archived projects only when asked, marked as archived", async () => {

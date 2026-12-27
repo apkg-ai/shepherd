@@ -10,7 +10,7 @@ interface CardProps {
   to: string;
   title: string;
   description?: string;
-  meta?: string;
+  meta?: ReactNode;
   /** Inline badge next to the title (single badge, short content). */
   badge?: ReactNode;
   /** Tag row above the title (multiple badges, always on its own line). */
@@ -37,7 +37,7 @@ export function Card({ to, title, description, meta, badge, tags, status }: Card
 
 interface StaticCardProps {
   title: string;
-  meta?: string;
+  meta?: ReactNode;
   badge?: ReactNode;
   children?: ReactNode;
 }

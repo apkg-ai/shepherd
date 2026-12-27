@@ -60,35 +60,41 @@ describe("PhaseBadge", () => {
 });
 
 describe("ProgressCounts", () => {
-  it("renders done of total", () => {
-    wrap(<ProgressCounts counts={{ total: 10, done: 3, cancelled: 0, waived: 0 }} />);
-    expect(screen.getByText("3 of 10")).toBeInTheDocument();
+  it("renders done of total with the epic unit", () => {
+    wrap(<ProgressCounts unit="epic" counts={{ total: 7, done: 1, cancelled: 0, waived: 0 }} />);
+    expect(screen.getByText("1 of 7 epics done")).toBeInTheDocument();
+  });
+
+  it("uses the singular for a total of one", () => {
+    wrap(<ProgressCounts unit="task" counts={{ total: 1, done: 0, cancelled: 0, waived: 0 }} />);
+    expect(screen.getByText("0 of 1 task done")).toBeInTheDocument();
   });
 
   it("distinguishes cancelled and waived", () => {
-    wrap(<ProgressCounts counts={{ total: 10, done: 5, cancelled: 2, waived: 1 }} />);
+    wrap(<ProgressCounts unit="epic" counts={{ total: 10, done: 5, cancelled: 2, waived: 1 }} />);
     const text = screen.getByText(/5 of 10/).textContent!;
+    expect(text).toContain("5 of 10 epics done");
     expect(text).toContain("2 cancelled");
     expect(text).toContain("1 waived");
   });
 
   it("omits cancelled when zero", () => {
-    wrap(<ProgressCounts counts={{ total: 5, done: 2, cancelled: 0, waived: 1 }} />);
+    wrap(<ProgressCounts unit="task" counts={{ total: 5, done: 2, cancelled: 0, waived: 1 }} />);
     const text = screen.getByText(/2 of 5/).textContent!;
     expect(text).not.toContain("cancelled");
     expect(text).toContain("1 waived");
   });
 
   it("omits waived when zero", () => {
-    wrap(<ProgressCounts counts={{ total: 5, done: 2, cancelled: 1, waived: 0 }} />);
+    wrap(<ProgressCounts unit="task" counts={{ total: 5, done: 2, cancelled: 1, waived: 0 }} />);
     const text = screen.getByText(/2 of 5/).textContent!;
     expect(text).toContain("1 cancelled");
     expect(text).not.toContain("waived");
   });
 
   it("handles all-zero counts", () => {
-    wrap(<ProgressCounts counts={{ total: 0, done: 0, cancelled: 0, waived: 0 }} />);
-    expect(screen.getByText("0 of 0")).toBeInTheDocument();
+    wrap(<ProgressCounts unit="epic" counts={{ total: 0, done: 0, cancelled: 0, waived: 0 }} />);
+    expect(screen.getByText("0 of 0 epics done")).toBeInTheDocument();
   });
 });
 

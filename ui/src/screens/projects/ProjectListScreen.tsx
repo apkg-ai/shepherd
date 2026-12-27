@@ -17,6 +17,7 @@ import { cursorPaging, loadedItems } from "../../lib/paging";
 import { useSearchParam } from "../../lib/useSearchParam";
 import { CreateProjectDialog } from "./CreateProjectDialog";
 import { ImportProjectDialog } from "./ImportProjectDialog";
+import { ReviewCountTag } from "./ReviewCountTag";
 import styles from "./ProjectListScreen.module.css";
 
 type OpenDialog = "create" | "import" | null;
@@ -91,12 +92,14 @@ export function ProjectListScreen() {
               title={project.name}
               description={project.description || undefined}
               badge={project.archived ? <ArchivedBadge /> : undefined}
-              tags={
+              tags={<ReviewCountTag projectId={project.id} />}
+              meta={
                 project.epic_counts.total > 0 ? (
-                  <ProgressCounts counts={project.epic_counts} />
-                ) : undefined
+                  <ProgressCounts counts={project.epic_counts} unit="epic" />
+                ) : (
+                  t("project.list.noEpics")
+                )
               }
-              meta={t("project.overview.epicCount", { count: project.epic_counts.total })}
             />
           ))}
         </CardGrid>

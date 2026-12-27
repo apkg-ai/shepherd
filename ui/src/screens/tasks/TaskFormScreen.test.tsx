@@ -121,7 +121,7 @@ describe("TaskFormScreen — create mode", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p1/tasks/new-t"));
     await router.navigate("/projects/p1/epics/e1");
 
-    expect(await screen.findByRole("button", { name: /List view/ })).toBeInTheDocument();
+    expect(await screen.findByTestId("graph-canvas")).toBeInTheDocument();
     expect(screen.queryByText("No tasks yet")).not.toBeInTheDocument();
   });
 

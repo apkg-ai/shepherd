@@ -28,6 +28,9 @@ export function TabsView({ projectId, hideCompleted }: TabsViewProps) {
   if (isLoadingError) return <div role="alert">{t("tabs.view.error")}</div>;
 
   const goals = (data ?? []).filter((g) => !hideCompleted || !g.completed);
+  if (goals.length === 0 && hideCompleted) {
+    return <p className={styles.allHidden}>{t("tabs.view.allHidden")}</p>;
+  }
 
   return (
     <div role="group" aria-label={t("tabs.view.label")}>
@@ -73,7 +76,7 @@ function GoalRow({
         </span>
         <span className={styles.meta}>
           {goal.completed && <StatusBadge status="done" />}
-          {goal.epic_counts.total > 0 && <ProgressCounts counts={goal.epic_counts} />}
+          {goal.epic_counts.total > 0 && <ProgressCounts counts={goal.epic_counts} unit="epic" />}
         </span>
       </div>
       {expanded && (
@@ -154,7 +157,7 @@ function EpicRow({
         </span>
         <span className={styles.meta}>
           <StatusBadge status={epic.status} />
-          {epic.task_counts.total > 0 && <ProgressCounts counts={epic.task_counts} />}
+          {epic.task_counts.total > 0 && <ProgressCounts counts={epic.task_counts} unit="task" />}
         </span>
       </div>
       {expanded && (

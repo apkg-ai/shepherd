@@ -1,4 +1,5 @@
 .counts {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
+  overflow-wrap: anywhere;
 }

@@ -57,7 +57,7 @@ describe("GraphSidePanel", () => {
     });
     renderPanel({ node, level: "epic", projectId, onClose: vi.fn() });
 
-    expect(screen.getByText(/2.*5/)).toBeInTheDocument();
+    expect(screen.getByText("2 of 5 tasks done")).toBeInTheDocument();
   });
 
   it("does not render progress counts when total is 0", () => {

@@ -1,4 +1,5 @@
 .counts {
+  display: inline-block;
   margin-left: var(--space-3);
   font-size: var(--text-sm);
   font-weight: 400;

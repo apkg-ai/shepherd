@@ -6,7 +6,6 @@ import { GraphToolbar } from "./GraphToolbar";
 function renderToolbar(overrides: Partial<Parameters<typeof GraphToolbar>[0]> = {}) {
   const props = {
     hasSelection: false,
-    floating: true,
     onFit: vi.fn(),
     onZoomIn: vi.fn(),
     onZoomOut: vi.fn(),
@@ -28,6 +27,20 @@ describe("GraphToolbar", () => {
     expect(screen.getByRole("button", { name: "Zoom out" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reset layout" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add dependency" })).toBeInTheDocument();
+  });
+
+  it("renders no view or hide-completed buttons", () => {
+    renderToolbar();
+
+    for (const name of [
+      "List view",
+      "Graph view",
+      "Table view",
+      "Hide completed",
+      "Show completed",
+    ]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("add dependency disabled when no selection", () => {
@@ -52,7 +65,6 @@ describe("GraphToolbar", () => {
     render(
       <GraphToolbar
         hasSelection={false}
-        floating
         onFit={vi.fn()}
         onZoomIn={vi.fn()}
         onZoomOut={vi.fn()}
@@ -61,28 +73,6 @@ describe("GraphToolbar", () => {
     );
 
     expect(screen.queryByRole("button", { name: "Reset layout" })).not.toBeInTheDocument();
-  });
-
-  it("labels view toggles by destination in table mode", () => {
-    renderToolbar({
-      viewMode: "table",
-      onToggleView: vi.fn(),
-      onToggleTable: vi.fn(),
-    });
-
-    expect(screen.getByRole("button", { name: "List view" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Graph view" })).toBeInTheDocument();
-  });
-
-  it("labels view toggles by destination in list mode", () => {
-    renderToolbar({
-      viewMode: "list",
-      onToggleView: vi.fn(),
-      onToggleTable: vi.fn(),
-    });
-
-    expect(screen.getByRole("button", { name: "Graph view" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Table view" })).toBeInTheDocument();
   });
 
   it("fires callbacks", async () => {

@@ -74,7 +74,7 @@ export const GraphSidePanel = forwardRef<HTMLElement, GraphSidePanelProps>(funct
           {level === "task" && taskLoading && <span aria-busy="true" />}
           {level === "task" && task?.phase && <PhaseBadge phase={task.phase} />}
         </div>
-        {node.counts.total > 0 && <ProgressCounts counts={node.counts} />}
+        {node.counts.total > 0 && <ProgressCounts counts={node.counts} unit="task" />}
         <EligibilityPanel
           kind={level}
           eligibility={node.eligibility}

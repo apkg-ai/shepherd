@@ -4,14 +4,19 @@ import styles from "./ProgressCounts.module.css";
 
 interface ProgressCountsProps {
   counts: Counts;
+  unit: "epic" | "task";
   label?: string;
 }
 
-export function ProgressCounts({ counts, label }: ProgressCountsProps) {
+export function ProgressCounts({ counts, unit, label }: ProgressCountsProps) {
   const { t } = useTranslation();
   const parts: string[] = [];
 
-  parts.push(`${counts.done} ${t("counts.progress.of")} ${counts.total}`);
+  parts.push(
+    unit === "epic"
+      ? t("counts.progress.epicsDone", { done: counts.done, count: counts.total })
+      : t("counts.progress.tasksDone", { done: counts.done, count: counts.total }),
+  );
 
   if (counts.cancelled > 0) {
     parts.push(t("counts.progress.cancelled", { count: counts.cancelled }));

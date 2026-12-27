@@ -49,7 +49,7 @@ describe("GoalGroupNode", () => {
   it("renders the goal title with epic counts", () => {
     render(<GoalGroupNode {...goalGroupProps()} />);
     expect(screen.getByText("Launch the game")).toBeInTheDocument();
-    expect(screen.getByText("1 of 4")).toBeInTheDocument();
+    expect(screen.getByText("1 of 4 epics done")).toBeInTheDocument();
   });
 
   it("shows the done status for a completed goal", () => {

@@ -54,7 +54,10 @@ test.describe("hierarchy flow", () => {
     // Navigate back via breadcrumbs
     await page.getByRole("link", { name: "E2E Epic" }).click();
     await expect(page.getByRole("heading", { name: "E2E Epic" })).toBeVisible();
-    await page.getByRole("button", { name: "List view" }).click();
+    await page
+      .getByRole("group", { name: "View", exact: true })
+      .getByRole("button", { name: "Cards", exact: true })
+      .click();
     await expect(page.getByText("E2E Task")).toBeVisible();
 
     await page.getByRole("link", { name: "E2E Goal" }).click();
@@ -82,8 +85,7 @@ test.describe("hierarchy flow", () => {
     await page.goto("/#/");
 
     await page.getByRole("main").getByRole("link", { name: "E2E Test Project" }).click();
-    // Project overview defaults to graph — switch to table to click goal link
-    await page.getByRole("button", { name: "Table view" }).click();
+    // The overview opens on the tree, where the goal link is directly clickable
     await page.getByRole("link", { name: "E2E Goal" }).click();
     await page.getByRole("link", { name: "Edit" }).click();
 
@@ -109,15 +111,20 @@ test.describe("hierarchy flow", () => {
     await page.goto("/#/");
 
     await page.getByRole("main").getByRole("link", { name: "E2E Test Project" }).click();
-    // Project overview defaults to graph — switch to table to click goal link
-    await page.getByRole("button", { name: "Table view" }).click();
+    // The overview opens on the tree, where the goal link is directly clickable
     await page.getByRole("link", { name: "Updated Goal" }).click();
-    // Goal detail defaults to graph view — switch to list to click the epic link
-    await page.getByRole("button", { name: "List view" }).click();
+    // Goal detail defaults to the graph view — switch to cards to click the epic link
+    await page
+      .getByRole("group", { name: "View", exact: true })
+      .getByRole("button", { name: "Cards", exact: true })
+      .click();
     await page.getByRole("link", { name: "E2E Epic" }).click();
 
-    // Epic detail also defaults to graph view — switch to list for task cards
-    await page.getByRole("button", { name: "List view" }).click();
+    // Epic detail also defaults to the graph view — switch to cards for task cards
+    await page
+      .getByRole("group", { name: "View", exact: true })
+      .getByRole("button", { name: "Cards", exact: true })
+      .click();
 
     // Default Active filter shows the task
     await expect(page.getByText("E2E Task")).toBeVisible();

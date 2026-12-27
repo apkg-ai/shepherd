@@ -102,7 +102,7 @@ describe("EpicDetailScreen", () => {
   it("shows progress counts when tasks exist", async () => {
     renderRoute("/projects/p1/epics/e1", { handlers: baseHandlers });
 
-    expect(await screen.findByText(/1 of 3/)).toBeInTheDocument();
+    expect(await screen.findByText("1 of 3 tasks done")).toBeInTheDocument();
   });
 
   it("shows edit and new task links in the page header", async () => {
@@ -140,7 +140,7 @@ describe("EpicDetailScreen", () => {
       ],
     });
 
-    expect(await screen.findByRole("button", { name: /List view/ })).toBeInTheDocument();
+    expect(await screen.findByTestId("graph-canvas")).toBeInTheDocument();
     expect(screen.queryByText("No tasks yet")).not.toBeInTheDocument();
   });
 
@@ -210,7 +210,11 @@ describe("EpicDetailScreen", () => {
       ],
     });
 
-    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
 
     expect(await screen.findByText("Implement targeting")).toBeInTheDocument();
     expect(screen.getByText("Add damage model")).toBeInTheDocument();
@@ -269,7 +273,11 @@ describe("EpicDetailScreen", () => {
       ],
     });
 
-    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
 
     expect(await screen.findByText("Active task")).toBeInTheDocument();
     expect(screen.queryByText("Cancelled task")).not.toBeInTheDocument();
@@ -299,7 +307,11 @@ describe("EpicDetailScreen", () => {
       ],
     });
 
-    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
     await screen.findByText("Active task");
     await user.click(screen.getByRole("button", { name: /Done/ }));
 
@@ -331,7 +343,11 @@ describe("EpicDetailScreen", () => {
       ],
     });
 
-    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
     await screen.findByText("Active task");
     await user.click(screen.getByRole("button", { name: /All/ }));
 
@@ -356,7 +372,11 @@ describe("EpicDetailScreen", () => {
       ],
     });
 
-    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
     await screen.findByText("Active task");
     await user.click(screen.getByRole("button", { name: /Done/ }));
 
@@ -381,7 +401,11 @@ describe("EpicDetailScreen", () => {
       ],
     });
 
-    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
     expect(await screen.findByText("No loaded items match this filter yet.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Active/ })).toHaveTextContent("0+");
     await user.click(screen.getByRole("button", { name: "Load more" }));
@@ -464,13 +488,19 @@ describe("EpicDetailScreen", () => {
       ],
     });
 
-    await user.click(await screen.findByRole("button", { name: /List view/ }));
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
     expect(await screen.findByRole("button", { name: /^All/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
 
     await user.click(screen.getByRole("button", { name: /^Done/ }));
-    expect(router.state.location.search).toBe("?status=done");
+    const params = new URLSearchParams(router.state.location.search);
+    expect(params.get("view")).toBe("cards");
+    expect(params.get("status")).toBe("done");
   });
 });

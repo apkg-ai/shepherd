@@ -13,6 +13,7 @@ export type GraphNodeData = {
   status: EntityStatus;
   eligibility: Eligibility;
   counts: Counts;
+  unit: "epic" | "task";
   selected: boolean;
   dimmed: boolean;
   expandable: boolean;
@@ -39,6 +40,7 @@ export function GraphNode({ id, data }: NodeProps<GraphNodeType>) {
         title={data.title}
         status={data.status}
         counts={data.counts}
+        unit={data.unit}
         expandable={data.expandable}
         expanded={data.expanded}
         selected={data.selected}
