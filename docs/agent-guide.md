@@ -6,7 +6,8 @@ Work only on a task you have claimed. An empty work list means wait. It never me
 
 ## Before you start
 
-- The owner registers you and gives you your own token file (mode 0600). Never use the owner's token.
+- The owner registers you ([createAgent](03-api.md#agent-cli), or the `mcpServers` snippet under [Agent MCP server](03-api.md#agent-mcp-server)) and gives you your own token file (mode 0600). Never use the owner's token.
+- If your client blocks a Shepherd command, stop and tell the owner (see [Let agents run Shepherd](03-api.md#let-agents-run-shepherd)). Never work around it with another tool, a raw HTTP call or the owner's token.
 - CLI: `export SHEPHERD_TOKEN_FILE=/path/to/your.token`. Add `--json` for JSON output. The daemon is at `http://127.0.0.1:7437` unless the owner tells you otherwise (`--url`).
 - MCP: the owner registers `shepherd-mcp --token-file /absolute/path/your.token` with your client. Tools are named `shepherd_` + the operation in snake_case. The MCP server keeps your leases, so you name a claim by its `claim_id` and never see a token.
 - Your identity comes from your credential, not from a name you give yourself. Planning, reviewing and executing can be separate agents, each with its own token.
@@ -38,13 +39,15 @@ K4=$(uuidgen); shepherd --json api selectTaskPlan --project-id P --task-id T --b
 K5=$(uuidgen); shepherd --json claim report --lease-file t.lease --body-file report.json --idempotency-key "$K5"
 ```
 
+Any UUID works as an idempotency key. Without `uuidgen`, use `python3 -c 'import uuid; print(uuid.uuid4())'` or, on Linux, `cat /proc/sys/kernel/random/uuid`.
+
 - `plan.json`: `{"owner_kind": "task", "owner_id": "T", "kind": "plan", "title": "Plan", "body": "<Markdown>", "links": []}`
 - `select.json`: `{"document_revision_id": "V"}`
 - `report.json`: `{"outcome": "succeeded", "summary": "<one paragraph>", "document_revision_ids": ["V"], "links": []}` — optionally also `"client": "vibe", "client_session_id": "<uuid>"` (both or neither) to record the client session that reported.
 
 When the task context says `pull_request_required: true`, a successful execution needs a pull request; plan and failed reports do not. Before reporting the execution, open a PR from your work with your own tools, put your handoff summary in its description, and report with `pull_request_url` set to the PR's address (add it to `report.json` next to `summary`). On rework, push to the same branch and read both the Shepherd reason and the PR's review comments.
 
-`task claim` writes the lease to a new 0600 file. `claim renew`, `claim release` and `claim report` read the project, the claim and the lease from that file. A claim lasts 300 seconds unless you pass `--ttl` (30 to 900), so with the default, renew every 100 seconds. An execution session is the same loop with `--phase execute`. Its output is a `finding` or `handoff` document, and it selects no plan.
+`task claim` writes the lease to a new 0600 file. `claim renew`, `claim release` and `claim report` read the project, the claim and the lease from that file. A claim lasts 300 seconds unless you pass `--ttl` (30 to 900). A renew without `--ttl` extends the lease by its current length, so a claim taken with `--ttl 900` gains 900 s from each renew; a renew with `--ttl` sets a new length. Renew about every third of the lease: every 100 s on the default, every 300 s on a 900 s claim. An execution session is the same loop with `--phase execute`. Its output is a `finding` or `handoff` document, and it selects no plan.
 
 Shepherd never assigns work to you. Check `work list` again between tasks. The CLI can also stream project events with `shepherd api getEvents --project-id P`, one JSON object per line. MCP has no event stream.
 
@@ -52,7 +55,7 @@ When a context's `sessions` name a session from your own client, resuming it (fo
 
 ## Reviewing
 
-When a task's policy asks for an agent review, its pending submission appears in `work list --phase review`. Find the submission id S with `shepherd api listSubmissions --project-id P --task-id T --status pending`. Claim it with `shepherd task claim --phase review --submission-id S` at the task's current revision. Read the exact revisions it cites. Then decide with `shepherd submission review --project-id P --submission-id S --body-file review.json --if-match <submission revision> --idempotency-key K --lease-file r.lease`, where `review.json` is `{"decision": "approve", "reason": "<why>", "claim_id": "<claim.id from task claim>"}`. Use `"reject"` to reject. Through MCP, call `shepherd_review_submission` with the `claim_id`. A review claim ends with your decision or a release. It is never reported.
+When a task's policy asks for an agent review, its pending submission appears in `work list --phase review`. Find the submission id S with `shepherd api listSubmissions --project-id P --task-id T --status pending`. Claim it with `shepherd --json task claim --project-id P --task-id T --phase review --submission-id S --if-match R --idempotency-key K --save-lease r.lease`, with R the task's current revision from `task get`. Read the exact revisions it cites: the context already carries full revisions, bodies included, under `documents` and `selected_plan`, and a cited revision id is read with `shepherd api getDocumentRevision --project-id P --revision-id V` (`getDocument` takes a document id and returns metadata only). Then decide with `shepherd submission review --project-id P --submission-id S --body-file review.json --if-match <submission revision> --idempotency-key K --lease-file r.lease`, where `review.json` is `{"decision": "approve", "reason": "<why>", "claim_id": "<claim.id from task claim>"}`. Use `"reject"` to reject. Through MCP, call `shepherd_review_submission` with the `claim_id`. A review claim ends with your decision or a release. It is never reported.
 
 ## What the server enforces
 
