@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
@@ -90,6 +90,34 @@ describe("HistoryList", () => {
       const item = within(region).getByRole("listitem");
       expect(item).toHaveTextContent(formatTime(occurredAt));
       expect(item).not.toHaveTextContent("2026");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("relabels the day headings at local midnight without another update", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 11, 23, 23, 59, 30));
+    try {
+      renderList(
+        `/projects/p1/tasks/${TASK}`,
+        [
+          makeEvent({
+            type: "task.changed",
+            project_id: "p1",
+            resource_id: TASK,
+            occurred_at: new Date(2026, 11, 23, 23).toISOString(),
+          }),
+        ],
+        { resourceId: TASK },
+      );
+
+      const region = await screen.findByRole("region", { name: "Changes" });
+      expect(within(region).getByRole("heading", { level: 4, name: "Today" })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(
+        within(region).getByRole("heading", { level: 4, name: "Yesterday" }),
+      ).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

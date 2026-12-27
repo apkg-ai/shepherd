@@ -5,8 +5,9 @@ import type { Event } from "../../api/generated/model/event";
 import { Button } from "../../components/Button";
 import { LoadMore } from "../../components/LoadMore";
 import { ErrorState, LoadingState } from "../../components/states";
-import { formatDay, recentDayKeys } from "../../lib/format";
+import { formatDay } from "../../lib/format";
 import { cursorPaging, loadedItems } from "../../lib/paging";
+import { useRecentDayKeys } from "../../lib/useRecentDayKeys";
 import { groupByDay, type DayGroup } from "./groupByDay";
 import { HistoryItem } from "./HistoryItem";
 import { useEventSubjects } from "./useEventSubjects";
@@ -26,20 +27,21 @@ function DaySection({
   projectId,
   headingLevel,
   group,
+  days,
   subjectOf,
 }: {
   projectId: string;
   headingLevel: 3 | 4;
   group: DayGroup;
+  days: { today: string; yesterday: string };
   subjectOf?: (event: Event) => string | undefined;
 }) {
   const { t } = useTranslation();
   const headingId = useId();
-  const { today, yesterday } = recentDayKeys();
   const title =
-    group.key === today
+    group.key === days.today
       ? t("history.day.today")
-      : group.key === yesterday
+      : group.key === days.yesterday
         ? t("history.day.yesterday")
         : formatDay(group.events[0]!.occurred_at);
   const Heading = headingLevel === 3 ? "h3" : "h4";
@@ -79,6 +81,7 @@ export function HistoryList({
     { query: cursorPaging },
   );
   const subjectOf = useEventSubjects(projectId, subjects);
+  const days = useRecentDayKeys();
 
   if (history.isPending) return <LoadingState />;
   if (history.isLoadingError) {
@@ -112,6 +115,7 @@ export function HistoryList({
             projectId={projectId}
             headingLevel={headingLevel}
             group={group}
+            days={days}
             subjectOf={subjects ? subjectOf : undefined}
           />
         ))
