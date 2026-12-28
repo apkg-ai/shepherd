@@ -1,3 +1,4 @@
+mod command_tx;
 mod connect;
 pub mod integrity;
 pub mod maintenance;
@@ -7,6 +8,7 @@ pub mod rows;
 pub(crate) mod rows;
 mod transaction;
 
+pub(crate) use command_tx::CommandTx;
 pub use connect::{
     APPLICATION_ID, EXPORT_VERSION, SCHEMA_VERSION, StoreOptions, open, open_diagnostic,
 };
@@ -18,6 +20,7 @@ pub use transaction::{
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use sqlx::SqlitePool;
 use tokio::sync::broadcast;
@@ -41,6 +44,8 @@ pub struct Store {
     codec: Arc<dyn IdempotencyCodec>,
     events_tx: broadcast::Sender<EventNotice>,
     staging_dir: PathBuf,
+    write_turn: Arc<tokio::sync::Mutex<()>>,
+    write_wait: Duration,
     #[cfg(any(test, feature = "test-support"))]
     pub failpoint: std::sync::atomic::AtomicU8,
 }
@@ -58,6 +63,8 @@ impl Store {
             codec,
             events_tx: broadcast::channel(EVENT_CHANNEL_CAPACITY).0,
             staging_dir,
+            write_turn: Arc::new(tokio::sync::Mutex::new(())),
+            write_wait: command_tx::WRITE_WAIT,
             #[cfg(any(test, feature = "test-support"))]
             failpoint: std::sync::atomic::AtomicU8::new(0),
         }
@@ -155,6 +162,8 @@ pub enum StorageError {
          finishes it, and the previous files are preserved in {recovery}"
     )]
     RestoreIncomplete { reason: String, recovery: String },
+    #[error("timed out waiting for the write lock")]
+    WriteWaitTimedOut,
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
     #[error(transparent)]

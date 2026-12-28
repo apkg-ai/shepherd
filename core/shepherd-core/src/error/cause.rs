@@ -25,7 +25,8 @@ impl DomainError {
             | StorageError::ChecksumMismatch { .. }
             | StorageError::InvalidManifest(_)
             | StorageError::Integrity(_)
-            | StorageError::RestoreIncomplete { .. } => err.to_string(),
+            | StorageError::RestoreIncomplete { .. }
+            | StorageError::WriteWaitTimedOut => err.to_string(),
         })
     }
 }

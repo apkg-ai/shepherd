@@ -24,21 +24,6 @@ impl Store {
         self.pool().begin().await.map_err(StorageError::from)
     }
 
-    // Write reservation before reads (plan/05): the no-op UPDATE upgrades BEGIN to a write lock.
-    pub(crate) async fn begin_command(&self) -> Result<Transaction<'static, Sqlite>, StorageError> {
-        let mut tx = self.pool().begin().await?;
-        let reserved = sqlx::query("UPDATE command_lock SET value=value WHERE id=1")
-            .execute(&mut *tx)
-            .await?;
-        if reserved.rows_affected() != 1 {
-            tx.rollback().await.ok();
-            return Err(StorageError::Corrupt(
-                "command_lock row missing; write serialization unavailable".into(),
-            ));
-        }
-        Ok(tx)
-    }
-
     // Test-support only (plan step-000 review R-01): production callers must
     // go through domain_transaction so live_actor, capability and audit
     // checks cannot be bypassed.
