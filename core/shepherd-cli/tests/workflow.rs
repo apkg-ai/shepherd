@@ -53,6 +53,7 @@ async fn space_game(w: &World) -> Game {
         "planning_required": true,
         "plan_review": "agent",
         "work_review": "human",
+        "memory": true,
     });
     let project = w
         .cmd(&format!(
@@ -459,5 +460,68 @@ async fn released_and_expired_claims_end_the_lease() {
     assert!(
         sessions["items"].as_array().unwrap().is_empty(),
         "{sessions}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn claim_report_with_learnings_stores_them() {
+    let w = World::start().await;
+    let seed = w.seed().await;
+    let executor = agent(&w, "executor").await;
+    let (p, t) = (seed.project.as_str(), id(&seed.task));
+
+    let (run, lease) = claim(&w, &executor, p, &t, "execute", "").await;
+    run.json();
+    let handoff = json!({
+        "owner_kind": "task",
+        "owner_id": t,
+        "kind": "handoff",
+        "title": "Handoff",
+        "body": "Implemented and tested",
+        "links": [],
+    });
+    let handoff = w
+        .cmd_as(
+            &executor.token,
+            &format!(
+                "api createDocument --project-id {p} --body-file {} --idempotency-key {}",
+                w.body(&handoff),
+                key()
+            ),
+        )
+        .await
+        .json();
+    let body = json!({
+        "outcome": "succeeded",
+        "summary": "done",
+        "learnings": "what the next task should know",
+        "document_revision_ids": [handoff["latest_revision_id"]],
+        "links": [],
+    });
+    let session = w
+        .cmd_as(
+            &executor.token,
+            &format!(
+                "claim report --lease-file {} --body-file {} --idempotency-key {}",
+                lease.display(),
+                w.body(&body),
+                key()
+            ),
+        )
+        .await
+        .json();
+    assert_eq!(
+        session["learnings"],
+        json!("what the next task should know")
+    );
+    let sessions = w
+        .cmd(&format!(
+            "api listTaskSessions --project-id {p} --task-id {t}"
+        ))
+        .await
+        .json();
+    assert_eq!(
+        sessions["items"][0]["learnings"],
+        json!("what the next task should know")
     );
 }

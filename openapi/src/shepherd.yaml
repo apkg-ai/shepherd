@@ -91,6 +91,7 @@ paths:
   - /api/v1/projects/{project_id}/claims/{claim_id}/release
   - /api/v1/projects/{project_id}/claims/{claim_id}/report
   - /api/v1/projects/{project_id}/tasks/{task_id}/sessions
+  - /api/v1/projects/{project_id}/epics/{epic_id}/learnings
   - /api/v1/projects/{project_id}/documents
   - /api/v1/projects/{project_id}/documents/{document_id}
   - /api/v1/projects/{project_id}/documents/{document_id}/revisions
@@ -138,6 +139,7 @@ components:
     - Submission
     - Review
     - Session
+    - Learning
     - ContextBundle
     - Event
     - Problem
@@ -181,6 +183,7 @@ components:
     - PageSubmission
     - PageReview
     - PageSession
+    - PageLearning
     - PageActor
     - PageEvent
     - LifecycleRecord

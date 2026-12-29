@@ -8,7 +8,7 @@ Both MCP lifecycles are served: the 2025-11-25 `initialize` handshake, and the [
 
 ## Tool inventory and shape
 
-[adapter-map.json](contracts/adapter-map.json) is the exact inventory: the 40 non-null `mcp` entries, in its order. Tool name is `shepherd_` + snake_case(operationId); `title` is the contract summary and `description` a short agent-facing sentence. The server `instructions` describe the work loop, idempotency keys and the lease handle. `tools/list` carries a public cache scope and a one-day TTL, since the list only changes with the binary.
+[adapter-map.json](contracts/adapter-map.json) is the exact inventory: the 41 non-null `mcp` entries, in its order. Tool name is `shepherd_` + snake_case(operationId); `title` is the contract summary and `description` a short agent-facing sentence. The server `instructions` describe the work loop, idempotency keys and the lease handle. `tools/list` carries a public cache scope and a one-day TTL, since the list only changes with the binary.
 
 Input schemas derive from the served contract at build time. One flat object holds path parameters (required), query parameters (required only where the contract says so) and the request body's fields, with `$ref`s inlined and prose keywords dropped; types, formats, enums and bounds stay the REST ones. A required If-Match becomes `expected_revision` (integer ≥ 1) and a required Idempotency-Key becomes `idempotency_key` (UUID). Every schema has `additionalProperties: false`, and an argument outside it is refused before anything is sent. No actor, owner token, bearer token or lease parameters exist.
 

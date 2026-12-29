@@ -85,6 +85,7 @@ pub(crate) fn core_report_input(
         pull_request_url: input.pull_request_url,
         client: input.client,
         client_session_id: input.client_session_id,
+        learnings: input.learnings,
         document_revision_ids,
         links: serde_json::json!(input.links),
     })
@@ -95,6 +96,16 @@ pub(crate) fn core_work_phase(phase: ListWorkPhase) -> WorkPhase {
         ListWorkPhase::Plan => WorkPhase::Plan,
         ListWorkPhase::Execute => WorkPhase::Execute,
         ListWorkPhase::Review => WorkPhase::Review,
+    }
+}
+
+pub(crate) fn learning(learning: core::Learning) -> wire::Learning {
+    wire::Learning {
+        session_id: learning.session_id,
+        task_id: learning.task_id.as_uuid(),
+        actor_id: learning.actor_id.as_uuid(),
+        recorded_at: learning.recorded_at,
+        body: learning.body,
     }
 }
 
@@ -123,6 +134,7 @@ pub(crate) fn context_bundle(bundle: ContextBundle) -> wire::ContextBundle {
             .collect(),
         reviews: bundle.reviews.into_iter().map(content::review).collect(),
         sessions: bundle.sessions.into_iter().map(content::session).collect(),
+        epic_learnings: bundle.epic_learnings.into_iter().map(learning).collect(),
         dependencies: bundle
             .dependencies
             .into_iter()

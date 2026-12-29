@@ -43,6 +43,7 @@ listClaims
 listDependencies
 listDocumentRevisions
 listDocuments
+listEpicLearnings
 listEpics
 listGoals
 listHistory

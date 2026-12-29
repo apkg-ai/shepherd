@@ -57,6 +57,7 @@ pub enum ClaimTool {
     ReleaseClaim,
     ReportClaim,
     ListTaskSessions,
+    ListEpicLearnings,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,7 +128,7 @@ const fn destructive(op: Op, operation_id: &'static str, description: &'static s
     }
 }
 
-pub const TOOLS: [Entry; 40] = [
+pub const TOOLS: [Entry; 41] = [
     read(
         Op::Projects(ProjectTool::ListProjects),
         "listProjects",
@@ -262,6 +263,11 @@ pub const TOOLS: [Entry; 40] = [
         Op::Claims(ClaimTool::ListTaskSessions),
         "listTaskSessions",
         "List a task's work sessions.",
+    ),
+    read(
+        Op::Claims(ClaimTool::ListEpicLearnings),
+        "listEpicLearnings",
+        "List an epic's accepted learnings.",
     ),
     read(
         Op::Documents(DocumentTool::ListDocuments),

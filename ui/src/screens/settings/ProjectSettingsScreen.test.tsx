@@ -24,6 +24,7 @@ const base = makeProject({
     planning_required: true,
     plan_review: "human",
     work_review: "human",
+    memory: true,
   },
 });
 
@@ -89,6 +90,7 @@ describe("ProjectSettingsScreen — details and defaults", () => {
           planning_required: true,
           plan_review: "human",
           work_review: "agent",
+          memory: true,
         },
       },
     });

@@ -22,6 +22,7 @@ async function seedOne(owner: Api): Promise<string> {
     planning_required: false,
     plan_review: "agent",
     work_review: "agent",
+    memory: true,
   };
   const project = await owner.ok("POST", "/api/v1/projects", {
     body: { name: "Performance", settings },

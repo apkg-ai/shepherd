@@ -13,6 +13,7 @@ ExportDocument:
       planning_required: false
       plan_review: human
       work_review: human
+      memory: true
     archived: false
     epic_counts:
       total: 6

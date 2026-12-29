@@ -25,7 +25,7 @@ async fn legacy_initialize_then_list_and_call() {
         "{instructions}"
     );
 
-    assert_eq!(mcp.tools().await.len(), 40);
+    assert_eq!(mcp.tools().await.len(), 41);
     let got = mcp
         .call(
             "shepherd_get_task",
@@ -60,7 +60,7 @@ async fn discover_then_stateless_list_and_call() {
     assert_eq!(discovered["capabilities"], json!({ "tools": {} }));
 
     let listed = mcp.result("tools/list", json!({})).await;
-    assert_eq!(listed["tools"].as_array().unwrap().len(), 40);
+    assert_eq!(listed["tools"].as_array().unwrap().len(), 41);
     assert_eq!(listed["cacheScope"], "public", "{}", listed["cacheScope"]);
     assert!(listed["ttlMs"].as_u64().unwrap() > 0);
     let called = mcp
@@ -83,7 +83,7 @@ async fn a_request_without_protocol_metadata_is_refused_until_one_has_it() {
     let refused = mcp.request("tools/list", json!({})).await;
     assert_eq!(refused["error"]["code"], -32602, "{refused}");
     mcp.send_metadata();
-    assert_eq!(mcp.tools().await.len(), 40);
+    assert_eq!(mcp.tools().await.len(), 41);
     mcp.finish().await;
 }
 

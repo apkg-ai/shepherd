@@ -326,6 +326,7 @@ async fn policy_downgrade_fails_for_agents_human_edit_fails_during_active_work()
                     planning_required: true,
                     plan_review: ReviewPolicy::Human,
                     work_review: ReviewPolicy::Human,
+                    memory: true,
                 }),
                 ..Default::default()
             },

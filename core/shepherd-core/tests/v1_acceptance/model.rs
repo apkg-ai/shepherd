@@ -100,6 +100,7 @@ impl World {
             planning_required: rng.chance(50),
             plan_review: rng.policy(),
             work_review: rng.policy(),
+            memory: true,
         };
         let owner = &actors[OWNER];
         let input = ProjectCreate {

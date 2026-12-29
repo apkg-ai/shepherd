@@ -38,6 +38,7 @@ async fn a_task_created_while_its_epic_completes_either_keeps_it_open_or_is_refu
         planning_required: false,
         plan_review: ReviewPolicy::None,
         work_review: ReviewPolicy::None,
+        memory: true,
     };
     let input = ProjectCreate {
         name: "Race".into(),
@@ -107,6 +108,7 @@ async fn a_task_created_while_its_epic_completes_either_keeps_it_open_or_is_refu
             pull_request_url: None,
             client: None,
             client_session_id: None,
+            learnings: None,
             document_revision_ids: vec![finding.latest_revision_id.as_uuid()],
             links: serde_json::json!([]),
         };

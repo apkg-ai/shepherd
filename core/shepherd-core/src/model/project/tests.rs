@@ -7,6 +7,7 @@ fn settings_default_to_the_documented_snapshot() {
     assert!(!settings.planning_required);
     assert_eq!(settings.plan_review, ReviewPolicy::Human);
     assert_eq!(settings.work_review, ReviewPolicy::Human);
+    assert!(settings.memory);
 }
 
 #[test]
@@ -15,10 +16,20 @@ fn settings_round_trip_through_snake_case_json() {
     assert_eq!(
         json,
         "{\"proposal_gate\":true,\"planning_required\":false,\
-             \"plan_review\":\"human\",\"work_review\":\"human\"}"
+             \"plan_review\":\"human\",\"work_review\":\"human\",\"memory\":true}"
     );
     let parsed: ProjectSettings = serde_json::from_str(&json).unwrap();
     assert_eq!(parsed, ProjectSettings::default());
+}
+
+#[test]
+fn settings_refuse_json_without_memory() {
+    let err = serde_json::from_str::<ProjectSettings>(
+        "{\"proposal_gate\":true,\"planning_required\":false,\
+             \"plan_review\":\"human\",\"work_review\":\"human\"}",
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("memory"));
 }
 
 #[test]

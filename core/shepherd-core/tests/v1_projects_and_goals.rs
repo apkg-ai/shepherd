@@ -167,7 +167,7 @@ async fn owner_creates_project_and_two_goals() {
     assert_eq!(
         settings_json,
         "{\"proposal_gate\":true,\"planning_required\":false,\
-         \"plan_review\":\"human\",\"work_review\":\"human\"}"
+         \"plan_review\":\"human\",\"work_review\":\"human\",\"memory\":true}"
     );
 
     let types: Vec<(String, i64, i64)> = sqlx::query_as(
@@ -534,6 +534,7 @@ async fn update_bumps_revision_exactly_once() {
         planning_required: true,
         plan_review: ReviewPolicy::Agent,
         work_review: ReviewPolicy::None,
+        memory: true,
     };
     let updated = s
         .store
@@ -599,7 +600,7 @@ async fn update_bumps_revision_exactly_once() {
     assert_eq!(
         stored_settings,
         "{\"proposal_gate\":false,\"planning_required\":true,\
-         \"plan_review\":\"agent\",\"work_review\":\"none\"}"
+         \"plan_review\":\"agent\",\"work_review\":\"none\",\"memory\":true}"
     );
     let project_updates: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM events WHERE type = 'project.changed' AND resource_revision = 2",

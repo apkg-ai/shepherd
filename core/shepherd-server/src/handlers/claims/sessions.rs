@@ -1,5 +1,5 @@
 use shepherd_core::error::DomainError;
-use shepherd_core::model::{ProjectId, TaskId};
+use shepherd_core::model::{EpicId, ProjectId, TaskId};
 
 use crate::AppState;
 use crate::convert::errors::{
@@ -7,7 +7,9 @@ use crate::convert::errors::{
 };
 use crate::convert::{command_context, content, list_params, page, request_hash, work};
 use crate::generated::server::api::SessionsApi;
-use crate::generated::server::errors::{ListTaskSessionsResponse, ReportClaimResponse};
+use crate::generated::server::errors::{
+    ListEpicLearningsResponse, ListTaskSessionsResponse, ReportClaimResponse,
+};
 use crate::generated::types as wire;
 
 #[async_trait::async_trait]
@@ -71,6 +73,33 @@ impl SessionsApi for AppState {
                 ListTaskSessionsResponse::Ok(wire::PageSession { items, next_cursor })
             }
             Err(err) => domain_problem!(ListTaskSessionsResponse, err),
+        }
+    }
+
+    async fn list_epic_learnings(
+        &self,
+        project_id: String,
+        epic_id: String,
+        cursor: Option<String>,
+        limit: Option<i32>,
+    ) -> ListEpicLearningsResponse {
+        let store = require_store!(self, ListEpicLearningsResponse);
+        require_principal!(ListEpicLearningsResponse);
+        let project = parse_path_uuid!(ListEpicLearningsResponse, project_id, "project_id");
+        let epic = parse_path_uuid!(ListEpicLearningsResponse, epic_id, "epic_id");
+        match store
+            .list_epic_learnings(
+                &ProjectId::from_uuid(project),
+                &EpicId::from_uuid(epic),
+                &list_params(cursor, limit, None),
+            )
+            .await
+        {
+            Ok(found) => {
+                let (items, next_cursor) = page(found, work::learning);
+                ListEpicLearningsResponse::Ok(wire::PageLearning { items, next_cursor })
+            }
+            Err(err) => domain_problem!(ListEpicLearningsResponse, err),
         }
     }
 }

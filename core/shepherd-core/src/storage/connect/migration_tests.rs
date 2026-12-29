@@ -97,7 +97,8 @@ async fn seed_session_chain(pool: &sqlx::SqlitePool) {
          VALUES ('a1', 'human', 'owner', 0, '2026-09-14T09:00:00.000Z')",
         "INSERT INTO projects (id, revision, created_at, updated_at, name, description, \
          settings, archived) VALUES ('p1', 1, '2026-09-14T09:00:00.000Z', \
-         '2026-09-14T09:00:00.000Z', 'P', '', '{}', 0)",
+         '2026-09-14T09:00:00.000Z', 'P', '', '{\"proposal_gate\":true,\"planning_required\":false,\
+         \"plan_review\":\"human\",\"work_review\":\"human\"}', 0)",
         "INSERT INTO goals (id, revision, created_at, updated_at, project_id, title, \
          description, archived) VALUES ('g1', 1, '2026-09-14T09:00:00.000Z', \
          '2026-09-14T09:00:00.000Z', 'p1', 'G', '', 0)",
@@ -164,4 +165,16 @@ async fn added_columns_backfill_existing_rows() {
         .await
         .unwrap();
     assert_eq!(lease_seconds, 300);
+    let learnings: String = sqlx::query_scalar("SELECT learnings FROM sessions WHERE id = 's1'")
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+    assert_eq!(learnings, "");
+    // The migrated settings carry memory and still load as ProjectSettings.
+    let settings_json: String = sqlx::query_scalar("SELECT settings FROM projects WHERE id = 'p1'")
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+    let settings: crate::model::ProjectSettings = serde_json::from_str(&settings_json).unwrap();
+    assert!(settings.memory);
 }

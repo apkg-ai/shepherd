@@ -10,6 +10,7 @@ use super::content::{MAX_LINKS, validate_link_entry};
 
 pub(crate) const SUMMARY_MAX_CHARS: usize = 10_000;
 pub(crate) const FAILURE_REASON_MAX_CHARS: usize = 2_000;
+pub(crate) const LEARNINGS_MAX_CHARS: usize = 4_000;
 // Wire limit from plan/contracts ReportInput: maxItems on the revision array.
 pub(crate) const MAX_DOCUMENT_REVISION_IDS: usize = 50;
 // Contract patterns: no shell metacharacters, since agents paste ids into commands.
@@ -64,9 +65,23 @@ pub struct Session {
     pub pull_request_url: String,
     pub client: String,
     pub client_session_id: String,
+    pub learnings: String,
     #[serde(with = "serde_uuid_vec")]
     pub document_revision_ids: Vec<Uuid>,
     pub links: serde_json::Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Learning {
+    #[serde(with = "serde_uuid")]
+    pub session_id: Uuid,
+    #[serde(with = "serde_task_id")]
+    pub task_id: TaskId,
+    #[serde(with = "serde_actor_id")]
+    pub actor_id: ActorId,
+    #[serde(with = "serde_datetime")]
+    pub recorded_at: DateTime<Utc>,
+    pub body: String,
 }
 
 pub struct ReportInput {
@@ -76,6 +91,7 @@ pub struct ReportInput {
     pub pull_request_url: Option<String>,
     pub client: Option<String>,
     pub client_session_id: Option<String>,
+    pub learnings: Option<String>,
     pub document_revision_ids: Vec<Uuid>,
     pub links: serde_json::Value,
 }
@@ -110,6 +126,15 @@ pub(crate) fn validate_report_input(input: &ReportInput) -> Result<(), DomainErr
                     message: "must be empty for successful reports".into(),
                 });
             }
+        }
+    }
+    if let Some(learnings) = input.learnings.as_deref().filter(|value| !value.is_empty()) {
+        super::validate_long_text("learnings", learnings, LEARNINGS_MAX_CHARS)?;
+        if learnings.trim().is_empty() {
+            return Err(DomainError::Validation {
+                field: "learnings",
+                message: "must not be blank".into(),
+            });
         }
     }
     if let Some(url) = input

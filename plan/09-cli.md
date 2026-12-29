@@ -87,6 +87,7 @@ Aliases call the same typed client methods; no separate semantics. Every command
 | `releaseClaim` | `shepherd api releaseClaim` | `shepherd_release_claim` |
 | `reportClaim` | `shepherd api reportClaim` | `shepherd_report_claim` |
 | `listTaskSessions` | `shepherd api listTaskSessions` | `shepherd_list_task_sessions` |
+| `listEpicLearnings` | `shepherd api listEpicLearnings` | `shepherd_list_epic_learnings` |
 | `listDocuments` | `shepherd api listDocuments` | `shepherd_list_documents` |
 | `createDocument` | `shepherd api createDocument` | `shepherd_create_document` |
 | `getDocument` | `shepherd api getDocument` | `shepherd_get_document` |

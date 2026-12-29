@@ -101,6 +101,7 @@ fn failed_report() -> ReportInput {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: json!([]),
     }

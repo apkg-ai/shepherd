@@ -161,7 +161,7 @@ mod tests {
             }
             checked += 1;
         }
-        assert_eq!(checked, 70, "every catalog operation cross-checked");
+        assert_eq!(checked, 71, "every catalog operation cross-checked");
     }
 
     #[test]

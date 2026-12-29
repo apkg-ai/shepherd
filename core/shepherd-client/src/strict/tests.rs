@@ -15,7 +15,7 @@ fn keys_the_typed_request_would_drop_are_refused_with_their_path() {
     assert!(err.contains("`nmae`") && err.contains("`labels`"), "{err}");
 
     let nested = r#"{"name":"P","settings":{"proposal_gate":true,"planning_required":false,
-        "plan_review":"human","work_review":"human","quorum":2}}"#;
+        "plan_review":"human","work_review":"human","memory":true,"quorum":2}}"#;
     let err = from_str::<ProjectCreate>(nested).unwrap_err();
     assert!(err.ends_with("contract: `settings.quorum`"), "{err}");
 
@@ -48,7 +48,7 @@ fn values_are_held_to_the_same_rule() {
     assert_eq!(body.name, "P");
 
     let settings = json!({"proposal_gate": true, "planning_required": false,
-        "plan_review": "human", "work_review": "human", "quorum": 2});
+        "plan_review": "human", "work_review": "human", "memory": true, "quorum": 2});
     let err = from_value::<ProjectCreate>(json!({"name": "P", "settings": settings})).unwrap_err();
     assert!(err.ends_with("contract: `settings.quorum`"), "{err}");
     assert!(from_value::<ProjectCreate>(json!({"name": 7})).is_err());

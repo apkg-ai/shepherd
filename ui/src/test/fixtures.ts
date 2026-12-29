@@ -31,6 +31,7 @@ const defaultSettings: ProjectSettings = {
   planning_required: true,
   plan_review: "human",
   work_review: "human",
+  memory: true,
 };
 
 const defaultEligibility: Eligibility = {
@@ -279,6 +280,7 @@ export function makeSession(overrides?: Partial<Session>): Session {
     pull_request_url: "",
     client: "",
     client_session_id: "",
+    learnings: "",
     document_revision_ids: [],
     links: [],
     ...overrides,

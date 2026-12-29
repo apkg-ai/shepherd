@@ -177,6 +177,14 @@ pub async fn sweep(w: &World, seed: &Seed) {
         .await
         .json();
     assert!(!sessions["items"].as_array().unwrap().is_empty());
+    let learnings = w
+        .cmd(&format!(
+            "api listEpicLearnings --project-id {p} --epic-id {}",
+            seed.epic
+        ))
+        .await
+        .json();
+    assert!(learnings["items"].as_array().is_some(), "{learnings}");
 
     reviews(w, p, t).await;
     withdrawal(w, seed).await;

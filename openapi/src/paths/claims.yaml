@@ -115,6 +115,7 @@
                     planning_required: false
                     plan_review: human
                     work_review: human
+                    memory: true
                   archived: false
                   epic_counts:
                     total: 6
@@ -127,6 +128,7 @@
                 submissions: []
                 reviews: []
                 sessions: []
+                epic_learnings: []
                 dependencies: []
                 sibling_claims: []
                 truncated: false

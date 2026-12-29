@@ -15,6 +15,7 @@ fn planned() -> Value {
         "planning_required": true,
         "plan_review": "agent",
         "work_review": "human",
+        "memory": true,
     })
 }
 
@@ -471,4 +472,49 @@ fn sample(property: &Value) -> Value {
             _ => json!("x"),
         },
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn report_learnings_reach_the_session_and_the_epic_learnings_tool() {
+    let w = World::start().await;
+    let agent = w.agent("executor").await;
+    // Work review none: the report accepts inline, so the learning is immediate.
+    let seed = w
+        .project(json!({
+            "proposal_gate": false,
+            "planning_required": false,
+            "plan_review": "human",
+            "work_review": "none",
+            "memory": true,
+        }))
+        .await;
+    let task = w
+        .task(&seed, json!({ "title": "T", "type_key": "code" }))
+        .await;
+    let p = seed.project;
+    let mut mcp = w.mcp(&agent).await;
+
+    let claim = uuid(&mcp.claim(p, task, "execute", json!({})).await.ok()["claim"]);
+    let mut report = mcp.handoff_args(p, task, claim).await;
+    report["learnings"] = json!("what the next task should know");
+    let session = mcp.get("shepherd_report_claim", report).await;
+    assert_eq!(
+        session["learnings"],
+        json!("what the next task should know"),
+        "{session}"
+    );
+
+    let page = mcp
+        .get(
+            "shepherd_list_epic_learnings",
+            json!({ "project_id": p, "epic_id": seed.epic }),
+        )
+        .await;
+    assert_eq!(page["items"].as_array().unwrap().len(), 1, "{page}");
+    assert_eq!(
+        page["items"][0]["body"],
+        json!("what the next task should know")
+    );
+    assert_eq!(page["items"][0]["task_id"], json!(task.to_string()));
+    mcp.finish().await;
 }

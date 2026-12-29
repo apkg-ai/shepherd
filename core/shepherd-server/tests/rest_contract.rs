@@ -598,6 +598,11 @@ async fn every_implemented_operation_conforms() {
     .await;
     t.owner_get("listTaskSessions", &format!("{tasks}/{task}/sessions"))
         .await;
+    t.owner_get(
+        "listEpicLearnings",
+        &format!("/api/v1/projects/{project}/epics/{epic}/learnings"),
+    )
+    .await;
     let submissions = format!("/api/v1/projects/{project}/submissions");
     let listed = t.owner_get("listSubmissions", &submissions).await;
     let submission = listed["items"][0]["id"].as_str().unwrap().to_string();
@@ -820,5 +825,5 @@ async fn every_implemented_operation_conforms() {
         .collect();
     let missing: Vec<&String> = expected.difference(&t.covered).collect();
     assert!(missing.is_empty(), "operations not exercised: {missing:?}");
-    assert_eq!(t.covered.len(), 69, "every JSON operation covered");
+    assert_eq!(t.covered.len(), 70, "every JSON operation covered");
 }

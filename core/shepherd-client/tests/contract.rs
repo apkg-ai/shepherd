@@ -1017,6 +1017,7 @@ async fn live_catalog_documents_submissions_and_reviews() {
                     proposal_gate: false,
                     plan_review: types::ReviewPolicy::Human,
                     work_review: types::ReviewPolicy::Human,
+                    memory: true,
                 })
                 .build(),
             &keyed(),

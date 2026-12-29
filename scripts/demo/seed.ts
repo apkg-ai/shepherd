@@ -24,7 +24,7 @@ async function main() {
   const project = (await api("POST", "/api/v1/projects", {
     name: "Payments platform",
     description: "Card payments, refunds and the checkout performance work for the 2027 launch.",
-    settings: { proposal_gate: true, planning_required: true, plan_review: "human", work_review: "human" },
+    settings: { proposal_gate: true, planning_required: true, plan_review: "human", work_review: "human", memory: true },
   }))!;
   const p = project.id as string;
   await doc(

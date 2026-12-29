@@ -4,6 +4,7 @@ pub(crate) mod documents;
 pub(crate) mod graph;
 pub(crate) mod hierarchy;
 pub(crate) mod history;
+pub(crate) mod learnings;
 pub(crate) mod sessions;
 pub(crate) mod submissions;
 pub(crate) mod views;

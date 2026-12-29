@@ -308,6 +308,7 @@ async fn changing_defaults_affects_only_future_tasks() {
         planning_required: true,
         plan_review: ReviewPolicy::Human,
         work_review: ReviewPolicy::Human,
+        memory: true,
     };
     let project = create_project_with_settings(&s, "P", original_settings).await;
     let goal = create_goal(&s, project.id, "G").await;
@@ -325,6 +326,7 @@ async fn changing_defaults_affects_only_future_tasks() {
         planning_required: false,
         plan_review: ReviewPolicy::None,
         work_review: ReviewPolicy::Agent,
+        memory: true,
     };
     s.store
         .update_project(
@@ -363,6 +365,7 @@ async fn agent_cannot_lower_inherited_requirements() {
         planning_required: true,
         plan_review: ReviewPolicy::Human,
         work_review: ReviewPolicy::Human,
+        memory: true,
     };
     let project = create_project_with_settings(&s, "P", strict_settings).await;
     let goal = create_goal(&s, project.id, "G").await;
@@ -724,6 +727,7 @@ async fn create_task_under_valid_epic() {
         planning_required: true,
         plan_review: ReviewPolicy::Agent,
         work_review: ReviewPolicy::Human,
+        memory: true,
     };
     let project = create_project_with_settings(&s, "P", settings).await;
     let goal = create_goal(&s, project.id, "G").await;
@@ -1906,6 +1910,7 @@ async fn agent_creates_task_with_default_policy() {
             planning_required: true,
             plan_review: ReviewPolicy::Agent,
             work_review: ReviewPolicy::Agent,
+            memory: true,
         },
     )
     .await;

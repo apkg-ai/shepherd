@@ -47,6 +47,7 @@ pub fn agent_reviewed_board(live: &Live, count: usize) -> Board {
                 "planning_required": false,
                 "plan_review": "agent",
                 "work_review": "agent",
+                "memory": true,
             },
         }),
     );

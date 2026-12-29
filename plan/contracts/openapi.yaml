@@ -1333,7 +1333,8 @@
                     "proposal_gate": true,
                     "planning_required": false,
                     "plan_review": "human",
-                    "work_review": "human"
+                    "work_review": "human",
+                    "memory": true
                   },
                   "archived": false,
                   "epic_counts": {
@@ -1515,7 +1516,8 @@
                     "proposal_gate": true,
                     "planning_required": false,
                     "plan_review": "human",
-                    "work_review": "human"
+                    "work_review": "human",
+                    "memory": true
                   },
                   "archived": false,
                   "epic_counts": {
@@ -1702,7 +1704,8 @@
                     "proposal_gate": true,
                     "planning_required": false,
                     "plan_review": "human",
-                    "work_review": "human"
+                    "work_review": "human",
+                    "memory": true
                   },
                   "archived": false,
                   "epic_counts": {
@@ -1924,7 +1927,8 @@
                     "proposal_gate": true,
                     "planning_required": false,
                     "plan_review": "human",
-                    "work_review": "human"
+                    "work_review": "human",
+                    "memory": true
                   },
                   "archived": true,
                   "epic_counts": {
@@ -9443,7 +9447,8 @@
                       "proposal_gate": false,
                       "planning_required": false,
                       "plan_review": "human",
-                      "work_review": "human"
+                      "work_review": "human",
+                      "memory": true
                     },
                     "archived": false,
                     "epic_counts": {
@@ -9459,6 +9464,7 @@
                   "submissions": [],
                   "reviews": [],
                   "sessions": [],
+                  "epic_learnings": [],
                   "dependencies": [],
                   "sibling_claims": [],
                   "truncated": false,
@@ -9739,7 +9745,8 @@
                         "proposal_gate": true,
                         "planning_required": false,
                         "plan_review": "human",
-                        "work_review": "human"
+                        "work_review": "human",
+                        "memory": true
                       },
                       "archived": false,
                       "epic_counts": {
@@ -9755,6 +9762,7 @@
                     "submissions": [],
                     "reviews": [],
                     "sessions": [],
+                    "epic_learnings": [],
                     "dependencies": [],
                     "sibling_claims": [],
                     "truncated": false,
@@ -10593,6 +10601,7 @@
                   "pull_request_url": "",
                   "client": "",
                   "client_session_id": "",
+                  "learnings": "",
                   "document_revision_ids": [
                     "01994a00-0000-7000-8000-000000000191"
                   ],
@@ -10797,6 +10806,171 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PageSession"
+                },
+                "example": {
+                  "items": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Workflow or idempotency conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/epics/{epic_id}/learnings": {
+      "get": {
+        "operationId": "listEpicLearnings",
+        "tags": [
+          "sessions"
+        ],
+        "summary": "List an epic's accepted learnings",
+        "description": "See plan workflow and command catalog for authoritative preconditions and effects.",
+        "x-role": "reader",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "minLength": 36,
+              "maxLength": 36
+            },
+            "description": "project id"
+          },
+          {
+            "name": "epic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "minLength": 36,
+              "maxLength": 36
+            },
+            "description": "epic id"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "description": "cursor"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "format": "int32"
+            },
+            "description": "limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageLearning"
                 },
                 "example": {
                   "items": []
@@ -13435,7 +13609,8 @@
                       "proposal_gate": true,
                       "planning_required": false,
                       "plan_review": "human",
-                      "work_review": "human"
+                      "work_review": "human",
+                      "memory": true
                     },
                     "archived": false,
                     "epic_counts": {
@@ -14393,7 +14568,8 @@
                     "proposal_gate": true,
                     "planning_required": false,
                     "plan_review": "human",
-                    "work_review": "human"
+                    "work_review": "human",
+                    "memory": true
                   },
                   "archived": false,
                   "epic_counts": {
@@ -15579,13 +15755,18 @@
           },
           "work_review": {
             "$ref": "#/components/schemas/ReviewPolicy"
+          },
+          "memory": {
+            "type": "boolean",
+            "description": "Memory. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
           }
         },
         "required": [
           "proposal_gate",
           "planning_required",
           "plan_review",
-          "work_review"
+          "work_review",
+          "memory"
         ],
         "description": "ProjectSettings contract; see the domain and workflow specifications for invariants."
       },
@@ -16769,6 +16950,11 @@
             "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$",
             "description": "Client session id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
           },
+          "learnings": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "Learnings. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
           "document_revision_ids": {
             "type": "array",
             "items": {
@@ -16807,10 +16993,58 @@
           "pull_request_url",
           "client",
           "client_session_id",
+          "learnings",
           "document_revision_ids",
           "links"
         ],
         "description": "Session contract; see the domain and workflow specifications for invariants."
+      },
+      "Learning": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Session id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Task id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Actor id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Recorded at. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.",
+            "minLength": 20,
+            "maxLength": 35
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "Body. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          }
+        },
+        "required": [
+          "session_id",
+          "task_id",
+          "actor_id",
+          "recorded_at",
+          "body"
+        ],
+        "description": "Learning contract; see the domain and workflow specifications for invariants."
       },
       "ContextBundle": {
         "type": "object",
@@ -16873,6 +17107,15 @@
             "description": "Sessions. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.",
             "minItems": 0
           },
+          "epic_learnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Learning"
+            },
+            "maxItems": 100,
+            "description": "Epic learnings. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.",
+            "minItems": 0
+          },
           "dependencies": {
             "type": "array",
             "items": {
@@ -16920,6 +17163,7 @@
           "submissions",
           "reviews",
           "sessions",
+          "epic_learnings",
           "dependencies",
           "sibling_claims",
           "truncated",
@@ -17666,6 +17910,11 @@
             "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$",
             "description": "Client session id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
           },
+          "learnings": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "Learnings. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
           "document_revision_ids": {
             "type": "array",
             "items": {
@@ -18340,6 +18589,30 @@
           "items"
         ],
         "description": "PageSession contract; see the domain and workflow specifications for invariants."
+      },
+      "PageLearning": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Learning"
+            },
+            "maxItems": 200,
+            "description": "Items. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.",
+            "minItems": 0
+          },
+          "next_cursor": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Next cursor. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "description": "PageLearning contract; see the domain and workflow specifications for invariants."
       },
       "PageActor": {
         "type": "object",

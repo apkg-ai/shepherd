@@ -68,6 +68,15 @@ impl Store {
                 }
 
                 validate_report_input(&input)?;
+                if input.learnings.as_deref().is_some_and(|value| !value.is_empty())
+                    && (input.outcome != SessionOutcome::Succeeded
+                        || row.phase != ClaimPhase::Execute)
+                {
+                    return Err(DomainError::Validation {
+                        field: "learnings",
+                        message: "only a succeeded execute report may record learnings".into(),
+                    });
+                }
                 let scope = task_scope(tx, &project, &row.task_id).await?;
                 scope.ensure_unarchived()?;
                 let expected_phase = match row.phase {
@@ -177,8 +186,9 @@ impl Store {
                 sqlx::query(
                     "INSERT INTO sessions (id, task_id, claim_id, actor_id, phase, \
                      started_at, ended_at, outcome, summary, failure_reason, \
-                     pull_request_url, client, client_session_id, document_revision_ids, links) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                     pull_request_url, client, client_session_id, learnings, \
+                     document_revision_ids, links) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
                 )
                 .bind(session_id.to_string())
                 .bind(row.task_id.to_string())
@@ -193,6 +203,7 @@ impl Store {
                 .bind(input.pull_request_url.as_deref().unwrap_or_default())
                 .bind(input.client.as_deref().unwrap_or_default())
                 .bind(input.client_session_id.as_deref().unwrap_or_default())
+                .bind(input.learnings.as_deref().unwrap_or_default())
                 .bind(&doc_rev_text)
                 .bind(&links_text)
                 .execute(&mut **tx)
@@ -398,6 +409,7 @@ impl Store {
                     pull_request_url: input.pull_request_url.unwrap_or_default(),
                     client: input.client.unwrap_or_default(),
                     client_session_id: input.client_session_id.unwrap_or_default(),
+                    learnings: input.learnings.unwrap_or_default(),
                     document_revision_ids: input.document_revision_ids,
                     links: input.links,
                 })

@@ -346,6 +346,7 @@ async fn pull_request_and_client_session_round_trip_through_export_and_import() 
                 pull_request_url: Some("https://example.com/pr/7".into()),
                 client: Some("vibe".into()),
                 client_session_id: Some("01994a00-0000-7000-8000-000000000001".into()),
+                learnings: None,
                 document_revision_ids: vec![finding.latest_revision_id.as_uuid()],
                 links: serde_json::json!([]),
             },
@@ -384,5 +385,99 @@ async fn pull_request_and_client_session_round_trip_through_export_and_import() 
     assert_eq!(
         second.sessions[0].client_session_id,
         "01994a00-0000-7000-8000-000000000001"
+    );
+}
+
+#[tokio::test]
+async fn learnings_and_memory_round_trip_through_export_and_import() {
+    use shepherd_core::model::{ClaimPhase, ProjectPatch, ProjectSettings, SessionOutcome};
+
+    let source = setup().await;
+    let project = create_project(&source, "Memory").await.id;
+    // Memory off through the command, like an owner would.
+    source
+        .store
+        .update_project(
+            ctx(&source.owner, source.clock.now(), Some(1)),
+            project,
+            ProjectPatch {
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let goal = create_goal(&source, project, "G").await;
+    let epic = create_epic(&source, project, goal, "E").await;
+    let task = create_task_full(
+        &source,
+        project,
+        epic.id,
+        "T",
+        false,
+        ReviewPolicy::None,
+        ReviewPolicy::None,
+    )
+    .await;
+    let finding = create_document(
+        &source,
+        project,
+        DocumentOwner::Task(task.id),
+        DocumentKind::Finding,
+        "evidence",
+    )
+    .await;
+    let grant = claim(
+        &source,
+        &source.owner,
+        project,
+        task.id,
+        ClaimPhase::Execute,
+    )
+    .await;
+    source
+        .store
+        .report_claim(
+            ctx(&source.owner, source.clock.now(), None),
+            project,
+            grant.claim.id,
+            &grant.lease_token,
+            shepherd_core::model::ReportInput {
+                outcome: SessionOutcome::Succeeded,
+                summary: "done".into(),
+                failure_reason: String::new(),
+                pull_request_url: None,
+                client: None,
+                client_session_id: None,
+                learnings: Some("what the next task should know".into()),
+                document_revision_ids: vec![finding.latest_revision_id.as_uuid()],
+                links: serde_json::json!([]),
+            },
+            "report-hash",
+        )
+        .await
+        .unwrap();
+
+    let first = export_all(&source, project).await;
+    assert!(!first.project.as_ref().unwrap().settings.memory);
+    assert_eq!(first.sessions.len(), 1);
+    assert_eq!(
+        first.sessions[0].learnings,
+        "what the next task should know"
+    );
+
+    // Import into a fresh store and export again: both survive.
+    let target = setup().await;
+    target.clock.advance(TimeDelta::days(1));
+    let copy = imported(&target, &Body::from(&first)).await;
+    let second = export_all(&target, copy).await;
+    assert!(!second.project.as_ref().unwrap().settings.memory);
+    assert_eq!(second.sessions.len(), 1);
+    assert_eq!(
+        second.sessions[0].learnings,
+        "what the next task should know"
     );
 }

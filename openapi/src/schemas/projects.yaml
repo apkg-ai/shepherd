@@ -12,11 +12,15 @@ ProjectSettings:
       $ref: "#/components/schemas/ReviewPolicy"
     work_review:
       $ref: "#/components/schemas/ReviewPolicy"
+    memory:
+      type: boolean
+      description: Memory. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
   required:
     - proposal_gate
     - planning_required
     - plan_review
     - work_review
+    - memory
   description: ProjectSettings contract; see the domain and workflow specifications for invariants.
 Project:
   type: object

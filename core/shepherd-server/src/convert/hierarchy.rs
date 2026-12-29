@@ -51,6 +51,7 @@ pub(crate) fn settings(settings: core::ProjectSettings) -> wire::ProjectSettings
         planning_required: settings.planning_required,
         plan_review: review_policy(settings.plan_review),
         work_review: review_policy(settings.work_review),
+        memory: settings.memory,
     }
 }
 
@@ -60,6 +61,7 @@ pub(crate) fn core_settings(settings: wire::ProjectSettings) -> core::ProjectSet
         planning_required: settings.planning_required,
         plan_review: core_review_policy(settings.plan_review),
         work_review: core_review_policy(settings.work_review),
+        memory: settings.memory,
     }
 }
 
