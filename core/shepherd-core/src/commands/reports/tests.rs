@@ -182,6 +182,7 @@ fn success_input(revisions: Vec<Uuid>) -> ReportInput {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: revisions,
         links: serde_json::json!([]),
     }
@@ -195,6 +196,7 @@ fn failed_input() -> ReportInput {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     }
@@ -536,6 +538,7 @@ async fn foreign_revision_ids_are_rejected_for_both_outcomes() {
             pull_request_url: None,
             client: None,
             client_session_id: None,
+            learnings: None,
             document_revision_ids: vec![other.finding_rev],
             links: serde_json::json!([]),
         };
@@ -880,4 +883,115 @@ async fn output_kind_error_wins_over_the_pull_request_requirement() {
             }
         ));
     }
+}
+
+#[tokio::test]
+async fn execute_report_success_stores_learnings_exactly_as_sent() {
+    let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+    let mut input = success_input(vec![f.finding_rev]);
+    input.learnings = Some("  mind the gap  ".into());
+    let session = report(&f, &f.owner, claim_id, &token, input)
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(session.learnings, "  mind the gap  ");
+    let stored: String = sqlx::query_scalar("SELECT learnings FROM sessions WHERE id = ?1")
+        .bind(session.id.to_string())
+        .fetch_one(f.store.pool())
+        .await
+        .unwrap();
+    assert_eq!(stored, "  mind the gap  ");
+}
+
+#[tokio::test]
+async fn report_learnings_bound_and_blank_rules() {
+    let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+    // 4,001 characters are refused, and the claim survives to retry.
+    let mut input = success_input(vec![f.finding_rev]);
+    input.learnings = Some("x".repeat(4_001));
+    let err = report(&f, &f.owner, claim_id, &token, input)
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        DomainError::Validation {
+            field: "learnings",
+            ..
+        }
+    ));
+    // Blank after trimming is refused.
+    let mut input = success_input(vec![f.finding_rev]);
+    input.learnings = Some("  \n\t ".into());
+    let err = report(&f, &f.owner, claim_id, &token, input)
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        DomainError::Validation {
+            field: "learnings",
+            ..
+        }
+    ));
+    assert_eq!(claim_status(&f, claim_id).await, "active");
+    // 4,000 multi-byte characters are accepted, counted in characters.
+    let mut input = success_input(vec![f.finding_rev]);
+    input.learnings = Some("\u{1F4A5}".repeat(4_000));
+    let session = report(&f, &f.owner, claim_id, &token, input)
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(session.learnings.chars().count(), 4_000);
+}
+
+#[tokio::test]
+async fn report_with_empty_learnings_stores_none() {
+    let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+    let mut input = success_input(vec![f.finding_rev]);
+    input.learnings = Some(String::new());
+    let session = report(&f, &f.owner, claim_id, &token, input)
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(session.learnings, "");
+}
+
+#[tokio::test]
+async fn failed_report_with_learnings_is_422() {
+    let f = fixture(false, ReviewPolicy::None, ReviewPolicy::None).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Execute).await;
+    let mut input = failed_input();
+    input.learnings = Some("what went wrong".into());
+    let err = report(&f, &f.owner, claim_id, &token, input)
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        DomainError::Validation {
+            field: "learnings",
+            ..
+        }
+    ));
+    assert_eq!(claim_status(&f, claim_id).await, "active");
+}
+
+#[tokio::test]
+async fn plan_report_with_learnings_is_422() {
+    let f = fixture(true, ReviewPolicy::None, ReviewPolicy::None).await;
+    let (claim_id, token) = claim(&f, ClaimPhase::Plan).await;
+    let mut input = success_input(vec![f.plan_rev]);
+    input.learnings = Some("plan notes".into());
+    let err = report(&f, &f.owner, claim_id, &token, input)
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        DomainError::Validation {
+            field: "learnings",
+            ..
+        }
+    ));
+    assert_eq!(claim_status(&f, claim_id).await, "active");
 }

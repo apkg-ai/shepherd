@@ -9,14 +9,15 @@ pub use measure::CONTEXT_BUDGET_BYTES;
 use measure::{BudgetFill, mandatory_json, measured};
 
 use super::hierarchy::{goal_row, project_row, task_type_requires_pull_request};
+use super::learnings::learning_from_row;
 use super::submissions::{review_from_row, submission_from_row};
 use super::views::{EpicView, TaskView, epic_view_in, task_view_in};
 use crate::commands::revision_row;
 use crate::error::DomainError;
 use crate::model::{
     Actor, ActorId, Claim, ClaimPhase, Dependency, DependencyLevel, DocumentRevision,
-    DocumentRevisionId, Goal, Project, ProjectId, Review, Session, SessionOutcome, Submission,
-    TaskId,
+    DocumentRevisionId, Goal, Learning, Project, ProjectId, Review, Session, SessionOutcome,
+    Submission, TaskId,
 };
 use crate::queries::claims::claim_from_row;
 use crate::queries::documents::revision_from_row;
@@ -27,6 +28,7 @@ use crate::storage::{StorageError, Store};
 // Contract caps per ContextBundle section; queries fetch cap+1 to detect more rows.
 const DOCUMENTS_CAP: usize = 100;
 const RECENT_CAP: usize = 20;
+const LEARNINGS_CAP: usize = 100;
 const SIBLING_CLAIMS_CAP: usize = 100;
 const DEPENDENCIES_CAP: usize = 2_000;
 
@@ -42,6 +44,7 @@ pub struct ContextBundle {
     pub submissions: Vec<Submission>,
     pub reviews: Vec<Review>,
     pub sessions: Vec<Session>,
+    pub epic_learnings: Vec<Learning>,
     pub dependencies: Vec<Dependency>,
     pub sibling_claims: Vec<Claim>,
     pub truncated: bool,
@@ -82,6 +85,7 @@ pub(crate) fn session_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<Session,
         pull_request_url: row.try_get("pull_request_url")?,
         client: row.try_get("client")?,
         client_session_id: row.try_get("client_session_id")?,
+        learnings: row.try_get("learnings")?,
         document_revision_ids: revision_ids
             .iter()
             .map(|id| parse_uuid("sessions.document_revision_ids", id))
@@ -183,7 +187,7 @@ async fn task_context(
 
     let session_rows = sqlx::query(
         "SELECT id, task_id, claim_id, actor_id, phase, started_at, ended_at, outcome, \
-         summary, failure_reason, pull_request_url, client, client_session_id, \
+         summary, failure_reason, pull_request_url, client, client_session_id, learnings, \
          document_revision_ids, links \
          FROM sessions WHERE task_id = ?1 ORDER BY ended_at DESC, id DESC LIMIT ?2",
     )
@@ -223,6 +227,30 @@ async fn task_context(
         .iter()
         .map(review_from_row)
         .collect::<Result<Vec<_>, _>>()?;
+
+    // Accepted learnings of the epic's other tasks; memory off means no query.
+    let mut epic_learnings = Vec::new();
+    if project.settings.memory {
+        let learning_rows = sqlx::query(
+            "SELECT s.id AS session_id, s.task_id, s.actor_id, s.ended_at AS recorded_at, \
+             s.learnings AS body FROM sessions s \
+             JOIN submissions sub ON sub.session_id = s.id \
+             JOIN tasks t ON t.id = sub.task_id \
+             WHERE t.project_id = ?1 AND t.epic_id = ?2 AND t.id <> ?3 \
+             AND sub.kind = 'work' AND sub.status = 'accepted' AND s.learnings <> '' \
+             ORDER BY s.ended_at DESC, s.id DESC LIMIT ?4",
+        )
+        .bind(&project_text)
+        .bind(&epic_text)
+        .bind(&task_text)
+        .bind(LEARNINGS_CAP as i64 + 1)
+        .fetch_all(&mut *conn)
+        .await?;
+        epic_learnings = learning_rows
+            .iter()
+            .map(learning_from_row)
+            .collect::<Result<Vec<_>, _>>()?;
+    }
 
     // Sibling awareness: effective-active claims on other tasks of this epic.
     let sibling_rows = sqlx::query(
@@ -278,6 +306,7 @@ async fn task_context(
         sessions,
         submissions,
         reviews,
+        epic_learnings,
         sibling_claims,
         dependencies,
         pull_request_required,
@@ -295,6 +324,7 @@ fn assemble(
     sessions: Vec<Session>,
     submissions: Vec<Submission>,
     reviews: Vec<Review>,
+    epic_learnings: Vec<Learning>,
     sibling_claims: Vec<Claim>,
     dependencies: Vec<Dependency>,
     pull_request_required: bool,
@@ -317,6 +347,7 @@ fn assemble(
     ];
     let claims_path = format!("{prefix}/claims?active=true");
     let dependencies_path = format!("{prefix}/dependencies");
+    let learnings_path = format!("{prefix}/epics/{}/learnings", epic.epic.id);
 
     let mut mandatory = measured(&mandatory_json(&task, &epic, &goal, &project))?;
     for revision in &selected_plan {
@@ -340,6 +371,7 @@ fn assemble(
     let reserve: usize = [
         &sessions_path,
         &submissions_path,
+        &learnings_path,
         &document_paths[0],
         &document_paths[1],
         &claims_path,
@@ -349,12 +381,16 @@ fn assemble(
     .map(|path| path.len() + 3)
     .sum();
     // Sections that would cut if no item fits, with the paths they would emit.
-    let cut_sections: [(bool, &[String]); 6] = [
+    let cut_sections: [(bool, &[String]); 7] = [
         (!sessions.is_empty(), std::slice::from_ref(&sessions_path)),
         (!reviews.is_empty(), std::slice::from_ref(&submissions_path)),
         (
             !submissions.is_empty(),
             std::slice::from_ref(&submissions_path),
+        ),
+        (
+            !epic_learnings.is_empty(),
+            std::slice::from_ref(&learnings_path),
         ),
         (!documents.is_empty(), &document_paths),
         (
@@ -420,6 +456,11 @@ fn assemble(
         RECENT_CAP,
         std::slice::from_ref(&submissions_path),
     )?;
+    let epic_learnings = fill.take(
+        epic_learnings,
+        LEARNINGS_CAP,
+        std::slice::from_ref(&learnings_path),
+    )?;
     let documents = fill.take(documents, DOCUMENTS_CAP, &document_paths)?;
     let sibling_claims = fill.take(
         sibling_claims,
@@ -442,6 +483,7 @@ fn assemble(
         submissions,
         reviews,
         sessions,
+        epic_learnings,
         dependencies,
         sibling_claims,
         truncated: fill.truncated,

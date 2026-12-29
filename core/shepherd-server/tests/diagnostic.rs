@@ -364,7 +364,7 @@ async fn every_mutation_in_the_contract_is_refused() {
     }
     let contract: BTreeSet<String> = OPERATION_IDS.lines().map(str::to_string).collect();
     assert_eq!(walked, contract);
-    assert_eq!((reads, writes), (29, 40));
+    assert_eq!((reads, writes), (30, 40));
 }
 
 #[tokio::test]

@@ -472,6 +472,7 @@ async fn project_default_edit_keeps_existing_task_policy() {
         "planning_required": !current["planning_required"].as_bool().unwrap(),
         "plan_review": if current["plan_review"] == "none" { "human" } else { "none" },
         "work_review": if current["work_review"] == "agent" { "human" } else { "agent" },
+        "memory": current["memory"],
     });
 
     let (status, _, body) = w

@@ -293,7 +293,7 @@ mod contract {
         let operations = catalog.as_array().expect("catalog is an array");
         assert_eq!(
             operations.len(),
-            70,
+            71,
             "v1 operation catalog is frozen at step 001"
         );
 
@@ -363,7 +363,7 @@ mod contract {
             .values()
             .map(|path| path.as_object().unwrap().len())
             .sum();
-        assert_eq!(operations, 70, "every frozen operation is served");
+        assert_eq!(operations, 71, "every frozen operation is served");
     }
 
     // Step 007 serves exactly the auth-owned operations from the contract

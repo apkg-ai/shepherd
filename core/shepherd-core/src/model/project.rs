@@ -45,6 +45,7 @@ pub struct ProjectSettings {
     pub planning_required: bool,
     pub plan_review: ReviewPolicy,
     pub work_review: ReviewPolicy,
+    pub memory: bool,
 }
 
 impl Default for ProjectSettings {
@@ -55,6 +56,7 @@ impl Default for ProjectSettings {
             planning_required: false,
             plan_review: ReviewPolicy::Human,
             work_review: ReviewPolicy::Human,
+            memory: true,
         }
     }
 }

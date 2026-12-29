@@ -10,6 +10,7 @@ fn permissive_settings() -> ProjectSettings {
         planning_required: false,
         plan_review: ReviewPolicy::None,
         work_review: ReviewPolicy::None,
+        memory: true,
     }
 }
 
@@ -19,6 +20,7 @@ fn strict_settings() -> ProjectSettings {
         planning_required: true,
         plan_review: ReviewPolicy::Human,
         work_review: ReviewPolicy::Human,
+        memory: true,
     }
 }
 

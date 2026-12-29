@@ -210,3 +210,21 @@ async fn session_client_fields_are_validated_on_import() {
         .await;
     }
 }
+
+#[tokio::test]
+async fn session_learnings_are_validated_on_import() {
+    let w = world().await;
+    let (_, export) = exported_with_session(&w, None).await;
+    let body = edited(&export, |doc| {
+        doc["sessions"][0]["learnings"] = json!("x".repeat(4_001));
+    });
+    rejected(
+        &w,
+        raw(&w, body),
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "invalid_import",
+        Some("/sessions/0/learnings"),
+        "learnings",
+    )
+    .await;
+}

@@ -40,6 +40,7 @@ pub(crate) fn session(session: core::Session) -> wire::Session {
         pull_request_url: session.pull_request_url,
         client: session.client,
         client_session_id: session.client_session_id,
+        learnings: session.learnings,
         document_revision_ids: session
             .document_revision_ids
             .iter()

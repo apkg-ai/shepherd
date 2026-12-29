@@ -153,7 +153,8 @@
         "proposal_gate": true,
         "planning_required": false,
         "plan_review": "human",
-        "work_review": "human"
+        "work_review": "human",
+        "memory": true
       },
       "archived": false,
       "epic_counts": {
@@ -188,7 +189,8 @@
         "proposal_gate": true,
         "planning_required": false,
         "plan_review": "human",
-        "work_review": "human"
+        "work_review": "human",
+        "memory": true
       },
       "archived": false,
       "epic_counts": {
@@ -220,7 +222,8 @@
         "proposal_gate": true,
         "planning_required": false,
         "plan_review": "human",
-        "work_review": "human"
+        "work_review": "human",
+        "memory": true
       },
       "archived": false,
       "epic_counts": {
@@ -265,7 +268,8 @@
         "proposal_gate": true,
         "planning_required": false,
         "plan_review": "human",
-        "work_review": "human"
+        "work_review": "human",
+        "memory": true
       },
       "archived": true,
       "epic_counts": {
@@ -1642,7 +1646,8 @@
           "proposal_gate": false,
           "planning_required": false,
           "plan_review": "human",
-          "work_review": "human"
+          "work_review": "human",
+          "memory": true
         },
         "archived": false,
         "epic_counts": {
@@ -1658,6 +1663,7 @@
       "submissions": [],
       "reviews": [],
       "sessions": [],
+      "epic_learnings": [],
       "dependencies": [],
       "sibling_claims": [],
       "truncated": false,
@@ -1780,7 +1786,8 @@
             "proposal_gate": true,
             "planning_required": false,
             "plan_review": "human",
-            "work_review": "human"
+            "work_review": "human",
+            "memory": true
           },
           "archived": false,
           "epic_counts": {
@@ -1796,6 +1803,7 @@
         "submissions": [],
         "reviews": [],
         "sessions": [],
+        "epic_learnings": [],
         "dependencies": [],
         "sibling_claims": [],
         "truncated": false,
@@ -1906,6 +1914,7 @@
       "pull_request_url": "",
       "client": "",
       "client_session_id": "",
+      "learnings": "",
       "document_revision_ids": [
         "01994a00-0000-7000-8000-000000000191"
       ],
@@ -1922,6 +1931,16 @@
   {
     "operation_id": "listTaskSessions",
     "path": "/api/v1/projects/{project_id}/tasks/{task_id}/sessions",
+    "headers": {},
+    "request": null,
+    "response": {
+      "items": []
+    },
+    "failure_cases": []
+  },
+  {
+    "operation_id": "listEpicLearnings",
+    "path": "/api/v1/projects/{project_id}/epics/{epic_id}/learnings",
     "headers": {},
     "request": null,
     "response": {
@@ -2225,7 +2244,8 @@
           "proposal_gate": true,
           "planning_required": false,
           "plan_review": "human",
-          "work_review": "human"
+          "work_review": "human",
+          "memory": true
         },
         "archived": false,
         "epic_counts": {
@@ -2915,7 +2935,8 @@
           "proposal_gate": true,
           "planning_required": false,
           "plan_review": "human",
-          "work_review": "human"
+          "work_review": "human",
+          "memory": true
         },
         "archived": false,
         "epic_counts": {

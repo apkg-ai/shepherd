@@ -93,5 +93,10 @@ pub async fn call(
                 .list_task_sessions(project_id, args.get("task_id")?, &args.page()?)
                 .await?,
         ),
+        ClaimTool::ListEpicLearnings => json(
+            client
+                .list_epic_learnings(project_id, args.get("epic_id")?, &args.page()?)
+                .await?,
+        ),
     })
 }

@@ -157,6 +157,7 @@ impl World {
                 "planning_required": false,
                 "plan_review": "human",
                 "work_review": "human",
+                "memory": true,
             }))
             .await;
         let task = self

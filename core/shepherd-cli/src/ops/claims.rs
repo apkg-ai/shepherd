@@ -112,6 +112,16 @@ pub enum ClaimOps {
         #[command(flatten)]
         page: Page,
     },
+    /// List an epic's accepted learnings.
+    #[command(name = "listEpicLearnings")]
+    ListEpicLearnings {
+        #[arg(long)]
+        project_id: Uuid,
+        #[arg(long)]
+        epic_id: Uuid,
+        #[command(flatten)]
+        page: Page,
+    },
 }
 
 impl ClaimOps {
@@ -229,6 +239,22 @@ impl ClaimOps {
                     .list_task_sessions(
                         project_id,
                         task_id,
+                        &PageQuery {
+                            cursor: page.cursor,
+                            limit: page.limit,
+                        },
+                    )
+                    .await?,
+            ),
+            Self::ListEpicLearnings {
+                project_id,
+                epic_id,
+                page,
+            } => Reply::of(
+                client
+                    .list_epic_learnings(
+                        project_id,
+                        epic_id,
                         &PageQuery {
                             cursor: page.cursor,
                             limit: page.limit,

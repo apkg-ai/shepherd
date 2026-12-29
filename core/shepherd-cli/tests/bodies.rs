@@ -46,6 +46,7 @@ async fn bodies_with_fields_outside_the_contract_are_refused_before_sending() {
         "planning_required": false,
         "plan_review": "human",
         "work_review": "human",
+        "memory": true,
         "review_quorum": 2,
     });
     let nested = w.body(&json!({ "name": "P", "settings": settings }));

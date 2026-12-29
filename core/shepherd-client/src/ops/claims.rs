@@ -118,4 +118,17 @@ impl Client {
         )
         .await
     }
+
+    pub async fn list_epic_learnings(
+        &self,
+        project_id: Uuid,
+        epic_id: Uuid,
+        query: &PageQuery,
+    ) -> Result<types::PageLearning, Error> {
+        self.read(
+            format!("/api/v1/projects/{project_id}/epics/{epic_id}/learnings"),
+            query.pairs(),
+        )
+        .await
+    }
 }

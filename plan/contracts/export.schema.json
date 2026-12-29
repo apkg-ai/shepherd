@@ -251,13 +251,18 @@
         },
         "work_review": {
           "$ref": "#/$defs/ReviewPolicy"
+        },
+        "memory": {
+          "type": "boolean",
+          "description": "Memory. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
         }
       },
       "required": [
         "proposal_gate",
         "planning_required",
         "plan_review",
-        "work_review"
+        "work_review",
+        "memory"
       ],
       "description": "ProjectSettings contract; see the domain and workflow specifications for invariants."
     },
@@ -1441,6 +1446,11 @@
           "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$",
           "description": "Client session id. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
         },
+        "learnings": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Learnings. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+        },
         "document_revision_ids": {
           "type": "array",
           "items": {
@@ -1479,6 +1489,7 @@
         "pull_request_url",
         "client",
         "client_session_id",
+        "learnings",
         "document_revision_ids",
         "links"
       ],

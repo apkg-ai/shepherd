@@ -125,6 +125,7 @@ async fn agent_policy_review_negatives_map_to_403_409_and_422() {
                 "planning_required": false,
                 "plan_review": "human",
                 "work_review": "agent",
+                "memory": true,
             },
         }))
         .send(&w.app)

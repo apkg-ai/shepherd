@@ -197,6 +197,7 @@ pub async fn run(
                 pull_request_url: None,
                 client: None,
                 client_session_id: None,
+                learnings: None,
                 document_revision_ids: revisions,
                 links: serde_json::json!([]),
             };

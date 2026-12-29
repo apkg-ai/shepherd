@@ -16,6 +16,7 @@ async fn create_project_seeds_builtin_types_and_events() {
                     planning_required: true,
                     plan_review: ReviewPolicy::None,
                     work_review: ReviewPolicy::Agent,
+                    memory: true,
                 }),
             },
         )

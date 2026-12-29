@@ -1058,3 +1058,204 @@ async fn report_with_an_empty_client_is_422_on_client() {
     assert_eq!(body["code"], "validation_error");
     assert_eq!(body["errors"][0]["field"], "/client");
 }
+
+#[tokio::test]
+async fn report_with_learnings_returns_them_on_the_session() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let (_, _, document) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/documents", h.project),
+        )
+        .idempotency()
+        .json(json!({
+            "owner_kind": "task",
+            "owner_id": h.task,
+            "kind": "finding",
+            "title": "Findings",
+            "body": "evidence",
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    let revision = document["latest_revision_id"].as_str().unwrap();
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let report_path = format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project);
+    let (status, _, session) = w
+        .owner(Method::POST, &report_path)
+        .idempotency()
+        .header("x-lease-token", grant["lease_token"].as_str().unwrap())
+        .json(json!({
+            "outcome": "succeeded",
+            "summary": "done",
+            "learnings": "mind the gap",
+            "document_revision_ids": [revision],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{session}");
+    assert_eq!(session["learnings"], json!("mind the gap"));
+
+    // The sessions list shows the stored learnings.
+    let (_, _, sessions) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/tasks/{}/sessions", h.project, h.task),
+        )
+        .send(&w.app)
+        .await;
+    assert_eq!(sessions["items"][0]["learnings"], json!("mind the gap"));
+}
+
+#[tokio::test]
+async fn report_with_over_long_learnings_is_422_naming_learnings() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    let grant = claim(&w, &h.project, &h.task, &fresh_key()).await;
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let report_path = format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project);
+    let (status, _, body) = w
+        .owner(Method::POST, &report_path)
+        .idempotency()
+        .header("x-lease-token", grant["lease_token"].as_str().unwrap())
+        .json(json!({
+            "outcome": "succeeded",
+            "summary": "done",
+            "learnings": "x".repeat(4_001),
+            "document_revision_ids": [],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["code"], "validation_error");
+    assert_eq!(body["errors"][0]["field"], "/learnings");
+}
+
+#[tokio::test]
+async fn context_lists_a_siblings_accepted_learnings_and_memory_off_empties_it() {
+    let w = world().await;
+    let h = seed_hierarchy(&w).await;
+    // A sibling task in the same epic.
+    let (status, _, sibling) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/tasks", h.project),
+        )
+        .idempotency()
+        .json(json!({ "epic_id": h.epic, "title": "S", "type_key": "code" }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{sibling}");
+    let sibling = sibling["id"].as_str().unwrap().to_string();
+    let (_, _, document) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/documents", h.project),
+        )
+        .idempotency()
+        .json(json!({
+            "owner_kind": "task",
+            "owner_id": sibling,
+            "kind": "finding",
+            "title": "Findings",
+            "body": "evidence",
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    let revision = document["latest_revision_id"].as_str().unwrap();
+    let grant = claim(&w, &h.project, &sibling, &fresh_key()).await;
+    let claim_id = grant["claim"]["id"].as_str().unwrap();
+    let (status, _, session) = w
+        .owner(
+            Method::POST,
+            &format!("/api/v1/projects/{}/claims/{claim_id}/report", h.project),
+        )
+        .idempotency()
+        .header("x-lease-token", grant["lease_token"].as_str().unwrap())
+        .json(json!({
+            "outcome": "succeeded",
+            "summary": "done",
+            "learnings": "sibling notes",
+            "document_revision_ids": [revision],
+            "links": [],
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{session}");
+
+    let context_path = format!("/api/v1/projects/{}/tasks/{}/context", h.project, h.task);
+    // Pending review: the learnings are not accepted yet.
+    let (_, _, context) = w.owner(Method::GET, &context_path).send(&w.app).await;
+    assert_eq!(context["epic_learnings"], json!([]));
+
+    // The owner approves the pending work submission.
+    let (_, _, listed) = w
+        .owner(
+            Method::GET,
+            &format!("/api/v1/projects/{}/submissions", h.project),
+        )
+        .send(&w.app)
+        .await;
+    let submission = listed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["task_id"] == json!(sibling.clone()))
+        .unwrap()
+        .clone();
+    let submission_id = submission["id"].as_str().unwrap();
+    let (status, _, _) = w
+        .owner(
+            Method::POST,
+            &format!(
+                "/api/v1/projects/{}/submissions/{submission_id}/reviews",
+                h.project
+            ),
+        )
+        .idempotency()
+        .if_match(submission["revision"].as_i64().unwrap())
+        .json(json!({ "decision": "approve", "reason": "looks right" }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    // Accepted: the context now carries the sibling's learnings.
+    let (_, _, context) = w.owner(Method::GET, &context_path).send(&w.app).await;
+    assert_eq!(context["epic_learnings"][0]["body"], json!("sibling notes"));
+    assert_eq!(context["epic_learnings"][0]["task_id"], json!(sibling));
+
+    // Memory off: the same context carries no learnings.
+    let (_, _, project) = w
+        .owner(Method::GET, &format!("/api/v1/projects/{}", h.project))
+        .send(&w.app)
+        .await;
+    let (status, _, patched) = w
+        .owner(Method::PATCH, &format!("/api/v1/projects/{}", h.project))
+        .idempotency()
+        .if_match(project["revision"].as_i64().unwrap())
+        .json(json!({
+            "settings": {
+                "proposal_gate": project["settings"]["proposal_gate"],
+                "planning_required": project["settings"]["planning_required"],
+                "plan_review": project["settings"]["plan_review"],
+                "work_review": project["settings"]["work_review"],
+                "memory": false,
+            }
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{patched}");
+    assert_eq!(patched["settings"]["memory"], json!(false));
+    let (_, _, context) = w.owner(Method::GET, &context_path).send(&w.app).await;
+    assert_eq!(context["epic_learnings"], json!([]));
+    let (_, _, project) = w
+        .owner(Method::GET, &format!("/api/v1/projects/{}", h.project))
+        .send(&w.app)
+        .await;
+    assert_eq!(project["settings"]["memory"], json!(false));
+}

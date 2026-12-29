@@ -165,6 +165,7 @@ impl Board {
             "planning_required": false,
             "plan_review": "agent",
             "work_review": "agent",
+            "memory": true,
         });
         let project = post(
             "/api/v1/projects".into(),

@@ -60,6 +60,7 @@ fn hierarchy_records_survive_export_then_import() {
             planning_required: true,
             plan_review: core::ReviewPolicy::Agent,
             work_review: core::ReviewPolicy::None,
+            memory: true,
         },
         archived: true,
         epic_counts: core::Counts::ZERO,
@@ -296,6 +297,7 @@ fn work_records_survive_export_then_import() {
             pull_request_url: String::new(),
             client: String::new(),
             client_session_id: String::new(),
+            learnings: String::new(),
             document_revision_ids: vec![id(), id()],
             links: json!(["https://example.com/run"]),
         };

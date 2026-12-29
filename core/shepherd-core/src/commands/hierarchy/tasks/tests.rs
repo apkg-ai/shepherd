@@ -15,6 +15,7 @@ async fn create_task_snapshots_policy_and_validates_type() {
                     planning_required: true,
                     plan_review: ReviewPolicy::Agent,
                     work_review: ReviewPolicy::Human,
+                    memory: true,
                 }),
                 ..Default::default()
             },

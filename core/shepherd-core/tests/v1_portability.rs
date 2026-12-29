@@ -524,6 +524,7 @@ async fn complete_a_task(store: &Store, f: &Fixture, seeded: &Seeded) -> Task {
                 pull_request_url: None,
                 client: None,
                 client_session_id: None,
+                learnings: None,
                 document_revision_ids: vec![work.latest_revision_id.as_uuid()],
                 links: serde_json::json!([]),
             },

@@ -69,6 +69,7 @@ operations = [
     "releaseClaim",
     "reportClaim",
     "listTaskSessions",
+    "listEpicLearnings",
     "listDocuments",
     "createDocument",
     "getDocument",

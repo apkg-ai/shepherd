@@ -211,6 +211,7 @@ describe("TaskFormScreen — create mode", () => {
         planning_required: false,
         plan_review: "agent",
         work_review: "none",
+        memory: true,
       },
     });
     const bodies: unknown[] = [];

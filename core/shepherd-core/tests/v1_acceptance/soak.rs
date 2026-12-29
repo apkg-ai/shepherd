@@ -173,6 +173,7 @@ impl Agent {
             pull_request_url: None,
             client: None,
             client_session_id: None,
+            learnings: None,
             document_revision_ids: vec![document.into_inner().latest_revision_id.as_uuid()],
             links: serde_json::json!([]),
         };
@@ -203,6 +204,7 @@ async fn board(store: &Store, owner: &Actor, clock: &TestClock) -> ProjectId {
         planning_required: false,
         plan_review: ReviewPolicy::Agent,
         work_review: ReviewPolicy::Agent,
+        memory: true,
     };
     let input = ProjectCreate {
         name: "Soak".into(),

@@ -33,6 +33,7 @@ fn session_round_trips_through_json() {
         pull_request_url: String::new(),
         client: String::new(),
         client_session_id: String::new(),
+        learnings: String::new(),
         document_revision_ids: vec![Uuid::nil()],
         links: serde_json::json!([]),
     };
@@ -50,6 +51,7 @@ fn validate_rejects_blank_failure_reason_on_failed_report() {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -72,6 +74,7 @@ fn validate_rejects_nonempty_failure_reason_on_succeeded_report() {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -94,6 +97,7 @@ fn validate_rejects_non_array_links() {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!({}),
     };
@@ -113,6 +117,7 @@ fn validate_rejects_blank_summary() {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -135,6 +140,7 @@ fn validate_rejects_whitespace_only_summary() {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -157,6 +163,7 @@ fn validate_rejects_oversize_summary_and_failure_reason() {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -175,6 +182,7 @@ fn validate_rejects_oversize_summary_and_failure_reason() {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     };
@@ -197,6 +205,7 @@ fn validate_rejects_more_than_50_revisions() {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: vec![Uuid::nil(); MAX_DOCUMENT_REVISION_IDS + 1],
         links: serde_json::json!([]),
     };
@@ -235,6 +244,7 @@ fn validate_rejects_oversized_non_string_and_unsafe_links() {
             pull_request_url: None,
             client: None,
             client_session_id: None,
+            learnings: None,
             document_revision_ids: Vec::new(),
             links: links.clone(),
         };
@@ -255,6 +265,7 @@ fn validate_accepts_safe_links() {
         pull_request_url: None,
         client: None,
         client_session_id: None,
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!(["https://example.com/artifact", "http://example.com"]),
     };
@@ -269,6 +280,7 @@ fn client_input(client: Option<&str>, client_session_id: Option<&str>) -> Report
         pull_request_url: None,
         client: client.map(str::to_string),
         client_session_id: client_session_id.map(str::to_string),
+        learnings: None,
         document_revision_ids: Vec::new(),
         links: serde_json::json!([]),
     }

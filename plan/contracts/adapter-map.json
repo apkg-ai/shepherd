@@ -265,6 +265,11 @@
     "mcp": "shepherd_list_task_sessions"
   },
   {
+    "operation_id": "listEpicLearnings",
+    "cli": "shepherd api listEpicLearnings",
+    "mcp": "shepherd_list_epic_learnings"
+  },
+  {
     "operation_id": "listDocuments",
     "cli": "shepherd api listDocuments",
     "mcp": "shepherd_list_documents"

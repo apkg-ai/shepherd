@@ -41,7 +41,7 @@ pub use review::{
     Review, ReviewDecision, ReviewInput, Submission, SubmissionKind, SubmissionStatus,
 };
 pub(crate) use session::validate_report_input;
-pub use session::{ReportInput, Session, SessionOutcome};
+pub use session::{Learning, ReportInput, Session, SessionOutcome};
 pub use task::{Task, TaskCreate, TaskId, TaskPatch, TaskPhase, TaskStatus};
 
 use std::fmt;

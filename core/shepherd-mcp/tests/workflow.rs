@@ -23,6 +23,7 @@ async fn space_game(w: &World) -> Game {
             "planning_required": true,
             "plan_review": "agent",
             "work_review": "human",
+            "memory": true,
         }))
         .await;
     let p = seed.project;

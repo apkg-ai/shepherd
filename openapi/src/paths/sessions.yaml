@@ -33,6 +33,7 @@
               pull_request_url: ""
               client: ""
               client_session_id: ""
+              learnings: ""
               document_revision_ids:
                 - 01994a00-0000-7000-8000-000000000191
               links: []
@@ -68,5 +69,27 @@
           application/json:
             schema:
               $ref: "#/components/schemas/PageSession"
+            example:
+              items: []
+/api/v1/projects/{project_id}/epics/{epic_id}/learnings:
+  get:
+    operationId: listEpicLearnings
+    tags:
+      - sessions
+    summary: List an epic's accepted learnings
+    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    x-role: reader
+    parameters:
+      - $ref: ../parameters.yaml#/ProjectId
+      - $ref: ../parameters.yaml#/EpicId
+      - $ref: ../parameters.yaml#/Cursor
+      - $ref: ../parameters.yaml#/Limit
+    responses:
+      200:
+        description: Successful operation.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageLearning"
             example:
               items: []
