@@ -196,6 +196,9 @@ TaskType:
     requires_pull_request:
       type: boolean
       description: Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    runs_last:
+      type: boolean
+      description: Runs last. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A runs-last task can execute only when its epic has at least one other required task and every such task is done.
   required:
     - id
     - revision
@@ -207,6 +210,7 @@ TaskType:
     - archived
     - builtin
     - requires_pull_request
+    - runs_last
   description: TaskType contract; see the domain and workflow specifications for invariants.
 TaskCreate:
   type: object
@@ -286,6 +290,10 @@ TaskTypeCreate:
       type: boolean
       default: false
       description: Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    runs_last:
+      type: boolean
+      default: false
+      description: Runs last. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A runs-last task can execute only when its epic has at least one other required task and every such task is done.
   required:
     - key
     - label
@@ -305,5 +313,8 @@ TaskTypePatch:
     requires_pull_request:
       type: boolean
       description: Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+    runs_last:
+      type: boolean
+      description: Runs last. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A runs-last task can execute only when its epic has at least one other required task and every such task is done.
   required: []
   description: TaskTypePatch contract; see the domain and workflow specifications for invariants.

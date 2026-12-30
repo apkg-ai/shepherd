@@ -111,6 +111,44 @@ async function main() {
   for (const { title, t } of evidence) {
     await execute(p, t.id, executor, `${title}: done.`, "Evidence stored in the compliance drive.");
   }
+  // e6 ends with its memory task done, so the demo shows a project memory.
+  const memoryTask = (await api("GET", `${P(p)}/tasks?epic_id=${e6.id}&type_key=memory`))!.items[0] as Json;
+  const memoryClaim = (await api(
+    "POST",
+    `${P(p)}/tasks/${memoryTask.id}/claims`,
+    { phase: "execute" },
+    { token: executor, ifMatch: await rev(p, memoryTask.id) },
+  ))!;
+  const memory = await doc(
+    p,
+    executor,
+    "project",
+    p,
+    "memory",
+    "Project memory",
+    "## Decisions\n\n- Card numbers never leave the vault service; other services hold tokens only.\n\n## Conventions\n\n- Every money movement is idempotent, keyed by the merchant request.\n\n## Pitfalls\n\n- A cache warmup longer than the deploy budget fails the deploy; keep it under 5 minutes.\n",
+  );
+  const handoff = await doc(
+    p,
+    executor,
+    "task",
+    memoryTask.id,
+    "handoff",
+    "Memory handoff",
+    `Condensed the epic's accepted learnings into the project memory revision ${memory.latest_revision_id}: the vault decision, the idempotency convention and the warmup pitfall.`,
+  );
+  await api(
+    "POST",
+    `${P(p)}/claims/${memoryClaim.claim.id}/report`,
+    {
+      outcome: "succeeded",
+      summary: "Condensed the epic's learnings into the project memory.",
+      document_revision_ids: [handoff.latest_revision_id],
+      links: [],
+    },
+    { token: executor, lease: memoryClaim.lease_token },
+  );
+  await ownerReview(p, memoryTask.id, "approve", "The memory captures what the next epic needs.");
   console.log(`seeded project "Payments platform" (${p})`);
 
   const small = (await api("POST", "/api/v1/projects", { name: "Internal tools", description: "Admin console and support scripts." }))!;

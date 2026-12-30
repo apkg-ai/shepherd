@@ -783,3 +783,195 @@ async fn create_epic_validates_description_length() {
         }
     ));
 }
+
+async fn project_with_memory(f: &Fixture, memory: bool) -> Project {
+    f.store
+        .create_project(
+            ctx(&f.owner, &f.clock, None),
+            ProjectCreate {
+                name: "P".to_string(),
+                settings: Some(ProjectSettings {
+                    memory,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .value
+}
+
+async fn epic_tasks(f: &Fixture, project: ProjectId, epic: EpicId) -> Vec<Task> {
+    f.store
+        .list_tasks(
+            &project,
+            &crate::queries::TaskListFilters {
+                epic_id: Some(epic),
+                ..Default::default()
+            },
+            &crate::queries::ListParams::default(),
+        )
+        .await
+        .unwrap()
+        .items
+}
+
+#[tokio::test]
+async fn create_epic_adds_the_memory_task_when_the_setting_is_on() {
+    let f = fixture().await;
+    // plan_review agent, so a swapped plan_review/work_review binding cannot pass.
+    let project = f
+        .store
+        .create_project(
+            ctx(&f.owner, &f.clock, None),
+            ProjectCreate {
+                name: "P".to_string(),
+                settings: Some(ProjectSettings {
+                    plan_review: ReviewPolicy::Agent,
+                    memory: true,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .value;
+    let goal = goal(&f, project.id, "G").await;
+    let created = f
+        .store
+        .create_epic(
+            ctx(&f.owner, &f.clock, None),
+            project.id,
+            goal.id,
+            EpicCreate {
+                title: "E".to_string(),
+                description: None,
+            },
+        )
+        .await
+        .unwrap();
+    let epic = created.value;
+    assert_eq!(epic.task_counts.total, 1);
+    assert_eq!(created.events.len(), 2);
+    let tasks = epic_tasks(&f, project.id, epic.id).await;
+    assert_eq!(tasks.len(), 1);
+    let task = &tasks[0];
+    assert_eq!(
+        task.title,
+        "Condense this epic's learnings into the project memory"
+    );
+    assert_eq!(task.type_key, "memory");
+    assert_eq!(task.status, TaskStatus::Open);
+    assert_eq!(task.phase, crate::model::TaskPhase::Execution);
+    assert!(!task.planning_required);
+    assert_eq!(task.plan_review, ReviewPolicy::Agent);
+    assert_eq!(task.work_review, ReviewPolicy::Human);
+    assert_eq!(task.attempt_count, 0);
+}
+
+#[tokio::test]
+async fn create_epic_skips_the_memory_task_when_off_or_type_archived() {
+    let f = fixture().await;
+    let project = project_with_memory(&f, false).await;
+    let first_goal = goal(&f, project.id, "G").await;
+    let created = f
+        .store
+        .create_epic(
+            ctx(&f.owner, &f.clock, None),
+            project.id,
+            first_goal.id,
+            EpicCreate {
+                title: "E".to_string(),
+                description: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(created.value.task_counts.total, 0);
+    assert_eq!(created.events.len(), 1);
+
+    let project = project_with_memory(&f, true).await;
+    let memory_type: String =
+        sqlx::query_scalar("SELECT id FROM task_types WHERE project_id = ?1 AND key = 'memory'")
+            .bind(project.id.to_string())
+            .fetch_one(f.store.pool())
+            .await
+            .unwrap();
+    let memory_type = TaskTypeId::from_uuid(memory_type.parse().unwrap());
+    f.store
+        .update_task_type(
+            ctx(&f.owner, &f.clock, Some(1)),
+            project.id,
+            memory_type,
+            TaskTypePatch {
+                archived: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let second_goal = goal(&f, project.id, "G").await;
+    let created = f
+        .store
+        .create_epic(
+            ctx(&f.owner, &f.clock, None),
+            project.id,
+            second_goal.id,
+            EpicCreate {
+                title: "E".to_string(),
+                description: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(created.value.task_counts.total, 0);
+    assert_eq!(created.events.len(), 1);
+}
+
+#[tokio::test]
+async fn agent_created_epic_under_a_gate_gets_an_open_memory_task() {
+    let f = fixture().await;
+    let project = f
+        .store
+        .create_project(
+            ctx(&f.owner, &f.clock, None),
+            ProjectCreate {
+                name: "P".to_string(),
+                settings: Some(ProjectSettings {
+                    proposal_gate: true,
+                    planning_required: true,
+                    memory: true,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .value;
+    let goal = goal(&f, project.id, "G").await;
+    let agent = person(&f.clock, ActorKind::Agent, "agent");
+    register(&f.store, &agent).await;
+    let created = f
+        .store
+        .create_epic(
+            ctx(&agent, &f.clock, None),
+            project.id,
+            goal.id,
+            EpicCreate {
+                title: "E".to_string(),
+                description: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(created.value.status, EpicStatus::Proposed);
+    let tasks = epic_tasks(&f, project.id, created.value.id).await;
+    assert_eq!(tasks.len(), 1);
+    let task = &tasks[0];
+    assert_eq!(task.type_key, "memory");
+    assert_eq!(task.status, TaskStatus::Open);
+    assert!(!task.planning_required);
+}

@@ -128,7 +128,22 @@ async fn as_agent(w: &World, token: &str, path: &str, body: Value) -> Value {
 }
 
 pub async fn seed(w: &World) -> Seeded {
-    let project = id(&owner_post(w, "/api/v1/projects", json!({ "name": "P" })).await);
+    // Memory off: the seeded board is not about the memory task.
+    let project = id(&owner_post(
+        w,
+        "/api/v1/projects",
+        json!({
+            "name": "P",
+            "settings": {
+                "proposal_gate": true,
+                "planning_required": false,
+                "plan_review": "human",
+                "work_review": "human",
+                "memory": false
+            }
+        }),
+    )
+    .await);
     let spare_project = id(&owner_post(w, "/api/v1/projects", json!({ "name": "Spare" })).await);
     let base = format!("/api/v1/projects/{project}");
     let goals = format!("{base}/goals");

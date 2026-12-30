@@ -38,7 +38,7 @@ async fn a_task_created_while_its_epic_completes_either_keeps_it_open_or_is_refu
         planning_required: false,
         plan_review: ReviewPolicy::None,
         work_review: ReviewPolicy::None,
-        memory: true,
+        memory: false,
     };
     let input = ProjectCreate {
         name: "Race".into(),

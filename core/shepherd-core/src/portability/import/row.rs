@@ -205,7 +205,8 @@ pub(super) fn row(record: &ImportRecord) -> Result<(Uuid, Row), DomainError> {
                 .text("label", &k.label)
                 .flag("archived", k.archived)
                 .flag("builtin", k.builtin)
-                .flag("requires_pull_request", k.requires_pull_request),
+                .flag("requires_pull_request", k.requires_pull_request)
+                .flag("runs_last", k.runs_last),
         ),
         ImportRecord::Dependency(d) => (
             d.id.as_uuid(),

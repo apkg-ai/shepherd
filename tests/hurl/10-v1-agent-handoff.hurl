@@ -43,7 +43,14 @@ POST {{base_url}}/api/v1/projects
 Authorization: Bearer {{owner_token}}
 Idempotency-Key: 00000000-0000-7000-8000-0000000a1001
 {
-  "name": "Space Game handoff"
+  "name": "Space Game handoff",
+  "settings": {
+    "proposal_gate": true,
+    "planning_required": false,
+    "plan_review": "human",
+    "work_review": "human",
+    "memory": false
+  }
 }
 HTTP 201
 [Captures]

@@ -4,7 +4,7 @@ This page summarizes the rules a user or client sees. The full specification is 
 
 ## Hierarchy
 
-A project owns goals and a task-type registry; a goal owns epics; an epic owns tasks. Ownership is fixed at creation: to move work, create a replacement and cancel the original with a reason. Every mutable resource carries a `revision` that each change increments; edits send it back in `If-Match`. A task type may set `requires_pull_request`: a successful execute report on a task of that type must then carry a non-empty `pull_request_url`, and the task's context tells the agent with `pull_request_required`.
+A project owns goals and a task-type registry; a goal owns epics; an epic owns tasks. Ownership is fixed at creation: to move work, create a replacement and cancel the original with a reason. Every mutable resource carries a `revision` that each change increments; edits send it back in `If-Match`. Every project starts with the built-in types `code`, `research`, `design`, `documentation`, `test`, `other` and `memory`. A task type may set `requires_pull_request`: a successful execute report on a task of that type must then carry a non-empty `pull_request_url`, and the task's context tells the agent with `pull_request_required`. A type may also set `runs_last` (see Eligibility below); the built-in `memory` type is runs-last, and creating an epic while the project's `memory` setting is on also creates its memory task.
 
 Goals have no lifecycle: a goal shows its epic counts and is complete when it has at least one epic and every epic is done. Counts keep cancelled and waived work visible: `3 / 5 tasks done · 1 cancelled · 1 waived`.
 
@@ -20,7 +20,7 @@ Epics and tasks share the statuses `proposed`, `open`, `active`, `done` and `can
 - Cancelling is terminal; the owner may then waive a cancelled task so it no longer counts toward its epic. A cancelled or waived task never satisfies a dependency.
 - A block, by the owner or an agent, with a reason, revokes the affected claims; only the owner unblocks. Terminal work never reopens.
 
-Eligibility is computed on every read and command, never stored. Each task reports `can_plan`, `can_execute` and `can_review` for the caller, the reasons that gate the others (`proposal_required`, `epic_proposal_required`, `explicit_block`, `epic_block`, `epic_prerequisite`, `task_prerequisite`, `plan_required`, `plan_review_required`, `work_review_required`, `claimed`, `terminal`, `archived`, `wrong_phase`, `reviewer_policy`, `producer_cannot_review`), and `allowed_actions`, which also applies the caller's permissions. Planning needs accepted, unblocked, unclaimed work; execution also needs every task and epic prerequisite done and, when planning is required, an accepted plan.
+Eligibility is computed on every read and command, never stored. Each task reports `can_plan`, `can_execute` and `can_review` for the caller, the reasons that gate the others (`proposal_required`, `epic_proposal_required`, `explicit_block`, `epic_block`, `epic_prerequisite`, `task_prerequisite`, `runs_last`, `plan_required`, `plan_review_required`, `work_review_required`, `claimed`, `terminal`, `archived`, `wrong_phase`, `reviewer_policy`, `producer_cannot_review`), and `allowed_actions`, which also applies the caller's permissions. Planning needs accepted, unblocked, unclaimed work; execution also needs every task and epic prerequisite done and, when planning is required, an accepted plan. A task whose type is runs-last (the built-in `memory` type is) additionally waits until its epic has at least one other required task and every such task is done — required meaning not waived and not itself runs-last, so two runs-last tasks never wait for each other — and reports the `runs_last` reason, naming the epic, until then.
 
 ## Dependencies
 
@@ -34,7 +34,7 @@ Reporting closes the claim and records an immutable session with outcome `succee
 
 ## Documents
 
-Documents belong to the project, an epic or a task, and have a kind: `brief`, `plan`, `finding`, `handoff`, `note` or `decision`. Each change appends an immutable revision of Markdown (up to 65,536 characters) plus up to 50 http(s) links; reviewed content is never overwritten. A task's selected plan is a revision of a `plan` document on that task; selecting another revision clears plan acceptance.
+Documents belong to the project, an epic or a task, and have a kind: `brief`, `plan`, `finding`, `handoff`, `note`, `decision` or `memory`. A `memory` document belongs to the project, at most one per project; creating a second is 409 `invalid_state` and one owned by an epic or task is 422 on `kind`. Each change appends an immutable revision of Markdown (up to 65,536 characters) plus up to 50 http(s) links; reviewed content is never overwritten. A task's selected plan is a revision of a `plan` document on that task; selecting another revision clears plan acceptance. The project memory holds what the epic memory tasks condensed; a task's context carries its latest revision (when the project's `memory` setting is on) as mandatory content like the selected plan, and never lists the memory document among `documents`.
 
 ## Submissions and reviews
 

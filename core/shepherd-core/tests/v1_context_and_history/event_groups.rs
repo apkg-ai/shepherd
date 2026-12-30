@@ -28,6 +28,7 @@ async fn events_cover_creation_acceptance_and_update_transitions() {
             "task_type.changed",
             "task_type.changed",
             "task_type.changed",
+            "task_type.changed",
         ],
         true,
     );

@@ -2,7 +2,8 @@ use std::sync::atomic::Ordering;
 
 use shepherd_core::error::DomainError;
 use shepherd_core::model::{
-    ActorId, DependencyId, DocumentKind, EpicId, EpicStatus, EventType, LifecycleRecord, ProjectId,
+    ActorId, Clock, DependencyId, DocumentId, DocumentKind, DocumentOwner, DocumentOwnerKind,
+    EpicId, EpicStatus, EventType, LifecycleRecord, ProjectCreate, ProjectId, ProjectSettings,
     ReviewDecision, ReviewPolicy,
 };
 use shepherd_core::portability::Section;
@@ -408,6 +409,95 @@ async fn invalid_imports_are_rejected_and_create_nothing() {
         );
         assert_eq!(footprint(&target.store).await, before, "{}", case.name);
         assert!(staging_is_empty(&target.store), "{}", case.name);
+    }
+    imported(&target, &Body::from(&exported)).await;
+}
+
+#[tokio::test]
+async fn memory_documents_break_the_staging_schema() {
+    let source = setup().await;
+    let project = source
+        .store
+        .create_project(
+            ctx(&source.owner, source.clock.now(), None),
+            ProjectCreate {
+                name: "Memory".to_string(),
+                settings: Some(ProjectSettings {
+                    memory: true,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .value
+        .id;
+    let goal = create_goal(&source, project, "G").await;
+    let epic = create_epic(&source, project, goal, "E").await;
+    create_document(
+        &source,
+        project,
+        DocumentOwner::Project(project),
+        DocumentKind::Memory,
+        "m",
+    )
+    .await;
+    let exported = export_all(&source, project).await;
+    let index = exported.documents.len();
+    let memory = exported
+        .documents
+        .iter()
+        .find(|doc| doc.kind == DocumentKind::Memory)
+        .unwrap()
+        .clone();
+
+    let mut second = exported.clone();
+    let mut doc = memory.clone();
+    doc.id = DocumentId::from_uuid(random());
+    second.documents.push(doc);
+
+    let mut epic_owned = exported.clone();
+    let mut doc = memory.clone();
+    doc.id = DocumentId::from_uuid(random());
+    doc.owner_kind = DocumentOwnerKind::Epic;
+    doc.owner_id = epic.id.as_uuid();
+    epic_owned.documents.push(doc);
+
+    let mut foreign_owner = exported.clone();
+    let mut doc = memory.clone();
+    doc.id = DocumentId::from_uuid(random());
+    doc.owner_id = random();
+    foreign_owner.documents.push(doc);
+
+    let target = setup().await;
+    let before = footprint(&target.store).await;
+    for (name, body, expected) in [
+        (
+            "a second memory document",
+            second,
+            "UNIQUE constraint failed",
+        ),
+        (
+            "a memory document owned by an epic",
+            epic_owned,
+            "CHECK constraint failed",
+        ),
+        (
+            "a memory document with a foreign owner_id",
+            foreign_owner,
+            "CHECK constraint failed",
+        ),
+    ] {
+        let Err(DomainError::InvalidImport { pointer, message }) =
+            import(&target, &Body::from(&body)).await
+        else {
+            panic!("{name}: expected invalid_import");
+        };
+        assert_eq!(pointer, format!("/documents/{index}"), "{name}");
+        assert!(message.contains(expected), "{name}: message {message:?}");
+        assert_eq!(footprint(&target.store).await, before, "{name}");
+        assert!(staging_is_empty(&target.store), "{name}");
     }
     imported(&target, &Body::from(&exported)).await;
 }

@@ -4,8 +4,8 @@ use uuid::Uuid;
 
 use super::*;
 use crate::model::{
-    Actor, ActorKind, Clock, DependencyCreate, EpicCreate, GoalCreate, ProjectCreate, TaskCreate,
-    TestClock,
+    Actor, ActorKind, Clock, DependencyCreate, EpicCreate, GoalCreate, ProjectCreate,
+    ProjectSettings, TaskCreate, TestClock,
 };
 use crate::storage::open;
 use crate::storage::rows::insert_actor;
@@ -68,6 +68,10 @@ async fn scope(f: &Fixture) -> Scope {
             ctx(&f.owner, &f.clock, None),
             ProjectCreate {
                 name: "P".to_string(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )

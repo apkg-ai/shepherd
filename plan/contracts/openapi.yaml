@@ -3410,7 +3410,7 @@
           "epics"
         ],
         "summary": "Create epic",
-        "description": "See plan workflow and command catalog for authoritative preconditions and effects.",
+        "description": "See plan workflow and command catalog for authoritative preconditions and effects. When the project's memory setting is on and its memory task type exists unarchived, the epic's memory task is created in the same transaction.",
         "x-role": "writer",
         "parameters": [
           {
@@ -8196,7 +8196,8 @@
                   "label": "Example",
                   "archived": false,
                   "builtin": false,
-                  "requires_pull_request": false
+                  "requires_pull_request": false,
+                  "runs_last": false
                 }
               }
             }
@@ -8413,7 +8414,8 @@
                   "label": "Example",
                   "archived": false,
                   "builtin": false,
-                  "requires_pull_request": false
+                  "requires_pull_request": false,
+                  "runs_last": false
                 }
               }
             }
@@ -9460,6 +9462,7 @@
                     "archives": []
                   },
                   "selected_plan": [],
+                  "memory": [],
                   "documents": [],
                   "submissions": [],
                   "reviews": [],
@@ -9758,6 +9761,7 @@
                       "archives": []
                     },
                     "selected_plan": [],
+                    "memory": [],
                     "documents": [],
                     "submissions": [],
                     "reviews": [],
@@ -11154,10 +11158,11 @@
                 "finding",
                 "handoff",
                 "note",
-                "decision"
+                "decision",
+                "memory"
               ]
             },
-            "description": "kind"
+            "description": "kind; a memory document is project-owned and at most one exists per project"
           }
         ],
         "responses": {
@@ -11272,7 +11277,7 @@
           "documents"
         ],
         "summary": "Create document",
-        "description": "See plan workflow and command catalog for authoritative preconditions and effects.",
+        "description": "See plan workflow and command catalog for authoritative preconditions and effects. A memory document is project-owned and at most one exists per project; creating one owned by an epic or task is 422 validation_error on kind, and creating a second one in the project is 409 invalid_state.",
         "x-role": "writer",
         "parameters": [
           {
@@ -14090,7 +14095,8 @@
                       "label": "Code",
                       "archived": false,
                       "builtin": true,
-                      "requires_pull_request": false
+                      "requires_pull_request": false,
+                      "runs_last": false
                     },
                     {
                       "id": "01994a00-0000-7000-8000-000000000065",
@@ -14102,7 +14108,8 @@
                       "label": "Research",
                       "archived": false,
                       "builtin": true,
-                      "requires_pull_request": false
+                      "requires_pull_request": false,
+                      "runs_last": false
                     },
                     {
                       "id": "01994a00-0000-7000-8000-000000000066",
@@ -14114,7 +14121,8 @@
                       "label": "Design",
                       "archived": false,
                       "builtin": true,
-                      "requires_pull_request": false
+                      "requires_pull_request": false,
+                      "runs_last": false
                     },
                     {
                       "id": "01994a00-0000-7000-8000-000000000067",
@@ -14126,7 +14134,8 @@
                       "label": "Documentation",
                       "archived": false,
                       "builtin": true,
-                      "requires_pull_request": false
+                      "requires_pull_request": false,
+                      "runs_last": false
                     },
                     {
                       "id": "01994a00-0000-7000-8000-000000000068",
@@ -14138,7 +14147,8 @@
                       "label": "Test",
                       "archived": false,
                       "builtin": true,
-                      "requires_pull_request": false
+                      "requires_pull_request": false,
+                      "runs_last": false
                     },
                     {
                       "id": "01994a00-0000-7000-8000-000000000069",
@@ -14150,7 +14160,8 @@
                       "label": "Other",
                       "archived": false,
                       "builtin": true,
-                      "requires_pull_request": false
+                      "requires_pull_request": false,
+                      "runs_last": false
                     }
                   ],
                   "dependencies": [
@@ -15049,7 +15060,8 @@
                     "label": "Code",
                     "archived": false,
                     "builtin": true,
-                    "requires_pull_request": false
+                    "requires_pull_request": false,
+                    "runs_last": false
                   },
                   {
                     "id": "01994a00-0000-7000-8000-000000000065",
@@ -15061,7 +15073,8 @@
                     "label": "Research",
                     "archived": false,
                     "builtin": true,
-                    "requires_pull_request": false
+                    "requires_pull_request": false,
+                    "runs_last": false
                   },
                   {
                     "id": "01994a00-0000-7000-8000-000000000066",
@@ -15073,7 +15086,8 @@
                     "label": "Design",
                     "archived": false,
                     "builtin": true,
-                    "requires_pull_request": false
+                    "requires_pull_request": false,
+                    "runs_last": false
                   },
                   {
                     "id": "01994a00-0000-7000-8000-000000000067",
@@ -15085,7 +15099,8 @@
                     "label": "Documentation",
                     "archived": false,
                     "builtin": true,
-                    "requires_pull_request": false
+                    "requires_pull_request": false,
+                    "runs_last": false
                   },
                   {
                     "id": "01994a00-0000-7000-8000-000000000068",
@@ -15097,7 +15112,8 @@
                     "label": "Test",
                     "archived": false,
                     "builtin": true,
-                    "requires_pull_request": false
+                    "requires_pull_request": false,
+                    "runs_last": false
                   },
                   {
                     "id": "01994a00-0000-7000-8000-000000000069",
@@ -15109,7 +15125,8 @@
                     "label": "Other",
                     "archived": false,
                     "builtin": true,
-                    "requires_pull_request": false
+                    "requires_pull_request": false,
+                    "runs_last": false
                   }
                 ],
                 "dependencies": [
@@ -15620,6 +15637,7 @@
               "epic_block",
               "epic_prerequisite",
               "task_prerequisite",
+              "runs_last",
               "plan_required",
               "plan_review_required",
               "work_review_required",
@@ -16318,6 +16336,10 @@
           "requires_pull_request": {
             "type": "boolean",
             "description": "Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
+          "runs_last": {
+            "type": "boolean",
+            "description": "Runs last. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A runs-last task can execute only when its epic has at least one other required task and every such task is done."
           }
         },
         "required": [
@@ -16330,7 +16352,8 @@
           "label",
           "archived",
           "builtin",
-          "requires_pull_request"
+          "requires_pull_request",
+          "runs_last"
         ],
         "description": "TaskType contract; see the domain and workflow specifications for invariants."
       },
@@ -16599,9 +16622,10 @@
               "finding",
               "handoff",
               "note",
-              "decision"
+              "decision",
+              "memory"
             ],
-            "description": "Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+            "description": "Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A memory document is project-owned and at most one exists per project."
           },
           "title": {
             "type": "string",
@@ -17071,6 +17095,15 @@
             "description": "Selected plan. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.",
             "minItems": 0
           },
+          "memory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentRevision"
+            },
+            "maxItems": 1,
+            "description": "Memory. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. The latest revision of the project's memory document, empty when the memory setting is off or no memory exists; mandatory content like the selected plan, never cut by the budget and never listed in documents.",
+            "minItems": 0
+          },
           "documents": {
             "type": "array",
             "items": {
@@ -17159,6 +17192,7 @@
           "goal",
           "project",
           "selected_plan",
+          "memory",
           "documents",
           "submissions",
           "reviews",
@@ -17758,6 +17792,11 @@
             "type": "boolean",
             "default": false,
             "description": "Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
+          "runs_last": {
+            "type": "boolean",
+            "default": false,
+            "description": "Runs last. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A runs-last task can execute only when its epic has at least one other required task and every such task is done."
           }
         },
         "required": [
@@ -17783,6 +17822,10 @@
           "requires_pull_request": {
             "type": "boolean",
             "description": "Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          },
+          "runs_last": {
+            "type": "boolean",
+            "description": "Runs last. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A runs-last task can execute only when its epic has at least one other required task and every such task is done."
           }
         },
         "required": [],
@@ -17975,9 +18018,10 @@
               "finding",
               "handoff",
               "note",
-              "decision"
+              "decision",
+              "memory"
             ],
-            "description": "Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+            "description": "Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A memory document is project-owned and at most one exists per project."
           },
           "title": {
             "type": "string",

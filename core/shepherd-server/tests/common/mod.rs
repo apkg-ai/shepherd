@@ -227,7 +227,17 @@ pub async fn seed_hierarchy(w: &World) -> Hierarchy {
     };
     let project = post(
         "/api/v1/projects".into(),
-        serde_json::json!({ "name": "P" }),
+        serde_json::json!({
+            "name": "P",
+            // Memory off: these seeded hierarchies are not about the memory task.
+            "settings": {
+                "proposal_gate": true,
+                "planning_required": false,
+                "plan_review": "human",
+                "work_review": "human",
+                "memory": false
+            }
+        }),
     )
     .await["id"]
         .as_str()

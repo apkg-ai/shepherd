@@ -163,6 +163,7 @@ export function makeTaskType(overrides?: Partial<TaskType>): TaskType {
     archived: false,
     builtin: true,
     requires_pull_request: false,
+    runs_last: false,
     ...overrides,
   };
 }

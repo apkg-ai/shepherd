@@ -526,7 +526,8 @@
       "finding": "Finding",
       "handoff": "Handoff",
       "note": "Note",
-      "decision": "Decision"
+      "decision": "Decision",
+      "memory": "Memory"
     },
     "section": {
       "title": "Documents",

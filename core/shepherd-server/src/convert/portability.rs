@@ -199,6 +199,7 @@ fn task_type(at: At, value: wire::TaskType) -> Result<core::TaskType, DomainErro
         archived: value.archived,
         builtin: value.builtin,
         requires_pull_request: value.requires_pull_request,
+        runs_last: value.runs_last,
     })
 }
 
@@ -238,6 +239,7 @@ fn document(at: At, value: wire::Document) -> Result<core::Document, DomainError
             wire::DocumentKind::Handoff => core::DocumentKind::Handoff,
             wire::DocumentKind::Note => core::DocumentKind::Note,
             wire::DocumentKind::Decision => core::DocumentKind::Decision,
+            wire::DocumentKind::Memory => core::DocumentKind::Memory,
         },
         title: value.title,
         latest_revision_id: core::DocumentRevisionId::from_uuid(value.latest_revision_id),

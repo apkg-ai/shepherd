@@ -64,8 +64,8 @@ fn type_labels_are_trimmed_and_bounded() {
 }
 
 #[test]
-fn builtin_registry_covers_the_six_documented_types() {
-    let keys: Vec<&str> = BUILTIN_TASK_TYPES.iter().map(|(key, _)| *key).collect();
+fn builtin_registry_covers_the_seven_documented_types() {
+    let keys: Vec<&str> = BUILTIN_TASK_TYPES.iter().map(|(key, _, _)| *key).collect();
     assert_eq!(
         keys,
         [
@@ -74,12 +74,14 @@ fn builtin_registry_covers_the_six_documented_types() {
             "design",
             "documentation",
             "test",
-            "other"
+            "other",
+            "memory"
         ]
     );
-    for (key, label) in BUILTIN_TASK_TYPES {
+    for (key, label, runs_last) in BUILTIN_TASK_TYPES {
         assert_eq!(validate_type_key(key).unwrap(), key);
         assert_eq!(label.to_lowercase(), key);
+        assert_eq!(runs_last, key == "memory");
     }
 }
 

@@ -40,6 +40,7 @@ pub struct ContextBundle {
     pub goal: Goal,
     pub project: Project,
     pub selected_plan: Vec<DocumentRevision>,
+    pub memory: Vec<DocumentRevision>,
     pub documents: Vec<DocumentRevision>,
     pub submissions: Vec<Submission>,
     pub reviews: Vec<Review>,
@@ -130,6 +131,23 @@ async fn task_context(
     let task_text = task_id.to_string();
     let epic_text = epic.epic.id.to_string();
 
+    // The project memory's latest revision; mandatory like the selected plan.
+    let mut memory = Vec::new();
+    if project.settings.memory {
+        let row = sqlx::query(
+            "SELECT dr.id, dr.document_id, dr.number, dr.body, dr.links, dr.actor_id, \
+             dr.created_at FROM documents d JOIN document_revisions dr \
+             ON dr.id = d.latest_revision_id \
+             WHERE d.project_id = ?1 AND d.kind = 'memory'",
+        )
+        .bind(&project_text)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(row) = row {
+            memory.push(revision_from_row(&row)?);
+        }
+    }
+
     let pull_request_required =
         task_type_requires_pull_request(&mut *conn, project_id, &task.task.type_key).await?;
 
@@ -141,7 +159,8 @@ async fn task_context(
     let candidate_rows = sqlx::query(
         "SELECT dr.id, LENGTH(dr.body) AS body_chars \
          FROM documents d JOIN document_revisions dr ON dr.id = d.latest_revision_id \
-         WHERE d.project_id = ?1 AND ((d.owner_kind = 'project' AND d.owner_id = ?1) \
+         WHERE d.project_id = ?1 AND d.kind <> 'memory' \
+         AND ((d.owner_kind = 'project' AND d.owner_id = ?1) \
          OR (d.owner_kind = 'epic' AND d.owner_id = ?2)) \
          ORDER BY dr.created_at DESC, dr.id DESC LIMIT ?3",
     )
@@ -302,6 +321,7 @@ async fn task_context(
         goal,
         project,
         selected_plan,
+        memory,
         documents,
         sessions,
         submissions,
@@ -313,6 +333,33 @@ async fn task_context(
     )
 }
 
+// The continuation path names the larger mandatory revision (plan/05): the
+// selected plan or the project memory, ties to the plan.
+fn oversized_mandatory_path(
+    prefix: &str,
+    selected_plan: &[DocumentRevision],
+    memory: &[DocumentRevision],
+) -> Result<String, DomainError> {
+    let pick = match (selected_plan.first(), memory.first()) {
+        (Some(plan), Some(memory)) => {
+            if measured(memory)? > measured(plan)? {
+                memory
+            } else {
+                plan
+            }
+        }
+        (Some(plan), None) => plan,
+        (None, Some(memory)) => memory,
+        (None, None) => {
+            return Err(StorageError::Corrupt(
+                "context: mandatory fields alone exceed the budget".into(),
+            )
+            .into());
+        }
+    };
+    Ok(format!("{prefix}/document-revisions/{}", pick.id))
+}
+
 #[expect(clippy::too_many_arguments)]
 fn assemble(
     task: TaskView,
@@ -320,6 +367,7 @@ fn assemble(
     goal: Goal,
     project: Project,
     selected_plan: Vec<DocumentRevision>,
+    memory: Vec<DocumentRevision>,
     documents: Vec<DocumentRevision>,
     sessions: Vec<Session>,
     submissions: Vec<Submission>,
@@ -350,20 +398,14 @@ fn assemble(
     let learnings_path = format!("{prefix}/epics/{}/learnings", epic.epic.id);
 
     let mut mandatory = measured(&mandatory_json(&task, &epic, &goal, &project))?;
-    for revision in &selected_plan {
+    for revision in selected_plan.iter().chain(memory.iter()) {
         mandatory += measured(revision)? + 1;
     }
     if mandatory > CONTEXT_BUDGET_BYTES {
-        // Only the selected plan can push mandatory content past the budget
-        // (entity field limits sum well below it); return the plan's metadata
-        // path rather than silently dropping it (plan/05).
-        let continuation = task
-            .selected_plan_revision_ids
-            .first()
-            .map(|id| format!("{prefix}/document-revisions/{id}"))
-            .ok_or_else(|| {
-                StorageError::Corrupt("context: mandatory fields alone exceed the budget".into())
-            })?;
+        // Only the selected plan and the memory can push mandatory content
+        // past the budget (entity field limits sum well below it); name the
+        // larger revision rather than silently dropping it (plan/05).
+        let continuation = oversized_mandatory_path(&prefix, &selected_plan, &memory)?;
         return Err(DomainError::ContextTooLarge { continuation });
     }
 
@@ -408,8 +450,8 @@ fn assemble(
     } else {
         // The worst-case reserve cannot be satisfied: no item fits, so every
         // non-empty section cuts. Charge the exact emitted path set instead;
-        // when even that overflows, only the selected plan can have pushed
-        // mandatory into this window (plan/05).
+        // when even that overflows, only the selected plan or the memory can
+        // have pushed mandatory into this window (plan/05).
         let mut emitted: Vec<&str> = Vec::new();
         for (non_empty, paths) in cut_sections {
             if non_empty {
@@ -427,15 +469,7 @@ fn assemble(
             let paths_cost: usize =
                 emitted.iter().map(|path| path.len() + 2).sum::<usize>() + emitted.len() - 1;
             if paths_cost > budget_left {
-                let continuation = task
-                    .selected_plan_revision_ids
-                    .first()
-                    .map(|id| format!("{prefix}/document-revisions/{id}"))
-                    .ok_or_else(|| {
-                        StorageError::Corrupt(
-                            "context: mandatory fields alone exceed the budget".into(),
-                        )
-                    })?;
+                let continuation = oversized_mandatory_path(&prefix, &selected_plan, &memory)?;
                 return Err(DomainError::ContextTooLarge { continuation });
             }
             budget_left - paths_cost
@@ -479,6 +513,7 @@ fn assemble(
         goal,
         project,
         selected_plan,
+        memory,
         documents,
         submissions,
         reviews,

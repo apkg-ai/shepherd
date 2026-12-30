@@ -4,7 +4,9 @@ use uuid::Uuid;
 
 use super::*;
 use crate::commands::CommandContext;
-use crate::model::{Actor, ActorKind, Clock, CommandId, GoalCreate, ProjectCreate, TestClock};
+use crate::model::{
+    Actor, ActorKind, Clock, CommandId, GoalCreate, ProjectCreate, ProjectSettings, TestClock,
+};
 use crate::storage::open;
 use crate::storage::rows::insert_actor;
 use crate::storage::testing::{store_options, test_clock};
@@ -58,6 +60,10 @@ async fn project(f: &Fixture, name: &str) -> Project {
             ctx(f),
             ProjectCreate {
                 name: name.to_string(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )
@@ -345,7 +351,7 @@ async fn task_type_lists_page_in_creation_order() {
         )
         .await
         .unwrap();
-    assert_eq!(page2.items.len(), 2);
+    assert_eq!(page2.items.len(), 3);
     assert!(page2.next_cursor.is_none());
     let keys: Vec<&str> = page1
         .items
@@ -361,7 +367,8 @@ async fn task_type_lists_page_in_creation_order() {
             "design",
             "documentation",
             "test",
-            "other"
+            "other",
+            "memory"
         ]
     );
     assert!(page1.items.iter().all(|t| t.builtin));

@@ -1139,6 +1139,28 @@ async fn report_with_over_long_learnings_is_422_naming_learnings() {
 async fn context_lists_a_siblings_accepted_learnings_and_memory_off_empties_it() {
     let w = world().await;
     let h = seed_hierarchy(&w).await;
+    // This test is about learnings: turn the memory setting on (the shared
+    // seed turns it off).
+    let (_, _, project) = w
+        .owner(Method::GET, &format!("/api/v1/projects/{}", h.project))
+        .send(&w.app)
+        .await;
+    let (status, _, _) = w
+        .owner(Method::PATCH, &format!("/api/v1/projects/{}", h.project))
+        .idempotency()
+        .if_match(project["revision"].as_i64().unwrap())
+        .json(json!({
+            "settings": {
+                "proposal_gate": project["settings"]["proposal_gate"],
+                "planning_required": project["settings"]["planning_required"],
+                "plan_review": project["settings"]["plan_review"],
+                "work_review": project["settings"]["work_review"],
+                "memory": true,
+            }
+        }))
+        .send(&w.app)
+        .await;
+    assert_eq!(status, StatusCode::OK);
     // A sibling task in the same epic.
     let (status, _, sibling) = w
         .owner(

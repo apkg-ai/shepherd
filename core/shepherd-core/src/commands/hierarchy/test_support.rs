@@ -64,11 +64,16 @@ pub(super) fn ctx(
 }
 
 pub(super) async fn project(f: &Fixture, name: &str) -> Project {
+    // Memory off: these tests are not about the memory task.
     f.store
         .create_project(
             ctx(&f.owner, &f.clock, None),
             ProjectCreate {
                 name: name.to_string(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )

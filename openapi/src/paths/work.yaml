@@ -141,6 +141,7 @@
                   waived: 1
                 archives: []
               selected_plan: []
+              memory: []
               documents: []
               submissions: []
               reviews: []

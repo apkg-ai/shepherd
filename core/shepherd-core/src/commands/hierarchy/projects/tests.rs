@@ -26,7 +26,7 @@ async fn create_project_seeds_builtin_types_and_events() {
     assert_eq!(created.value.revision.value(), 1);
     assert!(!created.value.settings.proposal_gate);
     assert_eq!(created.value.epic_counts, crate::model::Counts::ZERO);
-    assert_eq!(created.events.len(), 7);
+    assert_eq!(created.events.len(), 8);
 
     let types: i64 =
         sqlx::query_scalar("SELECT count(*) FROM task_types WHERE project_id = ?1 AND builtin = 1")
@@ -251,6 +251,7 @@ async fn mutations_beneath_an_archived_project_are_rejected() {
                 key: "late".to_string(),
                 label: "Late".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await

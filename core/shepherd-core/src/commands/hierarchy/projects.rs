@@ -36,14 +36,14 @@ impl Store {
                 .execute(&mut **tx)
                 .await?;
 
-                // Every project starts with the six built-in registry entries (plan/00).
+                // Every project starts with the built-in registry entries (plan/00).
                 let mut pending = vec![PendingEvent::project(id, Revision::INITIAL)];
-                for (key, label) in BUILTIN_TASK_TYPES {
+                for (key, label, runs_last) in BUILTIN_TASK_TYPES {
                     let type_id = TaskTypeId::generate(now);
                     sqlx::query(
                         "INSERT INTO task_types (id, revision, created_at, updated_at, \
-                         project_id, key, label, archived, builtin) \
-                         VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, 0, 1)",
+                         project_id, key, label, archived, builtin, runs_last) \
+                         VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, 0, 1, ?7)",
                     )
                     .bind(type_id.to_string())
                     .bind(Revision::INITIAL.value())
@@ -51,6 +51,7 @@ impl Store {
                     .bind(id.to_string())
                     .bind(key)
                     .bind(label)
+                    .bind(i64::from(runs_last))
                     .execute(&mut **tx)
                     .await?;
                     pending.push(PendingEvent::task_type(type_id, Revision::INITIAL));

@@ -154,13 +154,23 @@ async fn every_implemented_operation_conforms() {
     t.owner_get("listAgents", "/api/v1/agents").await;
 
     // ── Projects ────────────────────────────────────────────────────────
+    // Memory off: the tour is not about the memory task.
     let project = t
         .owner_command(
             "createProject",
             "/api/v1/projects",
             StatusCode::CREATED,
             None,
-            json!({ "name": "Tour" }),
+            json!({
+                "name": "Tour",
+                "settings": {
+                    "proposal_gate": true,
+                    "planning_required": false,
+                    "plan_review": "human",
+                    "work_review": "human",
+                    "memory": false
+                }
+            }),
         )
         .await["id"]
         .as_str()

@@ -481,3 +481,118 @@ async fn learnings_and_memory_round_trip_through_export_and_import() {
         "what the next task should know"
     );
 }
+
+#[tokio::test]
+async fn memory_document_and_runs_last_round_trip_through_export_and_import() {
+    use shepherd_core::model::{DocumentOwnerKind, TaskTypeCreate};
+
+    let source = setup().await;
+    let project = create_project(&source, "Memory").await.id;
+    let goal = create_goal(&source, project, "G").await;
+    let epic = create_epic(&source, project, goal, "E").await;
+    create_task_full(
+        &source,
+        project,
+        epic.id,
+        "T",
+        false,
+        ReviewPolicy::None,
+        ReviewPolicy::None,
+    )
+    .await;
+    // A custom runs-last type alongside the built-in memory type.
+    source
+        .store
+        .create_task_type(
+            ctx(&source.owner, source.clock.now(), None),
+            project,
+            TaskTypeCreate {
+                key: "wrap".to_string(),
+                label: "Wrap".to_string(),
+                requires_pull_request: None,
+                runs_last: Some(true),
+            },
+        )
+        .await
+        .unwrap();
+    // The project memory document with two revisions.
+    let memory = create_document(
+        &source,
+        project,
+        DocumentOwner::Project(project),
+        DocumentKind::Memory,
+        "v1",
+    )
+    .await;
+    add_revision(&source, &source.owner, project, &memory, 1, "v2").await;
+
+    let first = export_all(&source, project).await;
+    let exported_memory = first
+        .documents
+        .iter()
+        .find(|doc| doc.kind == DocumentKind::Memory)
+        .expect("the memory document is exported");
+    assert_eq!(exported_memory.owner_kind, DocumentOwnerKind::Project);
+    assert_eq!(exported_memory.owner_id, project.as_uuid());
+    assert_eq!(
+        first
+            .revisions
+            .iter()
+            .filter(|revision| revision.document_id == memory.id)
+            .count(),
+        2
+    );
+    for key in ["memory", "wrap"] {
+        assert!(
+            first
+                .task_types
+                .iter()
+                .find(|t| t.key == key)
+                .unwrap()
+                .runs_last,
+            "{key} keeps runs_last"
+        );
+    }
+    assert!(
+        !first
+            .task_types
+            .iter()
+            .find(|t| t.key == "code")
+            .unwrap()
+            .runs_last
+    );
+
+    // Import into a fresh store and export again: everything survives.
+    let target = setup().await;
+    target.clock.advance(TimeDelta::days(1));
+    let copy = imported(&target, &Body::from(&first)).await;
+    let map = id_map(&target, copy).await;
+    let second = export_all(&target, copy).await;
+    let new_memory = map[&memory.id.as_uuid()];
+    let reexported = second
+        .documents
+        .iter()
+        .find(|doc| doc.id.as_uuid() == new_memory)
+        .expect("the memory document is re-exported");
+    assert_eq!(reexported.kind, DocumentKind::Memory);
+    assert_eq!(reexported.owner_kind, DocumentOwnerKind::Project);
+    assert_eq!(
+        second
+            .revisions
+            .iter()
+            .filter(|revision| revision.document_id.as_uuid() == new_memory)
+            .count(),
+        2
+    );
+    for key in ["memory", "wrap"] {
+        assert!(
+            second
+                .task_types
+                .iter()
+                .find(|t| t.key == key)
+                .unwrap()
+                .runs_last,
+            "{key} keeps runs_last after import"
+        );
+    }
+}

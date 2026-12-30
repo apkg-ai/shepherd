@@ -155,6 +155,7 @@ pub(super) fn mandatory_json(
         "goal": goal,
         "project": project,
         "selected_plan": [],
+        "memory": [],
         "documents": [],
         "submissions": [],
         "reviews": [],

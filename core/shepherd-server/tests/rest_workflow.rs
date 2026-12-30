@@ -30,7 +30,22 @@ async fn post(w: &World, path: &str, body: Value) -> (StatusCode, Value) {
 
 async fn seeded() -> Seeded {
     let w = world().await;
-    let (status, project) = post(&w, "/api/v1/projects", json!({ "name": "P" })).await;
+    // Memory off: these workflow tests are not about the memory task.
+    let (status, project) = post(
+        &w,
+        "/api/v1/projects",
+        json!({
+            "name": "P",
+            "settings": {
+                "proposal_gate": true,
+                "planning_required": false,
+                "plan_review": "human",
+                "work_review": "human",
+                "memory": false
+            }
+        }),
+    )
+    .await;
     assert_eq!(status, StatusCode::CREATED, "{project}");
     let project = project["id"].as_str().unwrap().to_string();
     let (status, goal) = post(

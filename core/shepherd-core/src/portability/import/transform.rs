@@ -5,6 +5,7 @@ use super::IMPORT_REASON;
 use super::references::id_columns;
 use crate::error::DomainError;
 use crate::model::new_v7;
+use crate::portability::tables::Table;
 use crate::storage::StorageError;
 use crate::storage::rows::format_ts;
 
@@ -19,16 +20,27 @@ pub(super) async fn run(
     register_event_ids(conn).await?;
     mint(conn, now).await?;
     for (table, column, array) in id_columns() {
-        let table = table.name();
-        let sql = if array {
+        // The memory CHECK compares owner_id with project_id after each
+        // statement, so the pair remaps in one UPDATE.
+        if table == Table::Documents && column == "owner_id" {
+            continue;
+        }
+        let name = table.name();
+        let sql = if table == Table::Documents && column == "project_id" {
             format!(
-                "UPDATE {table} SET {column} = (SELECT json_group_array(m.new_id ORDER BY j.key) \
-                 FROM json_each({table}.{column}) j JOIN id_map m ON m.old_id = j.value)"
+                "UPDATE {name} SET project_id = \
+                 (SELECT new_id FROM id_map WHERE old_id = project_id), owner_id = \
+                 (SELECT new_id FROM id_map WHERE old_id = owner_id)"
+            )
+        } else if array {
+            format!(
+                "UPDATE {name} SET {column} = (SELECT json_group_array(m.new_id ORDER BY j.key) \
+                 FROM json_each({name}.{column}) j JOIN id_map m ON m.old_id = j.value)"
             )
         } else {
             format!(
-                "UPDATE {table} SET {column} = \
-                 (SELECT new_id FROM id_map WHERE old_id = {table}.{column}) \
+                "UPDATE {name} SET {column} = \
+                 (SELECT new_id FROM id_map WHERE old_id = {name}.{column}) \
                  WHERE {column} IS NOT NULL"
             )
         };

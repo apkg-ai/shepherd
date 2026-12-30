@@ -14,7 +14,17 @@ async function inBatches<T>(count: number, size: number, make: (i: number) => Pr
 
 /** `half` prerequisites and `half` dependents, each dependent on `fanIn` prerequisites. */
 async function seedGraph(name: string, half: number, fanIn: number) {
-  const project = await post("/api/v1/projects", { name });
+  const project = await post("/api/v1/projects", {
+    name,
+    // Memory off: a memory task would take the maximum graph past its 2,000-node limit.
+    settings: {
+      proposal_gate: true,
+      planning_required: false,
+      plan_review: "human",
+      work_review: "human",
+      memory: false,
+    },
+  });
   const goal = await post(`/api/v1/projects/${project.id}/goals`, { title: "Scale Goal" });
   const epic = await post(`/api/v1/projects/${project.id}/epics`, {
     goal_id: goal.id,

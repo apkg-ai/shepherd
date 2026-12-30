@@ -27,10 +27,21 @@ pub struct Hierarchy {
 }
 
 /// Owner-created project -> goal -> epic -> one executable task, all through
-/// the client's public typed methods.
+/// the client's public typed methods; memory off (not about the memory task).
 pub async fn seed_hierarchy(client: &Client) -> Hierarchy {
     let project = client
-        .create_project(&types::ProjectCreate::new("P".into()), &keyed())
+        .create_project(
+            &types::ProjectCreate::builder("P".into())
+                .settings(types::ProjectSettings {
+                    memory: false,
+                    plan_review: types::ReviewPolicy::Human,
+                    planning_required: false,
+                    proposal_gate: true,
+                    work_review: types::ReviewPolicy::Human,
+                })
+                .build(),
+            &keyed(),
+        )
         .await
         .unwrap();
     let goal = client

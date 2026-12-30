@@ -4,7 +4,9 @@ use chrono::TimeDelta;
 
 use super::*;
 use crate::commands::CommandContext;
-use crate::model::{Actor, ActorKind, Clock, GoalCreate, ProjectCreate, TestClock};
+use crate::model::{
+    Actor, ActorKind, Clock, GoalCreate, ProjectCreate, ProjectSettings, TestClock,
+};
 use crate::storage::open;
 use crate::storage::rows::format_ts;
 use crate::storage::rows::insert_actor;
@@ -51,6 +53,10 @@ async fn fixture() -> Fixture {
             ctx(&owner, &clock),
             ProjectCreate {
                 name: "P".into(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )
@@ -112,7 +118,7 @@ async fn history_pages_newest_first_and_validates_cursors() {
         .chain(second.items.iter())
         .map(|event| event.id)
         .collect();
-    assert_eq!(ids.len(), 8, "project create (7) plus goal create");
+    assert_eq!(ids.len(), 9, "project create (8) plus goal create");
     let sorted = {
         ids.sort_by(|a, b| b.cmp(a));
         ids.clone()
@@ -157,12 +163,12 @@ async fn history_pages_newest_first_and_validates_cursors() {
 async fn replay_covers_ascending_window_and_resync_outcomes() {
     let f = fixture().await;
     let high_water = f.store.event_high_water().await.unwrap();
-    assert_eq!(high_water, 7, "project create emits seven events");
+    assert_eq!(high_water, 8, "project create emits eight events");
 
     match f.store.replay_events(&f.project, 0).await.unwrap() {
         ReplayOutcome::Events(events) => {
             let ids: Vec<EventId> = events.iter().map(|event| event.id).collect();
-            assert_eq!(ids, (1..=7).collect::<Vec<_>>());
+            assert_eq!(ids, (1..=8).collect::<Vec<_>>());
         }
         other => panic!("expected events, got {other:?}"),
     }

@@ -124,6 +124,7 @@
                     waived: 0
                   archives: []
                 selected_plan: []
+                memory: []
                 documents: []
                 submissions: []
                 reviews: []

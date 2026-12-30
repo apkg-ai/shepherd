@@ -61,6 +61,8 @@ pub enum DocumentKind {
     Note,
     #[serde(rename = "decision")]
     Decision,
+    #[serde(rename = "memory")]
+    Memory,
 }
 
 impl DocumentKind {
@@ -72,6 +74,7 @@ impl DocumentKind {
             DocumentKind::Handoff => "handoff",
             DocumentKind::Note => "note",
             DocumentKind::Decision => "decision",
+            DocumentKind::Memory => "memory",
         }
     }
 
@@ -83,6 +86,7 @@ impl DocumentKind {
             "handoff" => Some(DocumentKind::Handoff),
             "note" => Some(DocumentKind::Note),
             "decision" => Some(DocumentKind::Decision),
+            "memory" => Some(DocumentKind::Memory),
             _ => None,
         }
     }

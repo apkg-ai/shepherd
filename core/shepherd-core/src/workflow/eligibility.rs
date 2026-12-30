@@ -2,6 +2,8 @@
 //! verdict out. Loaders are the only storage-aware code; evaluators never
 //! touch the database, so commands and queries share one implementation.
 
+mod runs_last;
+
 use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
@@ -30,6 +32,7 @@ pub enum GateCode {
     EpicBlock,
     EpicPrerequisite,
     TaskPrerequisite,
+    RunsLast,
     PlanRequired,
     PlanReviewRequired,
     WorkReviewRequired,
@@ -50,6 +53,7 @@ impl GateCode {
             GateCode::EpicBlock => "epic_block",
             GateCode::EpicPrerequisite => "epic_prerequisite",
             GateCode::TaskPrerequisite => "task_prerequisite",
+            GateCode::RunsLast => "runs_last",
             GateCode::PlanRequired => "plan_required",
             GateCode::PlanReviewRequired => "plan_review_required",
             GateCode::WorkReviewRequired => "work_review_required",
@@ -74,7 +78,7 @@ pub struct GateReason {
 pub const MAX_REASONS: usize = 1_000;
 /// Slots reserved for the bounded gate codes emitted around the prerequisite
 /// reasons: every GateCode variant except the two prerequisite codes.
-const PREREQ_REASON_BUDGET: usize = MAX_REASONS - 13;
+const PREREQ_REASON_BUDGET: usize = MAX_REASONS - 14;
 
 impl GateReason {
     fn new(code: GateCode, resource_id: Uuid, message: &str) -> Self {
@@ -135,6 +139,10 @@ pub struct TaskSnapshot {
     pub task_prereqs: Vec<(TaskId, TaskStatus)>,
     /// Prerequisites of the owning epic, sorted by prerequisite id.
     pub epic_prereqs: Vec<(EpicId, EpicStatus)>,
+    /// The task's type is runs-last (plan/03).
+    pub runs_last: bool,
+    /// Every other required task of the epic is done (at least one exists).
+    pub runs_last_ready: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -238,6 +246,7 @@ pub fn evaluate_task(snapshot: &TaskSnapshot, actor: &Actor, now: DateTime<Utc>)
         || snapshot
             .selected_plan_revision_id
             .is_some_and(|revision| snapshot.accepted_plan_revision_ids.contains(&revision));
+    let runs_last_ok = !snapshot.runs_last || snapshot.runs_last_ready;
 
     let submission = snapshot.pending_submission.as_ref();
     let review_kind = match task.phase {
@@ -265,7 +274,8 @@ pub fn evaluate_task(snapshot: &TaskSnapshot, actor: &Actor, now: DateTime<Utc>)
             && unclaimed
             && task.phase == TaskPhase::Execution
             && deps_done
-            && plan_ok,
+            && plan_ok
+            && runs_last_ok,
         can_review: accepted
             && unblocked
             && unclaimed
@@ -329,6 +339,13 @@ pub fn evaluate_task(snapshot: &TaskSnapshot, actor: &Actor, now: DateTime<Utc>)
             "task prerequisite is not done",
         ));
         prereq_reasons += 1;
+    }
+    if snapshot.runs_last && !snapshot.runs_last_ready {
+        reasons.push(GateReason::new(
+            GateCode::RunsLast,
+            task.epic_id.as_uuid(),
+            "runs last: waits until the epic's other tasks are done",
+        ));
     }
     if task.planning_required
         && !plan_ok
@@ -672,6 +689,18 @@ pub(crate) async fn load_task_snapshots(
         });
     }
 
+    let runs_last::RunsLast {
+        keys: runs_last_keys,
+        ready_by_epic,
+    } = runs_last::load(
+        conn,
+        project,
+        tasks
+            .iter()
+            .map(|row| (row.task.epic_id.as_uuid(), row.task.type_key.as_str())),
+    )
+    .await?;
+
     let epic_ids: HashSet<EpicId> = tasks.iter().map(|row| row.task.epic_id).collect();
     struct EpicMeta {
         goal_id: Uuid,
@@ -843,6 +872,7 @@ pub(crate) async fn load_task_snapshots(
             .unwrap_or_default();
         own_epic_prereqs.sort_by_key(|(id, _)| *id);
         let id = task.id;
+        let runs_last = runs_last_keys.contains(&task.type_key);
         snapshots.insert(
             id,
             TaskSnapshot {
@@ -859,6 +889,11 @@ pub(crate) async fn load_task_snapshots(
                 goal_id: GoalId::from_uuid(epic.goal_id),
                 goal_archived,
                 project_archived: project_is_archived,
+                runs_last,
+                runs_last_ready: ready_by_epic
+                    .get(&task.epic_id.as_uuid())
+                    .copied()
+                    .unwrap_or(false),
                 task,
             },
         );

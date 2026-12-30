@@ -8,7 +8,12 @@ import { formatDateTime } from "../lib/format";
 import styles from "./EligibilityPanel.module.css";
 
 /** Gate reason codes that reference an epic. */
-const epicReasonCodes = new Set(["epic_proposal_required", "epic_block", "epic_prerequisite"]);
+const epicReasonCodes = new Set([
+  "epic_proposal_required",
+  "epic_block",
+  "epic_prerequisite",
+  "runs_last",
+]);
 
 /** Gate reason codes that reference a task; `claimed` names a claim, which has no page. */
 const taskReasonCodes = new Set(["task_prerequisite"]);

@@ -32,7 +32,7 @@ Agent spawning or remote runners, hosted or multi-user tenancy, sprints, schedul
 
 ## Defaults
 
-A new project starts with `proposal_gate: true`, `planning_required: false`, `plan_review: human`, `work_review: human` and `memory: true`, and with the task types `code`, `research`, `design`, `documentation`, `test` and `other`; the owner can add more. A task copies the project's planning and review settings when it is created, so later changes to the defaults apply to new tasks only. An agent may ask for stricter settings but never lower them.
+A new project starts with `proposal_gate: true`, `planning_required: false`, `plan_review: human`, `work_review: human` and `memory: true`, and with the task types `code`, `research`, `design`, `documentation`, `test`, `other` and `memory`; the owner can add more. The built-in `memory` type runs last: creating an epic while the project's `memory` setting is on also creates its memory task, which condenses the epic's accepted learnings into the project memory document. A task copies the project's planning and review settings when it is created, so later changes to the defaults apply to new tasks only. An agent may ask for stricter settings but never lower them.
 
 ## Trust boundary
 

@@ -147,7 +147,7 @@ async fn owner_creates_project_and_two_goals() {
     assert!(!project.archived);
     assert!(project.archive.is_none());
     assert_eq!(project.epic_counts, Counts::ZERO);
-    assert_eq!(created.events.len(), 7);
+    assert_eq!(created.events.len(), 8);
 
     let first = create_goal(&s, project.id, "Ship engine").await;
     let second = create_goal(&s, project.id, "Ship hull").await;
@@ -186,6 +186,7 @@ async fn owner_creates_project_and_two_goals() {
             "code",
             "design",
             "documentation",
+            "memory",
             "other",
             "research",
             "test"
@@ -203,8 +204,8 @@ async fn owner_creates_project_and_two_goals() {
             .fetch_all(&mut conn)
             .await
             .unwrap();
-    assert_eq!(events.len(), 9);
-    let create_events = &events[..7];
+    assert_eq!(events.len(), 10);
+    let create_events = &events[..8];
     assert!(
         create_events
             .iter()
@@ -221,9 +222,9 @@ async fn owner_creates_project_and_two_goals() {
     let mut sorted_type_ids = type_ids.clone();
     sorted_type_ids.sort();
     assert_eq!(type_ids, sorted_type_ids);
-    assert_eq!(events[7].0, "goal.changed");
     assert_eq!(events[8].0, "goal.changed");
-    assert_ne!(events[7].1, events[8].1);
+    assert_eq!(events[9].0, "goal.changed");
+    assert_ne!(events[8].1, events[9].1);
     let occurred_at: String = sqlx::query_scalar("SELECT DISTINCT occurred_at FROM events")
         .fetch_one(&mut conn)
         .await
@@ -279,6 +280,7 @@ async fn agent_cannot_create_project_or_goal() {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await
@@ -329,6 +331,7 @@ async fn duplicate_task_type_key_fails() {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await
@@ -357,6 +360,7 @@ async fn duplicate_task_type_key_fails() {
                     key: key.to_string(),
                     label: "Again".to_string(),
                     requires_pull_request: None,
+                    runs_last: None,
                 },
             )
             .await
@@ -731,6 +735,7 @@ async fn invalid_input_is_rejected_without_writes() {
                     key: key.to_string(),
                     label: "Label".to_string(),
                     requires_pull_request: None,
+                    runs_last: None,
                 },
             )
             .await
@@ -746,6 +751,7 @@ async fn invalid_input_is_rejected_without_writes() {
                 key: "ok".to_string(),
                 label: "   ".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await

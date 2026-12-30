@@ -60,6 +60,8 @@ fn snapshot(task: Task) -> TaskSnapshot {
         accepted_plan_revision_ids: Vec::new(),
         task_prereqs: Vec::new(),
         epic_prereqs: Vec::new(),
+        runs_last: false,
+        runs_last_ready: false,
     }
 }
 
@@ -224,6 +226,8 @@ fn gates_report_in_contract_order() {
     snapshot.epic_blocked = true;
     snapshot.epic_prereqs = vec![(EpicId::generate(now()), EpicStatus::Open)];
     snapshot.task_prereqs = vec![(TaskId::generate(now()), TaskStatus::Active)];
+    snapshot.runs_last = true;
+    snapshot.runs_last_ready = false;
     let verdict = evaluate_task(&snapshot, &person(ActorKind::Human), now());
     assert_eq!(
         codes(&verdict),
@@ -234,6 +238,7 @@ fn gates_report_in_contract_order() {
             "epic_block",
             "epic_prerequisite",
             "task_prerequisite",
+            "runs_last",
         ]
     );
     assert!(!verdict.can_plan && !verdict.can_execute && !verdict.can_review);
@@ -287,6 +292,46 @@ fn prerequisite_reasons_stay_within_the_contract_bound() {
         .collect();
     let verdict = evaluate_epic(&epic_snapshot, &person(ActorKind::Human), now());
     assert_eq!(verdict.reasons.len(), PREREQ_REASON_BUDGET);
+}
+
+#[test]
+fn runs_last_waits_until_the_epics_other_tasks_are_done() {
+    // Not ready: execution is refused with exactly one reason on the epic id.
+    let mut not_ready = snapshot(task());
+    not_ready.runs_last = true;
+    not_ready.runs_last_ready = false;
+    let verdict = evaluate_task(&not_ready, &person(ActorKind::Agent), now());
+    assert!(!verdict.can_execute);
+    assert_eq!(codes(&verdict), ["runs_last"]);
+    assert_eq!(
+        verdict.reasons[0].resource_id,
+        not_ready.task.epic_id.as_uuid()
+    );
+    assert_eq!(
+        verdict.reasons[0].message,
+        "runs last: waits until the epic's other tasks are done"
+    );
+
+    // Ready: eligible like any other execution task.
+    let mut ready = snapshot(task());
+    ready.runs_last = true;
+    ready.runs_last_ready = true;
+    let verdict = evaluate_task(&ready, &person(ActorKind::Agent), now());
+    assert!(verdict.can_execute);
+    assert!(verdict.reasons.is_empty());
+
+    // Not runs-last: unaffected whatever the readiness flag says.
+    let mut plain = snapshot(task());
+    plain.runs_last_ready = false;
+    let verdict = evaluate_task(&plain, &person(ActorKind::Agent), now());
+    assert!(verdict.can_execute);
+    assert!(verdict.reasons.is_empty());
+}
+
+#[test]
+fn the_prerequisite_budget_reserves_every_bounded_gate_code() {
+    // 16 gate codes minus the two unbounded prerequisite codes.
+    assert_eq!(PREREQ_REASON_BUDGET, MAX_REASONS - 14);
 }
 
 #[test]

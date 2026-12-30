@@ -87,8 +87,16 @@ const epicStatus = ({ P, targeting }: Game) =>
 /** Owner setup: Targeting depends on Combat foundation; its task needs an agent-reviewed plan. */
 function spaceGame(): Game {
   const owner = (line: string) => shepherd(tokens.owner, line);
+  // Memory off: a memory task would keep Combat foundation, and so Targeting, waiting.
+  const settings = {
+    proposal_gate: true,
+    planning_required: false,
+    plan_review: "human",
+    work_review: "human",
+    memory: false,
+  };
   const P = owner(
-    `api createProject --body-file ${body({ name: "Space Game guide" })} --idempotency-key ${key()}`,
+    `api createProject --body-file ${body({ name: "Space Game guide", settings })} --idempotency-key ${key()}`,
   ).id;
   const create = (op: string, value: Json) =>
     owner(`api ${op} --project-id ${P} --body-file ${body(value)} --idempotency-key ${key()}`).id;

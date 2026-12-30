@@ -116,6 +116,7 @@
             "epic_block",
             "epic_prerequisite",
             "task_prerequisite",
+            "runs_last",
             "plan_required",
             "plan_review_required",
             "work_review_required",
@@ -814,6 +815,10 @@
         "requires_pull_request": {
           "type": "boolean",
           "description": "Requires pull request. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+        },
+        "runs_last": {
+          "type": "boolean",
+          "description": "Runs last. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A runs-last task can execute only when its epic has at least one other required task and every such task is done."
         }
       },
       "required": [
@@ -826,7 +831,8 @@
         "label",
         "archived",
         "builtin",
-        "requires_pull_request"
+        "requires_pull_request",
+        "runs_last"
       ],
       "description": "TaskType contract; see the domain and workflow specifications for invariants."
     },
@@ -1095,9 +1101,10 @@
             "finding",
             "handoff",
             "note",
-            "decision"
+            "decision",
+            "memory"
           ],
-          "description": "Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          "description": "Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A memory document is project-owned and at most one exists per project."
         },
         "title": {
           "type": "string",
@@ -2380,9 +2387,10 @@
             "finding",
             "handoff",
             "note",
-            "decision"
+            "decision",
+            "memory"
           ],
-          "description": "Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md."
+          "description": "Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A memory document is project-owned and at most one exists per project."
         },
         "title": {
           "type": "string",

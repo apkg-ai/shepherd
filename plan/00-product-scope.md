@@ -28,7 +28,7 @@ No sprints, scheduling, time tracking, weighted progress, portfolios, external i
 
 Project settings: proposal_gate=true, planning_required=false, plan_review=human, work_review=human. Task creation copies the planning/review defaults. Owner may override per task; agent may omit or request stricter requirements but cannot lower effective defaults. Policy strictness: none < agent < human. Project default edits do not rewrite tasks. Accepted status is determined by authenticated actor and proposal gate, never a caller-supplied status.
 
-Types: code, research, design, documentation, test, other. Each project receives these registry entries; owner can add custom keys with the same lifecycle. Refactor is code; question is research or other; review is a phase, not a built-in task type. Existing code need not preserve old type names or APIs.
+Types: code, research, design, documentation, test, other, memory. Each project receives these registry entries; owner can add custom keys with the same lifecycle. The built-in memory type runs last (below): createEpic also creates the epic's memory task when the project's memory setting is on and the type exists unarchived. Refactor is code; question is research or other; review is a phase, not a built-in task type. Existing code need not preserve old type names or APIs.
 
 ## Success
 
