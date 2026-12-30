@@ -48,6 +48,22 @@ export async function rev(p: string, t: string): Promise<number> {
   return task!.revision as number;
 }
 
+/** Appends a revision to a document, guarded by the document's own revision. */
+export async function revise(
+  p: string,
+  token: string | undefined,
+  documentId: string,
+  body: string,
+): Promise<Json> {
+  const document = (await api("GET", `${projectPath(p)}/documents/${documentId}`))!;
+  return (await api(
+    "POST",
+    `${projectPath(p)}/documents/${documentId}/revisions`,
+    { body, links: [] },
+    { token, ifMatch: document.revision as number },
+  ))!;
+}
+
 export async function agent(label: string): Promise<string> {
   const created = await api("POST", "/api/v1/agents", { label });
   return created!.token as string;

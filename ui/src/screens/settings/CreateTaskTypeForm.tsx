@@ -29,6 +29,7 @@ export function CreateTaskTypeForm({ projectId }: { projectId: string }) {
   const [key, setKey] = useState("");
   const [label, setLabel] = useState("");
   const [requiresPullRequest, setRequiresPullRequest] = useState(false);
+  const [runsLast, setRunsLast] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const create = useMutation({
@@ -40,6 +41,7 @@ export function CreateTaskTypeForm({ projectId }: { projectId: string }) {
       setKey("");
       setLabel("");
       setRequiresPullRequest(false);
+      setRunsLast(false);
       void invalidateList(queryClient, getListTaskTypesQueryKey(projectId));
     },
     onError: (error) => {
@@ -58,6 +60,7 @@ export function CreateTaskTypeForm({ projectId }: { projectId: string }) {
       key: key.trim(),
       label: label.trim(),
       requires_pull_request: requiresPullRequest,
+      runs_last: runsLast,
     });
     if (!parsed.success) {
       const fields = Object.keys(zodFieldErrors(parsed.error));
@@ -99,6 +102,11 @@ export function CreateTaskTypeForm({ projectId }: { projectId: string }) {
           label={t("settings.types.pullRequestLabel")}
           checked={requiresPullRequest}
           onChange={setRequiresPullRequest}
+        />
+        <CheckboxField
+          label={t("settings.types.runsLastLabel")}
+          checked={runsLast}
+          onChange={setRunsLast}
         />
         <Button type="submit" busy={create.isPending} disabled={!key.trim() || !label.trim()}>
           {t("settings.types.create")}

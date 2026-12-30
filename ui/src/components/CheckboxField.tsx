@@ -6,11 +6,12 @@ interface CheckboxFieldProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  hint?: string;
 }
 
-export function CheckboxField({ label, checked, onChange, disabled }: CheckboxFieldProps) {
+export function CheckboxField({ label, checked, onChange, disabled, hint }: CheckboxFieldProps) {
   return (
-    <FormField label={label} inline>
+    <FormField label={label} hint={hint} inline>
       {(props) => (
         <input
           {...props}

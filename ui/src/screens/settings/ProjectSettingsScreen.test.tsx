@@ -177,6 +177,74 @@ describe("ProjectSettingsScreen — details and defaults", () => {
     await user.click(within(dialog).getByRole("button", { name: "Discard changes" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
+
+  it("shows the memory switch with its hint as the accessible description", async () => {
+    const server = daemon();
+    renderRoute("/projects/p1/settings", { handlers: server.handlers });
+    const defaults = await section("Details and defaults");
+
+    const checkbox = within(defaults).getByRole("checkbox", { name: "Project memory" });
+    expect(checkbox).toBeChecked();
+    expect(checkbox).toHaveAccessibleDescription(
+      /Tasks receive their epic's accepted learnings and the project memory/,
+    );
+  });
+
+  it("saves memory off in the settings patch", async () => {
+    const user = userEvent.setup();
+    const server = daemon();
+    renderRoute("/projects/p1/settings", {
+      handlers: [
+        ...server.handlers,
+        http.patch("/api/v1/projects/p1", async ({ request }) => {
+          await server.record(request);
+          const patch = server.writes.at(-1)!.body as Partial<Project>;
+          server.state.project = {
+            ...server.state.project,
+            ...patch,
+            revision: server.state.project.revision + 1,
+          };
+          return HttpResponse.json(server.state.project);
+        }),
+      ],
+    });
+    const defaults = await section("Details and defaults");
+
+    await user.click(within(defaults).getByRole("checkbox", { name: "Project memory" }));
+    await user.click(within(defaults).getByRole("button", { name: "Save changes" }));
+
+    expect(await within(defaults).findByRole("status")).toHaveTextContent("Changes saved.");
+    expect(server.writes[0]).toMatchObject({ body: { settings: { memory: false } } });
+  });
+
+  it("lists the project memory row in a conflict view", async () => {
+    const user = userEvent.setup();
+    const server = daemon();
+    renderRoute("/projects/p1/settings", {
+      handlers: [
+        ...server.handlers,
+        http.patch("/api/v1/projects/p1", async ({ request }) => {
+          await server.record(request);
+          server.state.project = {
+            ...base,
+            name: "Their Game",
+            settings: { ...base.settings, memory: false },
+            revision: 5,
+          };
+          return problemResponse(412, "revision_mismatch");
+        }),
+      ],
+    });
+    const defaults = await section("Details and defaults");
+    const name = within(defaults).getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "My Game");
+    await user.click(within(defaults).getByRole("button", { name: "Save changes" }));
+
+    // The conflict view shows the remote name; the memory row appears once per pane.
+    expect(await within(defaults).findByText("Their Game")).toBeInTheDocument();
+    expect(within(defaults).getAllByText("Project memory")).toHaveLength(2);
+  });
 });
 
 describe("ProjectSettingsScreen — export and archive", () => {

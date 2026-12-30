@@ -31,6 +31,11 @@ export function FormField({ label, error, hint, inline, children }: FormFieldPro
         <label className={styles.labelInline} htmlFor={id}>
           {label}
         </label>
+        {hint && !error ? (
+          <p className={styles.hintInline} id={hintId}>
+            {hint}
+          </p>
+        ) : null}
         {error ? (
           <p className={styles.error} id={errorId}>
             {error}

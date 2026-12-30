@@ -1,12 +1,14 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { http, HttpResponse } from "msw";
+import { getGetProjectQueryKey } from "../../../api/generated/projects/projects";
+import type { ProjectSettings } from "../../../api/generated/model/projectSettings";
 import type { ReportInput } from "../../../api/generated/model/reportInput";
-import { documentListHandler, problemResponse, server } from "../../../test/msw";
-import { makeDocument, makePage, makeTask } from "../../../test/fixtures";
+import { documentListHandler, problemResponse, projectHandler, server } from "../../../test/msw";
+import { makeDocument, makePage, makeProject, makeTask } from "../../../test/fixtures";
 import { createQueryClient } from "../../../lib/queryClient";
 import { ReportDialog } from "./ReportDialog";
 import "../../../i18n";
@@ -29,20 +31,35 @@ const note = makeDocument({
   latest_revision_id: "nr1",
 });
 
+const memoryOff: ProjectSettings = {
+  proposal_gate: false,
+  planning_required: true,
+  plan_review: "human",
+  work_review: "human",
+  memory: false,
+};
+
 function renderDialog(
   props: Partial<Parameters<typeof ReportDialog>[0]> & {
     task?: ReturnType<typeof makeTask>;
     taskResponse?: () => Response;
+    project?: ReturnType<typeof makeProject>;
   },
 ) {
-  const { task = makeTask({ id: "t1" }), taskResponse, ...rest } = props;
+  const {
+    task = makeTask({ id: "t1" }),
+    taskResponse,
+    project = makeProject({ id: "p1" }),
+    ...rest
+  } = props;
   server.use(
     http.get("/api/v1/projects/p1/tasks/t1", taskResponse ?? (() => HttpResponse.json(task))),
+    projectHandler(project),
   );
   const onSubmit = vi.fn<(input: ReportInput) => void>();
   const client = createQueryClient({ onMutationError: () => {} });
   client.setDefaultOptions({ queries: { retry: false, gcTime: 0 } });
-  render(
+  const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <ReportDialog
@@ -59,7 +76,7 @@ function renderDialog(
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { onSubmit, client, dialog: screen.getByRole("dialog") };
+  return { onSubmit, client, dialog: screen.getByRole("dialog"), unmount: view.unmount };
 }
 
 describe("ReportDialog", () => {
@@ -266,5 +283,117 @@ describe("ReportDialog", () => {
   it("names the dialog after the outcome", () => {
     renderDialog({ outcome: "failed" });
     expect(screen.getByRole("dialog", { name: "Report failure" })).toBeInTheDocument();
+  });
+
+  it("shows the learnings field on an execute success when memory is on", async () => {
+    const { dialog } = renderDialog({});
+    expect(await within(dialog).findByLabelText("Learnings (optional)")).toBeInTheDocument();
+  });
+
+  it("hides the learnings field when memory is off", async () => {
+    const { dialog, client } = renderDialog({
+      project: makeProject({ id: "p1", settings: memoryOff }),
+    });
+    await waitFor(() =>
+      expect(client.getQueryState(getGetProjectQueryKey("p1"))?.status).toBe("success"),
+    );
+    expect(within(dialog).queryByLabelText("Learnings (optional)")).not.toBeInTheDocument();
+  });
+
+  it("hides the learnings field on failure reports and plan reports", async () => {
+    const failure = renderDialog({ outcome: "failed" });
+    await waitFor(() =>
+      expect(failure.client.getQueryState(getGetProjectQueryKey("p1"))?.status).toBe("success"),
+    );
+    expect(within(failure.dialog).queryByLabelText("Learnings (optional)")).not.toBeInTheDocument();
+    failure.unmount();
+
+    const plan = renderDialog({ phase: "plan" });
+    await waitFor(() =>
+      expect(plan.client.getQueryState(getGetProjectQueryKey("p1"))?.status).toBe("success"),
+    );
+    expect(within(plan.dialog).queryByLabelText("Learnings (optional)")).not.toBeInTheDocument();
+  });
+
+  it("sends the learnings trimmed and omits the key when blank", async () => {
+    const user = userEvent.setup();
+    server.use(documentListHandler([finding]));
+    const { dialog, onSubmit } = renderDialog({});
+
+    await user.type(within(dialog).getByLabelText("Summary"), "Implemented");
+    await user.click(await within(dialog).findByRole("checkbox", { name: /Benchmarks/ }));
+    const learnings = await within(dialog).findByLabelText("Learnings (optional)");
+    await user.type(learnings, "  Keep retries idempotent.  ");
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ learnings: "Keep retries idempotent." }),
+    );
+
+    onSubmit.mockClear();
+    await user.clear(learnings);
+    await user.type(learnings, "   ");
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+    expect(onSubmit).toHaveBeenCalledWith({
+      outcome: "succeeded",
+      summary: "Implemented",
+      document_revision_ids: ["fr2"],
+      links: [],
+    });
+  });
+
+  it("blocks a learnings value over 4,000 characters with the too-long message", async () => {
+    const user = userEvent.setup();
+    server.use(documentListHandler([finding]));
+    const { dialog, onSubmit } = renderDialog({});
+
+    await user.type(within(dialog).getByLabelText("Summary"), "Implemented");
+    await user.click(await within(dialog).findByRole("checkbox", { name: /Benchmarks/ }));
+    const learnings = await within(dialog).findByLabelText("Learnings (optional)");
+    await user.click(learnings);
+    await user.paste("x".repeat(4_001));
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+
+    expect(
+      await within(dialog).findByText("Learnings can be at most 4000 characters."),
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("clears the too-long message when the field is emptied and resubmitted", async () => {
+    const user = userEvent.setup();
+    server.use(documentListHandler([finding]));
+    const { dialog, onSubmit } = renderDialog({});
+
+    await user.type(within(dialog).getByLabelText("Summary"), "Implemented");
+    await user.click(await within(dialog).findByRole("checkbox", { name: /Benchmarks/ }));
+    const learnings = await within(dialog).findByLabelText("Learnings (optional)");
+    await user.click(learnings);
+    await user.paste("x".repeat(4_001));
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+    expect(
+      await within(dialog).findByText("Learnings can be at most 4000 characters."),
+    ).toBeInTheDocument();
+
+    await user.clear(learnings);
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+
+    expect(
+      within(dialog).queryByText("Learnings can be at most 4000 characters."),
+    ).not.toBeInTheDocument();
+    expect(onSubmit).toHaveBeenCalledWith({
+      outcome: "succeeded",
+      summary: "Implemented",
+      document_revision_ids: ["fr2"],
+      links: [],
+    });
+  });
+
+  it("shows the server's learnings error on the field", async () => {
+    const { dialog } = renderDialog({ errors: { learnings: "must not be blank" } });
+    expect(await within(dialog).findByText("must not be blank")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Learnings (optional)")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
   });
 });

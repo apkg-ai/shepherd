@@ -19,7 +19,7 @@ import { useIntentKeys } from "../../lib/idempotency";
 import { invalidateList } from "../../lib/paging";
 import styles from "./ProjectSettingsScreen.module.css";
 
-type Intent = "rename" | "archive" | "pullRequest";
+type Intent = "rename" | "archive" | "pullRequest" | "runsLast";
 
 export function TaskTypeRow({
   projectId,
@@ -79,6 +79,9 @@ export function TaskTypeRow({
           {type.builtin ? (
             <span className={badgeStyles.badge}>{t("settings.types.builtin")}</span>
           ) : null}
+          {!editable && type.runs_last ? (
+            <span className={badgeStyles.badge}>{t("settings.types.runsLast")}</span>
+          ) : null}
           {type.archived ? <ArchivedBadge /> : null}
           {editable ? (
             <CheckboxField
@@ -87,6 +90,16 @@ export function TaskTypeRow({
               disabled={update.isPending}
               onChange={(checked) =>
                 update.mutate({ patch: { requires_pull_request: checked }, intent: "pullRequest" })
+              }
+            />
+          ) : null}
+          {editable ? (
+            <CheckboxField
+              label={t("settings.types.runsLastLabel")}
+              checked={type.runs_last}
+              disabled={update.isPending}
+              onChange={(checked) =>
+                update.mutate({ patch: { runs_last: checked }, intent: "runsLast" })
               }
             />
           ) : null}

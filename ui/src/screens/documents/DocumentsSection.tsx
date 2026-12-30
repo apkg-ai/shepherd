@@ -18,12 +18,15 @@ export function DocumentsSection({
   ownerKind,
   ownerId,
   kind,
+  hideKind,
   heading,
 }: {
   projectId: string;
   ownerKind: DocumentOwnerKind;
   ownerId: string;
   kind?: DocumentKind;
+  /** Loaded items of this kind are left out, shown by a dedicated panel instead. */
+  hideKind?: DocumentKind;
   heading: string;
 }) {
   const { t } = useTranslation();
@@ -33,6 +36,7 @@ export function DocumentsSection({
     { owner_kind: ownerKind, owner_id: ownerId, ...(kind && { kind }) },
     { query: cursorPaging },
   );
+  const items = loadedItems(documents.data).filter((document) => document.kind !== hideKind);
 
   return (
     <section className={styles.section} aria-labelledby={headingId}>
@@ -48,12 +52,12 @@ export function DocumentsSection({
         <LoadingState />
       ) : !documents.data ? (
         <ErrorState error={documents.error} onRetry={() => void documents.refetch()} />
-      ) : loadedItems(documents.data).length === 0 ? (
+      ) : items.length === 0 ? (
         <p className={styles.empty}>{t("document.section.empty")}</p>
       ) : (
         <>
           <CardGrid>
-            {loadedItems(documents.data).map((document) => (
+            {items.map((document) => (
               <Card
                 key={document.id}
                 to={documentPath(projectId, document.id)}

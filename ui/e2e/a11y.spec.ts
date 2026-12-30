@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
 import { get, post } from "./helpers/api";
-import { agentSubmitsWork, createAgent, seedTask } from "./helpers/seed";
+import { agentSubmitsWork, createAgent, seedMemory, seedTask } from "./helpers/seed";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"];
 const DISABLED_RULES = ["frame-tested", "hidden-content"];
@@ -242,6 +242,8 @@ test.describe("documents and review a11y", () => {
     noteId = note.id;
     const agent = await createAgent("a11y producer");
     submissionId = (await agentSubmitsWork(projectId, taskId, agent.token)).id;
+    // The knowledge audit covers the existing-memory state with its diff.
+    await seedMemory(projectId);
   });
 
   test("knowledge passes WCAG AA", async ({ page }) => {

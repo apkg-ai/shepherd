@@ -12,6 +12,7 @@ import type { EntityStatus } from "../api/generated/model/entityStatus";
 import type { Goal } from "../api/generated/model/goal";
 import type { Graph } from "../api/generated/model/graph";
 import type { GraphNodesItem } from "../api/generated/model/graphNodesItem";
+import type { Learning } from "../api/generated/model/learning";
 import type { Project } from "../api/generated/model/project";
 import type { ProjectSettings } from "../api/generated/model/projectSettings";
 import type { Task } from "../api/generated/model/task";
@@ -284,6 +285,17 @@ export function makeSession(overrides?: Partial<Session>): Session {
     learnings: "",
     document_revision_ids: [],
     links: [],
+    ...overrides,
+  };
+}
+
+export function makeLearning(overrides?: Partial<Learning>): Learning {
+  return {
+    session_id: crypto.randomUUID(),
+    task_id: crypto.randomUUID(),
+    actor_id: crypto.randomUUID(),
+    recorded_at: now(),
+    body: "",
     ...overrides,
   };
 }

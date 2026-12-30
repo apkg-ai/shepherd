@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useGetProject } from "../../../api/generated/projects/projects";
 import { useGetTask } from "../../../api/generated/tasks/tasks";
 import type { ReportInput } from "../../../api/generated/model/reportInput";
 import type { ReportInputOutcome } from "../../../api/generated/model/reportInputOutcome";
@@ -9,8 +10,9 @@ import { FormField } from "../../../components/FormField";
 import inputStyles from "../../../components/Input.module.css";
 import styles from "../../../components/ConfirmDialog.module.css";
 import type { Lease } from "../../../lib/leases";
-import { isSafeLink, LINKS_MAX, parseLinks } from "../../documents/draft";
+import { charCount, isSafeLink, LINKS_MAX, parseLinks } from "../../documents/draft";
 import { ErrorState, LoadingState } from "../../../components/states";
+import { LearningsField, LEARNINGS_MAX } from "./LearningsField";
 import { OutputChecklist, PlanAttachment } from "./ReportAttachments";
 import { citedOutputs, useTaskOutputs } from "./taskOutputs";
 
@@ -37,8 +39,11 @@ export function ReportDialog({
 }: ReportDialogProps) {
   const { t } = useTranslation();
   const task = useGetTask(projectId, taskId);
+  const project = useGetProject(projectId);
   const [summary, setSummary] = useState("");
   const [failureReason, setFailureReason] = useState("");
+  const [learnings, setLearnings] = useState("");
+  const [learningsError, setLearningsError] = useState<string>();
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [linksText, setLinksText] = useState("");
   const [linkError, setLinkError] = useState<string>();
@@ -46,6 +51,7 @@ export function ReportDialog({
   const [pullRequestError, setPullRequestError] = useState<string>();
   const failed = outcome === "failed";
   const executed = !failed && phase === "execute";
+  const showLearnings = executed && project.data?.settings.memory === true;
   const outputs = useTaskOutputs(projectId, taskId, !failed && phase === "execute");
   const cited = citedOutputs(outputs.data, checked);
   const selectedPlan = task.data?.selected_plan_revision_ids[0];
@@ -80,6 +86,12 @@ export function ReportDialog({
       return;
     }
     setPullRequestError(undefined);
+    const trimmedLearnings = learnings.trim();
+    setLearningsError(undefined);
+    if (showLearnings && charCount(trimmedLearnings) > LEARNINGS_MAX) {
+      setLearningsError(t("task.report.learningsTooLong", { max: LEARNINGS_MAX }));
+      return;
+    }
     onSubmit({
       outcome,
       summary: summary.trim(),
@@ -87,6 +99,7 @@ export function ReportDialog({
       document_revision_ids: failed ? [] : phase === "plan" ? [selectedPlan!] : cited.revisionIds,
       links,
       ...(pullRequest && { pull_request_url: pullRequest }),
+      ...(showLearnings && trimmedLearnings !== "" && { learnings: trimmedLearnings }),
     });
   };
 
@@ -158,6 +171,13 @@ export function ReportDialog({
                 />
               )}
             </FormField>
+          ) : null}
+          {showLearnings ? (
+            <LearningsField
+              value={learnings}
+              onChange={setLearnings}
+              error={learningsError ?? errors.learnings}
+            />
           ) : null}
           <FormField
             label={t("task.report.linksLabel")}

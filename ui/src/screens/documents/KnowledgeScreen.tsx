@@ -8,6 +8,7 @@ import { Segmented, type SegmentedOption } from "../../components/Segmented";
 import { ErrorState, LoadingState } from "../../components/states";
 import { useSearchParam } from "../../lib/useSearchParam";
 import { DocumentsSection } from "./DocumentsSection";
+import { ProjectMemory } from "./ProjectMemory";
 import { DOCUMENT_KINDS } from "./owner";
 
 type KindFilter = "all" | (typeof DOCUMENT_KINDS)[number];
@@ -44,6 +45,7 @@ export function KnowledgeScreen() {
         title={t("knowledge.screen.title")}
         description={t("knowledge.screen.description")}
       />
+      <ProjectMemory projectId={projectId!} memory={project.data.settings.memory} />
       <FilterBar>
         <Segmented
           label={t("knowledge.screen.kindFilter")}
@@ -58,6 +60,7 @@ export function KnowledgeScreen() {
         ownerKind="project"
         ownerId={projectId!}
         kind={kind === "all" ? undefined : kind}
+        hideKind="memory"
         heading={t("knowledge.screen.documents")}
       />
     </>
