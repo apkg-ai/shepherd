@@ -8,6 +8,7 @@ import {
   reviewSubmission,
   withdrawSubmission,
 } from "../../api/generated/reviews/reviews";
+import { getListEpicLearningsQueryKey } from "../../api/generated/sessions/sessions";
 import { getGetTaskQueryKey } from "../../api/generated/tasks/tasks";
 import type { Submission } from "../../api/generated/model/submission";
 import type { Task } from "../../api/generated/model/task";
@@ -61,6 +62,8 @@ export function ReviewActions({
     void invalidateList(queryClient, getListSubmissionReviewsQueryKey(projectId, submission.id));
     void invalidateList(queryClient, getListSubmissionsQueryKey(projectId));
     void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(projectId, task.id) });
+    // An accepted work submission adds its learnings to the epic's list.
+    void invalidateList(queryClient, getListEpicLearningsQueryKey(projectId, task.epic_id));
   };
 
   const describe = (failure: unknown) => {

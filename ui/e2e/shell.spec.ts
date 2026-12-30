@@ -82,6 +82,8 @@ test.describe("project shell", () => {
 
     await page.goto(`/#/projects/${projectId}/knowledge`);
     await expect(page.getByRole("heading", { name: "Knowledge" })).toBeVisible();
+    // The heading renders before the memory queries finish; wait for the diff.
+    await expect(page.getByText("Revision 1 → revision 2")).toBeVisible();
     let scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(320);
 

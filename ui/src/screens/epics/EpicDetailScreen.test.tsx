@@ -278,6 +278,48 @@ describe("EpicDetailScreen", () => {
     expect(within(codeCard).queryByText("Runs last")).not.toBeInTheDocument();
   });
 
+  it("badges a task whose runs-last type is archived", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      makeTask({
+        id: "t1",
+        project_id: "p1",
+        epic_id: "e1",
+        title: "Write the memory",
+        type_key: "memory",
+        status: "open",
+      }),
+    ];
+    const types = [
+      makeTaskType({ id: "tt1", key: "memory", label: "Memory", runs_last: true, archived: true }),
+      makeTaskType({ id: "tt2", key: "code", label: "Code" }),
+    ];
+    renderRoute("/projects/p1/epics/e1", {
+      handlers: [
+        taskListHandler(tasks),
+        // Like the API: archived types only come back when asked for.
+        http.get("*/api/v1/projects/:projectId/task-types", ({ request }) => {
+          const includeArchived =
+            new URL(request.url).searchParams.get("include_archived") === "true";
+          return HttpResponse.json(
+            makePage(includeArchived ? types : types.filter((type) => !type.archived)),
+          );
+        }),
+        epicGraphHandler(graphOf(tasks)),
+        ...baseHandlers,
+      ],
+    });
+
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
+
+    const card = await screen.findByRole("link", { name: /Write the memory/ });
+    expect(await within(card).findByText("Runs last")).toBeInTheDocument();
+  });
+
   it("shows the epic's learnings, linking each to its task's loaded title", async () => {
     const tasks = [
       makeTask({

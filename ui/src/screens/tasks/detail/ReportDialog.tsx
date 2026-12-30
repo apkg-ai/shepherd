@@ -51,7 +51,9 @@ export function ReportDialog({
   const [pullRequestError, setPullRequestError] = useState<string>();
   const failed = outcome === "failed";
   const executed = !failed && phase === "execute";
-  const showLearnings = executed && project.data?.settings.memory === true;
+  // A draft typed while memory was on is kept and sent even if memory turns off mid-report.
+  const showLearnings =
+    executed && (project.data?.settings.memory === true || learnings.trim() !== "");
   const outputs = useTaskOutputs(projectId, taskId, !failed && phase === "execute");
   const cited = citedOutputs(outputs.data, checked);
   const selectedPlan = task.data?.selected_plan_revision_ids[0];

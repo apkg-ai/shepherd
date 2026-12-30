@@ -27,7 +27,8 @@ export function ProjectMemoryChanges({
   const revisions = useListDocumentRevisionsInfinite(projectId, doc.id, undefined, {
     query: { ...cursorPaging, enabled: doc.revision >= 2 },
   });
-  const earlier = loadedItems(revisions.data).filter((revision) => revision.id !== latest.id);
+  // A newer revision written by another client meanwhile is not this page's base.
+  const earlier = loadedItems(revisions.data).filter((revision) => revision.number < latest.number);
   const [baseId, setBaseId] = useState<string | null>(null);
   const base = earlier.find((revision) => revision.id === baseId) ?? earlier[0];
 

@@ -20,7 +20,7 @@ import { STATUS_FILTERS } from "../../components/StatusFilter";
 import { EmptyState, ErrorState, LoadingState } from "../../components/states";
 import { DocumentsSection } from "../documents/DocumentsSection";
 import { Timeline } from "../history/Timeline";
-import { cursorPaging, loadedItems, useAllTaskTypes } from "../../lib/paging";
+import { cursorPaging, loadedItems, useAllTaskTypesIncludingArchived } from "../../lib/paging";
 import { isClosed } from "../../lib/status";
 import { useSearchParam } from "../../lib/useSearchParam";
 import { EpicLearnings } from "./EpicLearnings";
@@ -42,7 +42,7 @@ export function EpicDetailScreen() {
   const tasks = useListTasksInfinite(projectId!, { epic_id: epicId! }, { query: cursorPaging });
   // The graph includes archived tasks, which the default list omits.
   const graphQuery = useGetEpicGraph(projectId!, epicId!);
-  const taskTypes = useAllTaskTypes(projectId!);
+  const taskTypes = useAllTaskTypesIncludingArchived(projectId!);
   const runsLast = new Set(
     (taskTypes.data ?? []).filter((type) => type.runs_last).map((type) => type.key),
   );

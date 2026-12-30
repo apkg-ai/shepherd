@@ -147,6 +147,27 @@ describe("ProjectMemory", () => {
     expect(region.querySelector("ins")).toHaveTextContent("Warmup pitfall");
   });
 
+  it("compares only with revisions older than the latest shown", async () => {
+    // Another client wrote revision 3 after this page loaded revision 2 as latest.
+    const memory = memoryDocument(2, "r2");
+    const newer = makeDocumentRevision({
+      id: "r4",
+      document_id: "m1",
+      number: 4,
+      body: "Written after this page loaded.\n",
+    });
+    renderRoute("/projects/p1/knowledge", {
+      handlers: knowledgeHandlers({ memory, revisions: [r1, r2, r3, newer] }),
+    });
+
+    const region = await memoryRegion();
+    expect(await within(region).findByText("Revision 1 → revision 2")).toBeInTheDocument();
+    const select = within(region).getByLabelText("Compare the latest revision with");
+    expect(within(select).getByRole("option", { name: /Revision 1/ })).toBeInTheDocument();
+    expect(within(select).queryByRole("option", { name: /Revision 3/ })).toBeNull();
+    expect(within(select).queryByRole("option", { name: /Revision 4/ })).toBeNull();
+  });
+
   it("does not repeat the memory document in the documents list", async () => {
     const memory = memoryDocument(1, "r1");
     const brief = makeDocument({

@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { http, HttpResponse } from "msw";
 import { getGetProjectQueryKey } from "../../../api/generated/projects/projects";
+import type { Project } from "../../../api/generated/model/project";
 import type { ProjectSettings } from "../../../api/generated/model/projectSettings";
 import type { ReportInput } from "../../../api/generated/model/reportInput";
 import { documentListHandler, problemResponse, projectHandler, server } from "../../../test/msw";
@@ -386,6 +387,32 @@ describe("ReportDialog", () => {
       document_revision_ids: ["fr2"],
       links: [],
     });
+  });
+
+  it("keeps a typed draft when memory is turned off mid-report", async () => {
+    const user = userEvent.setup();
+    server.use(documentListHandler([finding]));
+    const { dialog, onSubmit, client } = renderDialog({});
+
+    await user.type(within(dialog).getByLabelText("Summary"), "Implemented");
+    await user.click(await within(dialog).findByRole("checkbox", { name: /Benchmarks/ }));
+    const learnings = await within(dialog).findByLabelText("Learnings (optional)");
+    await user.type(learnings, "Keep retries idempotent.");
+
+    // Memory is turned off while the owner is typing.
+    const cached = client.getQueryData<Project>(getGetProjectQueryKey("p1"))!;
+    act(() =>
+      client.setQueryData(getGetProjectQueryKey("p1"), {
+        ...cached,
+        settings: { ...cached.settings, memory: false },
+      }),
+    );
+
+    expect(within(dialog).getByLabelText("Learnings (optional)")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Submit report" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ learnings: "Keep retries idempotent." }),
+    );
   });
 
   it("shows the server's learnings error on the field", async () => {

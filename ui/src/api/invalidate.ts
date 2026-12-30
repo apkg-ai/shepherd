@@ -64,6 +64,8 @@ const RULES: Record<EventType, (event: Event) => Target[]> = {
       at("epics"),
       at("epics", epic),
       at("epics", epic, "graph"),
+      // An accepted work submission adds its learnings to the epic's list.
+      at("epics", epic, "learnings"),
       graphContaining(epic),
       at("work"),
       at("submissions"),
