@@ -9,6 +9,7 @@ import {
   plan,
   projectPath as P,
   rev,
+  revise,
   task,
   type Json,
 } from "./api.ts";
@@ -35,6 +36,16 @@ async function main() {
     "brief",
     "Payments platform brief",
     "# Payments platform\n\nWe accept card payments in the EU and the US by Q2 2027.\n\n## Principles\n\n- PCI scope stays inside the vault service.\n- Every money movement is idempotent.\n- p99 checkout under 400 ms.\n",
+  );
+  // Revision 1 of the project memory: the vault decision alone, before any epic ran.
+  const memory = await doc(
+    p,
+    undefined,
+    "project",
+    p,
+    "memory",
+    "Project memory",
+    "## Decisions\n\n- Card numbers never leave the vault service; other services hold tokens only.\n",
   );
   await doc(
     p,
@@ -78,7 +89,7 @@ async function main() {
   const t1 = await task(p, e1.id, "Design the token vault schema", "Tables, indexes and the key hierarchy for the vault.");
   await plan(p, t1.id, planner, "Vault schema plan", planBody("Define the vault tables and the envelope key hierarchy."));
   const t2 = await task(p, e1.id, "Implement the tokenization endpoint", "POST /tokens: validate, store, return a token.", { planning_required: false });
-  await execute(p, t2.id, executor, "Implemented POST /tokens with Luhn validation and idempotency keys.", "## What changed\n\n- New endpoint `POST /tokens`.\n- 42 new tests.\n\n## Follow-ups\n\n- Rate limiting per merchant.\n", { pull_request_url: "https://github.com/example/payments/pull/481", client: "vibe", client_session_id: crypto.randomUUID() });
+  await execute(p, t2.id, executor, "Implemented POST /tokens with Luhn validation and idempotency keys.", "## What changed\n\n- New endpoint `POST /tokens`.\n- 42 new tests.\n\n## Follow-ups\n\n- Rate limiting per merchant.\n", { pull_request_url: "https://github.com/example/payments/pull/481", client: "vibe", client_session_id: crypto.randomUUID(), learnings: "Luhn validation rejects the usual test card numbers, so fixtures need a generator; keep the idempotency key on every retry." });
   const t3 = await task(p, e1.id, "Rotate encryption keys", "Quarterly rotation of the vault's data keys without downtime.", { planning_required: false });
   await api("POST", `${P(p)}/dependencies`, { level: "task", dependent_id: t3.id, prerequisite_id: t2.id });
   await task(p, e1.id, "Load test the vault at 2,000 RPS", "Proposed after the latency spike in staging.", {}, planner);
@@ -89,8 +100,8 @@ async function main() {
   const t7 = await task(p, e3.id, "Partial refunds", "Refund any amount up to the captured total.", fast);
   const t8 = await task(p, e3.id, "Refund webhooks", "Emit refund.succeeded and refund.failed.", { planning_required: false, work_review: "agent" });
   const t9 = await task(p, e3.id, "Refund reporting export", "CSV export of refunds per month.", fast);
-  await execute(p, t7.id, executor, "Partial refunds shipped behind the refunds flag.", "Refunds are capped at the captured amount; tests cover currency rounding.");
-  await execute(p, t8.id, executor, "Webhooks emitted with retries and signatures.", "Webhook payloads are signed with the merchant secret.");
+  await execute(p, t7.id, executor, "Partial refunds shipped behind the refunds flag.", "Refunds are capped at the captured amount; tests cover currency rounding.", { learnings: "Refund amounts round half-up per currency; test zero-decimal currencies like JPY explicitly." });
+  await execute(p, t8.id, executor, "Webhooks emitted with retries and signatures.", "Webhook payloads are signed with the merchant secret.", { learnings: "Verify webhook signatures before trusting a payload, and retry with backoff: the first deliverable attempt fails often in staging." });
   await agentReview(p, t8.id, reviewer, "approve", "Signatures and retries verified independently.");
   await api("POST", `${P(p)}/tasks/${t9.id}/cancel`, { reason: "Finance uses the warehouse instead." }, { ifMatch: await rev(p, t9.id) });
   const t10 = await task(p, e4.id, "Warm the price cache on deploy", "Preload the 10,000 hottest SKUs.", fast);
@@ -109,7 +120,7 @@ async function main() {
     evidence.push({ title, t: await task(p, e6.id, title, "Evidence for the assessor.", fast) });
   }
   for (const { title, t } of evidence) {
-    await execute(p, t.id, executor, `${title}: done.`, "Evidence stored in the compliance drive.");
+    await execute(p, t.id, executor, `${title}: done.`, "Evidence stored in the compliance drive.", { learnings: `${title}: name evidence files after the SAQ D requirement; the assessor prefers screenshots over raw logs.` });
   }
   // e6 ends with its memory task done, so the demo shows a project memory.
   const memoryTask = (await api("GET", `${P(p)}/tasks?epic_id=${e6.id}&type_key=memory`))!.items[0] as Json;
@@ -119,13 +130,10 @@ async function main() {
     { phase: "execute" },
     { token: executor, ifMatch: await rev(p, memoryTask.id) },
   ))!;
-  const memory = await doc(
+  const memoryRevision = await revise(
     p,
     executor,
-    "project",
-    p,
-    "memory",
-    "Project memory",
+    memory.id,
     "## Decisions\n\n- Card numbers never leave the vault service; other services hold tokens only.\n\n## Conventions\n\n- Every money movement is idempotent, keyed by the merchant request.\n\n## Pitfalls\n\n- A cache warmup longer than the deploy budget fails the deploy; keep it under 5 minutes.\n",
   );
   const handoff = await doc(
@@ -135,7 +143,7 @@ async function main() {
     memoryTask.id,
     "handoff",
     "Memory handoff",
-    `Condensed the epic's accepted learnings into the project memory revision ${memory.latest_revision_id}: the vault decision, the idempotency convention and the warmup pitfall.`,
+    `Condensed the epic's accepted learnings into the project memory revision ${memoryRevision.id}: the vault decision, the idempotency convention and the warmup pitfall.`,
   );
   await api(
     "POST",

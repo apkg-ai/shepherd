@@ -158,11 +158,13 @@ export function DocumentForm({
                   disabled={kindFixed || locked}
                   onChange={(event) => edit(setKind)(event.target.value as DocumentKind)}
                 >
-                  {DOCUMENT_KINDS.map((value) => (
-                    <option key={value} value={value}>
-                      {t(`document.kind.${value}`)}
-                    </option>
-                  ))}
+                  {(DOCUMENT_KINDS.includes(kind) ? DOCUMENT_KINDS : [...DOCUMENT_KINDS, kind]).map(
+                    (value) => (
+                      <option key={value} value={value}>
+                        {t(`document.kind.${value}`)}
+                      </option>
+                    ),
+                  )}
                 </select>
               )}
             </FormField>

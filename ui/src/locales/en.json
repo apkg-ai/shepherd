@@ -176,6 +176,13 @@
       "newTitle": "New epic",
       "titleLabel": "Title",
       "updateSubmit": "Save changes"
+    },
+    "learnings": {
+      "title": "Epic learnings",
+      "meta": "{{actor}} · {{date}}",
+      "taskFallback": "Open task",
+      "empty": "No accepted learnings yet. They appear here once work that reported learnings is accepted.",
+      "memoryOff": "Memory is off for this project, so tasks do not receive these learnings."
     }
   },
   "goal": {
@@ -390,6 +397,9 @@
       "linksLabel": "Links",
       "pullRequestLabel": "Pull request",
       "pullRequestHint": "Required when the task type requires a pull request.",
+      "learningsLabel": "Learnings (optional)",
+      "learningsHint": "What the next task should know: what worked, what to avoid, conventions found. {{count}} of {{max}} characters",
+      "learningsTooLong": "Learnings can be at most {{max}} characters.",
       "alreadyRecorded": "An earlier attempt of this report was already recorded and ended the claim. Your later changes were not sent. Close this dialog to see the result."
     },
     "plan": {
@@ -417,7 +427,11 @@
       "cited_one": "{{count}} cited document revision",
       "cited_other": "{{count}} cited document revisions",
       "revision": "{{title}}, revision {{number}}",
-      "revisionUnavailable": "This revision could not be loaded."
+      "revisionUnavailable": "This revision could not be loaded.",
+      "learnings": "Learnings"
+    },
+    "type": {
+      "runsLast": "Runs last"
     }
   },
   "project": {
@@ -602,6 +616,16 @@
       "kindFilter": "Kind",
       "allKinds": "All kinds",
       "documents": "Project documents"
+    },
+    "memory": {
+      "title": "Project memory",
+      "off": "Memory is off for this project: tasks do not receive the project memory, and new epics get no memory task.",
+      "empty": "No project memory yet. Each epic's memory task writes it from the epic's accepted learnings.",
+      "create": "Write the project memory",
+      "changes": "Changes",
+      "noChanges": "Only one revision so far: nothing to compare.",
+      "compareLabel": "Compare the latest revision with",
+      "range": "Revision {{from}} → revision {{to}}"
     }
   },
   "review": {
@@ -743,6 +767,8 @@
       "title": "Details and defaults",
       "newOnly": "Defaults apply to epics and tasks created from now on. Existing ones keep their own settings.",
       "proposalGate": "New epics and tasks start as proposals",
+      "memory": "Project memory",
+      "memoryHint": "Tasks receive their epic's accepted learnings and the project memory, and each new epic gets a memory task that runs last.",
       "save": "Save changes",
       "saved": "Changes saved.",
       "on": "On",
@@ -754,7 +780,7 @@
     },
     "types": {
       "title": "Task types",
-      "description": "Every task has a type. Archiving a type is permanent: new tasks can no longer use it, and existing tasks keep it.",
+      "description": "Every task has a type. Archiving a type is permanent: new tasks can no longer use it, and existing tasks keep it. A type that runs last waits until its epic's other tasks are done.",
       "builtin": "Built-in",
       "rename": "Rename",
       "renameLabel": "Rename {{label}} ({{key}})",
@@ -771,7 +797,9 @@
       "create": "Add type",
       "keyFormat": "Start with a lowercase letter, then use lowercase letters, digits or underscores (40 at most).",
       "labelLength": "Enter a label of 1 to 100 characters.",
-      "pullRequestLabel": "Requires a pull request"
+      "pullRequestLabel": "Requires a pull request",
+      "runsLastLabel": "Runs last",
+      "runsLast": "Runs last"
     },
     "export": {
       "title": "Export",

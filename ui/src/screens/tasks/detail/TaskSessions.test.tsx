@@ -178,4 +178,29 @@ describe("TaskSessions", () => {
     ).toBeInTheDocument();
     expect(within(second!).queryByText(/Client session:/)).toBeNull();
   });
+
+  it("renders a session's learnings as Markdown", async () => {
+    const withLearnings = makeSession({
+      task_id: "t1",
+      actor_id: "a1",
+      phase: "execute",
+      summary: "Shipped it",
+      learnings: "Keep **retries** idempotent.",
+    });
+    setup([withLearnings]);
+
+    const region = await screen.findByRole("region", { name: "Sessions" });
+    const item = (await within(region).findAllByRole("listitem"))[0]!;
+    expect(await within(item).findByText("Learnings")).toBeInTheDocument();
+    expect(within(item).getByText("retries").tagName).toBe("STRONG");
+  });
+
+  it("renders no learnings block for a session that reported none", async () => {
+    setup([planned]);
+
+    const region = await screen.findByRole("region", { name: "Sessions" });
+    const item = (await within(region).findAllByRole("listitem"))[0]!;
+    await within(item).findByText("Planned the work");
+    expect(within(item).queryByText("Learnings")).not.toBeInTheDocument();
+  });
 });

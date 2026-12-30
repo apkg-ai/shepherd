@@ -110,6 +110,11 @@ export function ProjectDefaultsForm({ project }: { project: Project }) {
       local: review(draft.settings.work_review),
       remote: review(remote.settings.work_review),
     },
+    {
+      label: t("settings.defaults.memory"),
+      local: onOff(draft.settings.memory),
+      remote: onOff(remote.settings.memory),
+    },
   ];
   const leaveDialog = (
     <ConfirmDialog
@@ -192,6 +197,12 @@ export function ProjectDefaultsForm({ project }: { project: Project }) {
                 onChange={(policy) => editSetting("work_review", policy)}
               />
             </div>
+            <CheckboxField
+              label={t("settings.defaults.memory")}
+              hint={t("settings.defaults.memoryHint")}
+              checked={draft.settings.memory}
+              onChange={(checked) => editSetting("memory", checked)}
+            />
           </fieldset>
           {errors._form ? (
             <p role="alert" className={styles.error}>

@@ -1,12 +1,13 @@
 import { http, HttpResponse } from "msw";
 import { focusManager } from "@tanstack/react-query";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
   agentListHandler,
   documentHandler,
   documentListHandler,
+  epicHandler,
   problemResponse,
   projectHandler,
   revisionHandlers,
@@ -18,6 +19,7 @@ import { FakeEventSource } from "../../test/fakeEventSource";
 import {
   makeDocument,
   makeDocumentRevision,
+  makeEpic,
   makeEvent,
   makeProject,
   makeTask,
@@ -116,6 +118,53 @@ describe("DocumentEditorScreen — create", () => {
     await user.selectOptions(kind, "decision");
     expect(kind).toHaveValue("decision");
     expect(screen.getByText("For Knowledge")).toBeInTheDocument();
+  });
+
+  it("creates the project memory when the link fixes kind=memory on the project", async () => {
+    const user = userEvent.setup();
+    const created = makeDocument({
+      id: "m9",
+      project_id: "p1",
+      owner_kind: "project",
+      owner_id: "p1",
+      kind: "memory",
+      title: "Project memory",
+    });
+    const post = capture(createPath, () => HttpResponse.json(created, { status: 201 }));
+    const { router } = renderRoute(
+      "/projects/p1/documents/new?owner_kind=project&owner_id=p1&kind=memory",
+      { handlers: [...baseHandlers, post.handler, documentHandler(created)] },
+    );
+
+    expect(await screen.findByRole("heading", { name: "New document" })).toBeInTheDocument();
+    const kind = screen.getByRole("combobox", { name: "Kind" });
+    expect(kind).toHaveValue("memory");
+    expect(kind).toBeDisabled();
+    expect(within(kind).getByRole("option", { name: "Memory" })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Title"), "Project memory");
+    await user.type(screen.getByLabelText("Body"), "## Decisions");
+    await user.click(screen.getByRole("button", { name: "Create document" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p1/documents/m9"));
+    expect(post.calls[0]!.body).toEqual({
+      owner_kind: "project",
+      owner_id: "p1",
+      kind: "memory",
+      title: "Project memory",
+      body: "## Decisions",
+      links: [],
+    });
+  });
+
+  it("falls back to note when kind=memory targets a non-project owner", async () => {
+    renderRoute("/projects/p1/documents/new?owner_kind=epic&owner_id=e1&kind=memory", {
+      handlers: [...baseHandlers, epicHandler(makeEpic({ id: "e1", project_id: "p1" }))],
+    });
+
+    const kind = await screen.findByRole("combobox", { name: "Kind" });
+    expect(kind).toHaveValue("note");
+    expect(kind).toBeEnabled();
   });
 
   it("inline errors stop an invalid draft before it is sent", async () => {

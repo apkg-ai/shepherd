@@ -28,7 +28,10 @@ import {
   getListSubmissionReviewsQueryKey,
   getListSubmissionsInfiniteQueryKey,
 } from "./generated/reviews/reviews";
-import { getListTaskSessionsQueryKey } from "./generated/sessions/sessions";
+import {
+  getListEpicLearningsInfiniteQueryKey,
+  getListTaskSessionsQueryKey,
+} from "./generated/sessions/sessions";
 import { getListTaskTypesQueryKey } from "./generated/task-types/task-types";
 import { getGetTaskQueryKey, getListTasksQueryKey } from "./generated/tasks/tasks";
 import { getGetTaskContextQueryKey, getListWorkQueryKey } from "./generated/work/work";
@@ -62,6 +65,8 @@ const CACHE: Record<string, { key: QueryKey; data?: unknown }> = {
   epic: { key: getGetEpicQueryKey(P, epic) },
   epicGraph: { key: getGetEpicGraphQueryKey(P, epic), data: graphOf(task, sibling) },
   otherEpicGraph: { key: getGetEpicGraphQueryKey(P, otherEpic), data: graphOf(otherEpicTask) },
+  epicLearnings: { key: getListEpicLearningsInfiniteQueryKey(P, epic) },
+  otherEpicLearnings: { key: getListEpicLearningsInfiniteQueryKey(P, otherEpic) },
   tasks: { key: getListTasksQueryKey(P, { epic_id: epic }) },
   task: { key: getGetTaskQueryKey(P, task) },
   sibling: { key: getGetTaskQueryKey(P, sibling) },
@@ -152,6 +157,7 @@ describe("invalidateForEvents", () => {
         "context",
         "epic",
         "epicGraph",
+        "epicLearnings",
         "epics",
         "goalGraph",
         "history",
@@ -163,6 +169,13 @@ describe("invalidateForEvents", () => {
         "work",
       ].sort(),
     );
+  });
+
+  it("a task change refreshes its epic's learnings and leaves another epic's alone", async () => {
+    const changed = event({ type: "task.changed", resource_id: task, affected_ids: [epic] });
+    const invalidated = await invalidatedBy(changed);
+    expect(invalidated).toContain("epicLearnings");
+    expect(invalidated).not.toContain("otherEpicLearnings");
   });
 
   it("task dependency change refreshes the active epic graph and eligibility", async () => {

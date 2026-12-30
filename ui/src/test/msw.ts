@@ -30,6 +30,9 @@ export const server = setupServer(
   http.get("/api/v1/projects/:projectId/documents", () => HttpResponse.json(makePage([]))),
   http.get("/api/v1/projects/:projectId/submissions", () => HttpResponse.json(makePage([]))),
   http.get("/api/v1/projects/:projectId/claims", () => HttpResponse.json(makePage([]))),
+  http.get("/api/v1/projects/:projectId/epics/:epicId/learnings", () =>
+    HttpResponse.json(makePage([])),
+  ),
   http.get("/api/v1/agents", () => HttpResponse.json(makePage([]))),
 );
 

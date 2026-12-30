@@ -1,4 +1,4 @@
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import {
   goalHandler,
   epicHandler,
   taskListHandler,
+  taskTypeListHandler,
   epicGraphHandler,
   pagedListHandler,
   documentListHandler,
@@ -19,6 +20,9 @@ import {
   makeGoal,
   makeEpic,
   makeTask,
+  makeTaskType,
+  makeLearning,
+  makePage,
   makeGraph,
   makeGraphNode,
   makeDocument,
@@ -224,6 +228,148 @@ describe("EpicDetailScreen", () => {
 
     expect(await screen.findByText("Implement targeting")).toBeInTheDocument();
     expect(screen.getByText("Add damage model")).toBeInTheDocument();
+  });
+
+  it("marks a runs-last task on its card and leaves other types unmarked", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      makeTask({
+        id: "t1",
+        project_id: "p1",
+        epic_id: "e1",
+        title: "Write the memory",
+        type_key: "memory",
+        status: "open",
+      }),
+      makeTask({
+        id: "t2",
+        project_id: "p1",
+        epic_id: "e1",
+        title: "Normal work",
+        type_key: "code",
+        status: "open",
+      }),
+    ];
+
+    renderRoute("/projects/p1/epics/e1", {
+      handlers: [
+        sessionHandler(),
+        projectHandler(project),
+        goalHandler(goal),
+        epicHandler(epic),
+        taskListHandler(tasks),
+        taskTypeListHandler([
+          makeTaskType({ id: "tt1", key: "memory", label: "Memory", runs_last: true }),
+          makeTaskType({ id: "tt2", key: "code", label: "Code" }),
+        ]),
+        epicGraphHandler(graphOf(tasks)),
+      ],
+    });
+
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
+
+    const memoryCard = await screen.findByRole("link", { name: /Write the memory/ });
+    expect(await within(memoryCard).findByText("Runs last")).toBeInTheDocument();
+    const codeCard = screen.getByRole("link", { name: /Normal work/ });
+    expect(within(codeCard).queryByText("Runs last")).not.toBeInTheDocument();
+  });
+
+  it("badges a task whose runs-last type is archived", async () => {
+    const user = userEvent.setup();
+    const tasks = [
+      makeTask({
+        id: "t1",
+        project_id: "p1",
+        epic_id: "e1",
+        title: "Write the memory",
+        type_key: "memory",
+        status: "open",
+      }),
+    ];
+    const types = [
+      makeTaskType({ id: "tt1", key: "memory", label: "Memory", runs_last: true, archived: true }),
+      makeTaskType({ id: "tt2", key: "code", label: "Code" }),
+    ];
+    renderRoute("/projects/p1/epics/e1", {
+      handlers: [
+        taskListHandler(tasks),
+        // Like the API: archived types only come back when asked for.
+        http.get("*/api/v1/projects/:projectId/task-types", ({ request }) => {
+          const includeArchived =
+            new URL(request.url).searchParams.get("include_archived") === "true";
+          return HttpResponse.json(
+            makePage(includeArchived ? types : types.filter((type) => !type.archived)),
+          );
+        }),
+        epicGraphHandler(graphOf(tasks)),
+        ...baseHandlers,
+      ],
+    });
+
+    await user.click(
+      within(await screen.findByRole("group", { name: "View" })).getByRole("button", {
+        name: "Cards",
+      }),
+    );
+
+    const card = await screen.findByRole("link", { name: /Write the memory/ });
+    expect(await within(card).findByText("Runs last")).toBeInTheDocument();
+  });
+
+  it("shows the epic's learnings, linking each to its task's loaded title", async () => {
+    const tasks = [
+      makeTask({
+        id: "t1",
+        project_id: "p1",
+        epic_id: "e1",
+        title: "Implement targeting",
+        status: "open",
+      }),
+    ];
+    renderRoute("/projects/p1/epics/e1", {
+      handlers: [
+        taskListHandler(tasks),
+        http.get("*/api/v1/projects/:projectId/epics/:epicId/learnings", () =>
+          HttpResponse.json(
+            makePage([
+              makeLearning({ session_id: "s1", task_id: "t1", body: "Keep retries idempotent." }),
+            ]),
+          ),
+        ),
+        ...baseHandlers,
+      ],
+    });
+
+    const region = await screen.findByRole("region", { name: "Epic learnings" });
+    expect(await within(region).findByText("Keep retries idempotent.")).toBeInTheDocument();
+    expect(within(region).getByRole("link", { name: "Implement targeting" })).toHaveAttribute(
+      "href",
+      "/projects/p1/tasks/t1",
+    );
+  });
+
+  it("notes on the epic page when memory is off", async () => {
+    renderRoute("/projects/p1/epics/e1", {
+      handlers: [
+        projectHandler(
+          makeProject({
+            id: "p1",
+            name: "Space Game",
+            settings: { ...project.settings, memory: false },
+          }),
+        ),
+        ...baseHandlers,
+      ],
+    });
+
+    const region = await screen.findByRole("region", { name: "Epic learnings" });
+    expect(
+      await within(region).findByText(/Memory is off for this project, so tasks do not receive/),
+    ).toBeInTheDocument();
   });
 
   it("shows error when epic fails to load", async () => {

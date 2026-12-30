@@ -60,6 +60,15 @@ export const useAllTaskTypes = (projectId: string, enabled = true) =>
     enabled,
   );
 
+/** Archived types still schedule runs-last tasks, so badge lookups need them too. */
+export const useAllTaskTypesIncludingArchived = (projectId: string, enabled = true) =>
+  useAllPages(
+    getListTaskTypesQueryKey(projectId, { include_archived: true }),
+    (cursor, signal) =>
+      listTaskTypes(projectId, { cursor, limit: MAX_PAGE, include_archived: true }, { signal }),
+    enabled,
+  );
+
 export const useAllAgents = () =>
   useAllPages(getListAgentsQueryKey(), (cursor, signal) =>
     listAgents({ cursor, limit: MAX_PAGE }, { signal }),

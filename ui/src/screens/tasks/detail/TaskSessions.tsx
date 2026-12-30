@@ -5,6 +5,7 @@ import { useGetDocument, useGetDocumentRevision } from "../../../api/generated/d
 import type { Session } from "../../../api/generated/model/session";
 import { useListTaskSessionsInfinite } from "../../../api/generated/sessions/sessions";
 import { ExternalLinks } from "../../../components/ExternalLinks";
+import { LearningsBlock } from "../../../components/LearningsBlock";
 import { LoadMore } from "../../../components/LoadMore";
 import { PullRequestLink } from "../../../components/PullRequestLink";
 import { ErrorState, LoadingState } from "../../../components/states";
@@ -85,6 +86,7 @@ function SessionItem({ projectId, session }: { projectId: string; session: Sessi
         <PullRequestLink url={session.pull_request_url} className={styles.summary} />
       ) : null}
       {session.summary ? <p className={styles.summary}>{session.summary}</p> : null}
+      <LearningsBlock body={session.learnings} />
       {session.failure_reason ? (
         <p className={styles.failure}>
           {t("task.sessions.failureReason", { reason: session.failure_reason })}

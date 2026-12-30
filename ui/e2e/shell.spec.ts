@@ -1,7 +1,7 @@
 import { expect, test } from "./helpers/coverage";
 import { login } from "./helpers/auth";
 import { post } from "./helpers/api";
-import { agentSubmitsWork, createAgent, seedTask } from "./helpers/seed";
+import { agentSubmitsWork, createAgent, seedMemory, seedTask } from "./helpers/seed";
 
 test.describe("app shell", () => {
   test("home renders the project list after login", async ({ page }) => {
@@ -75,11 +75,15 @@ test.describe("project shell", () => {
     });
     const agent = await createAgent("shell narrow producer");
     await agentSubmitsWork(projectId, task.id, agent.token);
+    // The 320 px check covers the existing-memory state with its diff.
+    await seedMemory(projectId);
     await page.setViewportSize({ width: 320, height: 800 });
     await login(page);
 
     await page.goto(`/#/projects/${projectId}/knowledge`);
     await expect(page.getByRole("heading", { name: "Knowledge" })).toBeVisible();
+    // The heading renders before the memory queries finish; wait for the diff.
+    await expect(page.getByText("Revision 1 → revision 2")).toBeVisible();
     let scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(320);
 

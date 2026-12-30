@@ -76,6 +76,8 @@ async function lookupIds(): Promise<DemoIds> {
   const epics = items(await get(`${P(p)}/epics?limit=200&include_archived=true`));
   const epic = epics.find((e) => e.title === "Card tokenization");
   if (!epic) throw missing('no epic titled "Card tokenization"');
+  const learningsEpic = epics.find((e) => e.title === "Refunds");
+  if (!learningsEpic) throw missing('no epic titled "Refunds"');
   const proposedEpic = epics.find((e) => e.title === "Edge caching for static assets");
   if (!proposedEpic) throw missing('no epic titled "Edge caching for static assets"');
 
@@ -97,6 +99,7 @@ async function lookupIds(): Promise<DemoIds> {
     project: p,
     goal: goal.id as string,
     epic: epic.id as string,
+    learningsEpic: learningsEpic.id as string,
     proposedEpic: proposedEpic.id as string,
     brief: brief.id as string,
     tasks,

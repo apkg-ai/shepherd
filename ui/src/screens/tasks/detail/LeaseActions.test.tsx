@@ -6,8 +6,8 @@ import { MemoryRouter } from "react-router";
 import { http, HttpResponse } from "msw";
 import { TaskActions } from "./TaskActions";
 import { LeaseProvider } from "../../../components/LeaseProvider";
-import { problemResponse, server } from "../../../test/msw";
-import { makeDocument, makeDocumentRevision, makeTask } from "../../../test/fixtures";
+import { problemResponse, projectHandler, server } from "../../../test/msw";
+import { makeDocument, makeDocumentRevision, makeProject, makeTask } from "../../../test/fixtures";
 import { createQueryClient } from "../../../lib/queryClient";
 import "../../../i18n";
 
@@ -62,6 +62,7 @@ async function claim(user: ReturnType<typeof userEvent.setup>) {
     });
   };
   server.use(
+    projectHandler(makeProject({ id: "p1" })),
     http.get("/api/v1/projects/p1/tasks/t1", () =>
       HttpResponse.json(makeTask({ id: "t1", selected_plan_revision_ids: ["pr1"] })),
     ),

@@ -216,6 +216,52 @@ describe("TaskTypeRegistry", () => {
     });
   });
 
+  it("patches the runs-last flag from the row toggle", async () => {
+    const user = userEvent.setup();
+    const registry = typeRegistry([feature]);
+    const types = await renderTypes(registry);
+
+    const row = (await within(types).findAllByRole("listitem"))[0]!;
+    await user.click(within(row).getByLabelText("Runs last"));
+
+    await waitFor(() => expect(registry.writes).toHaveLength(1));
+    expect(registry.writes[0]).toMatchObject({ ifMatch: '"2"', body: { runs_last: true } });
+  });
+
+  it("sends the runs-last flag when checked at creation", async () => {
+    const user = userEvent.setup();
+    const registry = typeRegistry([feature]);
+    const types = await renderTypes(registry);
+    const form = within(types).getByRole("form", { name: "New task type" });
+
+    await user.type(within(form).getByLabelText("Key"), "memory");
+    await user.type(within(form).getByLabelText("Label"), "Memory");
+    await user.click(within(form).getByLabelText("Runs last"));
+    await user.click(within(form).getByRole("button", { name: "Add type" }));
+
+    await within(types).findByText("Memory");
+    expect(registry.writes[0]).toMatchObject({
+      body: { key: "memory", label: "Memory", runs_last: true },
+    });
+  });
+
+  it("shows the runs-last badge on a type that cannot be edited", async () => {
+    const archived = makeTaskType({
+      id: "tt3",
+      key: "memory",
+      label: "Memory",
+      archived: true,
+      runs_last: true,
+    });
+    const registry = typeRegistry([feature, archived]);
+    const types = await renderTypes(registry);
+
+    const rows = await within(types).findAllByRole("listitem");
+    // The badge is a span; the editable row's checkbox label is a <label> with the same text.
+    expect(within(rows[1]!).getByText("Runs last", { selector: "span" })).toBeInTheDocument();
+    expect(within(rows[0]!).queryByText("Runs last", { selector: "span" })).toBeNull();
+  });
+
   it("locks rename and archive while the flag change is saving", async () => {
     const user = userEvent.setup();
     let finish!: () => void;

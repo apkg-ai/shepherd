@@ -202,6 +202,27 @@ describe("SubmissionDetailScreen", () => {
     expect(html.indexOf("git.example/pr/42")).toBeLessThan(html.indexOf("example.com/ci/1"));
   });
 
+  it("renders the report's learnings as Markdown", async () => {
+    renderRoute("/projects/p1/submissions/s1", {
+      handlers: [
+        taskSessionListHandler([{ ...session, learnings: "Keep **retries** idempotent." }]),
+        ...handlers(),
+      ],
+    });
+
+    const report = await screen.findByRole("region", { name: "Report" });
+    expect(await within(report).findByText("Learnings")).toBeInTheDocument();
+    expect(within(report).getByText("retries").tagName).toBe("STRONG");
+  });
+
+  it("renders no learnings block when the session reported none", async () => {
+    renderRoute("/projects/p1/submissions/s1", { handlers: handlers() });
+
+    const report = await screen.findByRole("region", { name: "Report" });
+    await within(report).findByText("Planned the parser in two steps.");
+    expect(within(report).queryByText("Learnings")).not.toBeInTheDocument();
+  });
+
   it("approves with an optional note and becomes read-only", async () => {
     const user = userEvent.setup();
     let current = pending;

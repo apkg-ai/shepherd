@@ -1,10 +1,9 @@
 import { http, HttpResponse } from "msw";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
   documentListHandler,
-  pagedListHandler,
   problemResponse,
   projectHandler,
   sessionHandler,
@@ -101,6 +100,8 @@ describe("KnowledgeScreen", () => {
       handlers: [
         http.get("*/api/v1/projects/:projectId/documents", ({ request }) => {
           const params = new URL(request.url).searchParams;
+          // The memory panel's own query is not the DocumentsSection request.
+          if (params.get("kind") === "memory") return HttpResponse.json(makePage([]));
           kinds.push(params.get("kind"));
           const matches = [brief, decision, taskNote].filter(
             (document) =>
@@ -143,7 +144,18 @@ describe("KnowledgeScreen", () => {
       makeDocument({ id: `k${i}`, owner_kind: "project", owner_id: "p1", title: `Doc ${i}` }),
     );
     renderRoute("/projects/p1/knowledge", {
-      handlers: [pagedListHandler("*/api/v1/projects/:projectId/documents", many, 2), ...handlers],
+      handlers: [
+        http.get("*/api/v1/projects/:projectId/documents", ({ request }) => {
+          const params = new URL(request.url).searchParams;
+          if (params.get("kind") === "memory") return HttpResponse.json(makePage([]));
+          const start = Number(params.get("cursor") ?? 0);
+          const end = start + Math.min(Number(params.get("limit") ?? 50), 2);
+          return HttpResponse.json(
+            makePage(many.slice(start, end), end < many.length ? String(end) : undefined),
+          );
+        }),
+        ...handlers,
+      ],
     });
 
     expect(await screen.findByRole("link", { name: /Doc 1/ })).toBeInTheDocument();
@@ -160,7 +172,9 @@ describe("KnowledgeScreen", () => {
     renderRoute("/projects/p1/knowledge", {
       handlers: [
         http.get("*/api/v1/projects/:projectId/documents", ({ request }) => {
-          if (!new URL(request.url).searchParams.get("cursor")) {
+          const params = new URL(request.url).searchParams;
+          if (params.get("kind") === "memory") return HttpResponse.json(makePage([]));
+          if (!params.get("cursor")) {
             return HttpResponse.json(makePage([doc(0), doc(1)], "2"));
           }
           return ++laterReads === 1
@@ -191,7 +205,8 @@ describe("KnowledgeScreen", () => {
       ],
     });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Storage unavailable");
+    const section = await screen.findByRole("region", { name: "Project documents" });
+    expect(await within(section).findByRole("alert")).toHaveTextContent("Storage unavailable");
   });
 
   it("reports a project that fails to load", async () => {

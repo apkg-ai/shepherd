@@ -4,6 +4,7 @@ export interface DemoIds {
   project: string;
   goal: string;
   epic: string;
+  learningsEpic: string;
   proposedEpic: string;
   brief: string;
   tasks: Record<string, string>;
@@ -98,5 +99,6 @@ export function routes(ids: DemoIds): Route[] {
     { name: "46-settings", path: `${p}/settings` },
     { name: "47-history", path: `${p}/history`, wide: true },
     { name: "48-history-reviews", path: `${p}/history?kind=reviews` },
+    { name: "49-epic-learnings", path: `${p}/epics/${ids.learningsEpic}`, graph: true },
   ];
 }

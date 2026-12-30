@@ -1,7 +1,7 @@
 import { api, get, post } from "./api";
 
 /** A project with one goal, one epic and one task with the given settings. */
-export async function seedTask(name: string, task: object = {}) {
+export async function seedTask(name: string, task: object = {}, settings: object = {}) {
   const project = await post("/api/v1/projects", {
     name,
     // Memory off: these seeded hierarchies are not about the memory task.
@@ -11,6 +11,7 @@ export async function seedTask(name: string, task: object = {}) {
       plan_review: "human",
       work_review: "human",
       memory: false,
+      ...settings,
     },
   });
   const goal = await post(`/api/v1/projects/${project.id}/goals`, { title: `${name} goal` });
@@ -25,6 +26,28 @@ export async function seedTask(name: string, task: object = {}) {
     ...task,
   });
   return { projectId: project.id as string, epicId: epic.id as string, task: created };
+}
+
+/** Writes the project's memory document and a second revision, so the panel shows a diff. */
+export async function seedMemory(projectId: string) {
+  const memory = await post(`/api/v1/projects/${projectId}/documents`, {
+    owner_kind: "project",
+    owner_id: projectId,
+    kind: "memory",
+    title: "Project memory",
+    body: "## Decisions\n\n- Card numbers never leave the vault service.\n",
+    links: [],
+  });
+  await api(
+    "POST",
+    `/api/v1/projects/${projectId}/documents/${memory.id}/revisions`,
+    {
+      body: "## Decisions\n\n- Card numbers never leave the vault service.\n\n## Conventions\n\n- Every money movement is idempotent.\n",
+      links: [],
+    },
+    { ifMatch: memory.revision },
+  );
+  return memory;
 }
 
 export async function createAgent(label: string) {

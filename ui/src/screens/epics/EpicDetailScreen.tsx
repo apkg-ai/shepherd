@@ -15,13 +15,15 @@ import { PageHeader } from "../../components/PageHeader";
 import { PhaseBadge } from "../../components/PhaseBadge";
 import { ProgressCounts } from "../../components/ProgressCounts";
 import { StatusBadge } from "../../components/StatusBadge";
+import badgeStyles from "../../components/StatusBadge.module.css";
 import { STATUS_FILTERS } from "../../components/StatusFilter";
 import { EmptyState, ErrorState, LoadingState } from "../../components/states";
 import { DocumentsSection } from "../documents/DocumentsSection";
 import { Timeline } from "../history/Timeline";
-import { cursorPaging, loadedItems } from "../../lib/paging";
+import { cursorPaging, loadedItems, useAllTaskTypesIncludingArchived } from "../../lib/paging";
 import { isClosed } from "../../lib/status";
 import { useSearchParam } from "../../lib/useSearchParam";
+import { EpicLearnings } from "./EpicLearnings";
 import styles from "./EpicDetailScreen.module.css";
 
 // Lazy so the React Flow + dagre stack loads only when a graph actually renders.
@@ -40,6 +42,10 @@ export function EpicDetailScreen() {
   const tasks = useListTasksInfinite(projectId!, { epic_id: epicId! }, { query: cursorPaging });
   // The graph includes archived tasks, which the default list omits.
   const graphQuery = useGetEpicGraph(projectId!, epicId!);
+  const taskTypes = useAllTaskTypesIncludingArchived(projectId!);
+  const runsLast = new Set(
+    (taskTypes.data ?? []).filter((type) => type.runs_last).map((type) => type.key),
+  );
   const [filter, setFilter] = useSearchParam("status", STATUS_FILTERS, "active");
 
   if (project.isLoadingError) {
@@ -123,6 +129,9 @@ export function EpicDetailScreen() {
                       <>
                         <StatusBadge status={task.status} />
                         <PhaseBadge phase={task.phase} />
+                        {runsLast.has(task.type_key) ? (
+                          <span className={badgeStyles.badge}>{t("task.type.runsLast")}</span>
+                        ) : null}
                       </>
                     }
                     meta={task.type_key}
@@ -133,6 +142,13 @@ export function EpicDetailScreen() {
           />
         </Suspense>
       )}
+
+      <EpicLearnings
+        projectId={projectId!}
+        epicId={epicId!}
+        memory={project.data.settings.memory}
+        taskTitles={new Map(loadedItems(tasks.data).map((task) => [task.id, task.title]))}
+      />
 
       <DocumentsSection
         projectId={projectId!}

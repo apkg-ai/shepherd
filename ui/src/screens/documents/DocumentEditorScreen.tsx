@@ -31,7 +31,12 @@ function CreateDocument() {
     ownerKindParam && OWNER_KINDS.includes(ownerKindParam) ? ownerKindParam : undefined;
   const ownerId = searchParams.get("owner_id") ?? undefined;
   const kindParam = searchParams.get("kind") as DocumentKind | null;
-  const kind = kindParam && DOCUMENT_KINDS.includes(kindParam) ? kindParam : undefined;
+  // Memory is offered only on the project-owned path that pins it; other owners keep the fallback.
+  const kind =
+    kindParam &&
+    (DOCUMENT_KINDS.includes(kindParam) || (kindParam === "memory" && ownerKind === "project"))
+      ? kindParam
+      : undefined;
 
   const project = useGetProject(projectId!);
   const owner = useDocumentOwner(projectId!, ownerKind, ownerId);
