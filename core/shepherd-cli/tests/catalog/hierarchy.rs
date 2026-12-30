@@ -27,7 +27,7 @@ pub async fn sweep(w: &World, agent: &Path) -> Seed {
         "planning_required": true,
         "plan_review": "human",
         "work_review": "human",
-        "memory": true,
+        "memory": false,
     });
     let body = w.body(&json!({ "name": "Sweep", "settings": settings }));
     let project = w

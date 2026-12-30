@@ -93,6 +93,10 @@ async fn create_project(s: &Setup, name: &str) -> Project {
             ctx(&s.owner, s.clock.now(), None),
             ProjectCreate {
                 name: name.to_string(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )
@@ -365,7 +369,7 @@ async fn agent_cannot_lower_inherited_requirements() {
         planning_required: true,
         plan_review: ReviewPolicy::Human,
         work_review: ReviewPolicy::Human,
-        memory: true,
+        memory: false,
     };
     let project = create_project_with_settings(&s, "P", strict_settings).await;
     let goal = create_goal(&s, project.id, "G").await;
@@ -3150,6 +3154,7 @@ async fn type_key_none_does_not_collide_with_the_absent_filter_token() {
                 key: "none".to_string(),
                 label: "None".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await

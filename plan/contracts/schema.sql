@@ -91,7 +91,7 @@ CREATE TABLE task_types (
   key TEXT NOT NULL,
   label TEXT NOT NULL,
   archived INTEGER NOT NULL CHECK (archived IN (0,1)),
-  builtin INTEGER NOT NULL CHECK (builtin IN (0,1)), requires_pull_request INTEGER NOT NULL DEFAULT 0 CHECK (requires_pull_request IN (0,1)),
+  builtin INTEGER NOT NULL CHECK (builtin IN (0,1)), requires_pull_request INTEGER NOT NULL DEFAULT 0 CHECK (requires_pull_request IN (0,1)), runs_last INTEGER NOT NULL DEFAULT 0 CHECK (runs_last IN (0,1)),
   UNIQUE(id,project_id),
   UNIQUE(project_id,key)
 ) STRICT;
@@ -148,10 +148,11 @@ CREATE TABLE documents (
   project_id TEXT NOT NULL REFERENCES projects(id) DEFERRABLE INITIALLY DEFERRED,
   owner_kind TEXT NOT NULL CHECK (owner_kind IN ('project','epic','task')),
   owner_id TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('brief','plan','finding','handoff','note','decision')),
+  kind TEXT NOT NULL CHECK (kind IN ('brief','plan','finding','handoff','note','decision','memory')),
   title TEXT NOT NULL,
   latest_revision_id TEXT NOT NULL REFERENCES document_revisions(id) DEFERRABLE INITIALLY DEFERRED,
-  UNIQUE(id,project_id)
+  UNIQUE(id,project_id),
+  CHECK (kind <> 'memory' OR (owner_kind = 'project' AND owner_id = project_id))
 ) STRICT;
 
 CREATE TABLE document_revisions (
@@ -323,6 +324,8 @@ CREATE INDEX sessions_task ON sessions(task_id,ended_at,id);
 CREATE INDEX documents_owner ON documents(project_id,owner_kind,owner_id,created_at,id);
 
 CREATE INDEX documents_project_page ON documents(project_id,created_at,id);
+
+CREATE UNIQUE INDEX documents_one_memory ON documents(project_id) WHERE kind = 'memory';
 
 CREATE INDEX submissions_queue ON submissions(status,policy,kind,created_at,id);
 

@@ -22,7 +22,8 @@ async function seedOne(owner: Api): Promise<string> {
     planning_required: false,
     plan_review: "agent",
     work_review: "agent",
-    memory: true,
+    // Memory off: the plan/13 envelope is exactly 2,000 tasks per project.
+    memory: false,
   };
   const project = await owner.ok("POST", "/api/v1/projects", {
     body: { name: "Performance", settings },

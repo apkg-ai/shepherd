@@ -96,15 +96,17 @@ pub struct TaskType {
     pub archived: bool,
     pub builtin: bool,
     pub requires_pull_request: bool,
+    pub runs_last: bool,
 }
 
-pub const BUILTIN_TASK_TYPES: [(&str, &str); 6] = [
-    ("code", "Code"),
-    ("research", "Research"),
-    ("design", "Design"),
-    ("documentation", "Documentation"),
-    ("test", "Test"),
-    ("other", "Other"),
+pub const BUILTIN_TASK_TYPES: [(&str, &str, bool); 7] = [
+    ("code", "Code", false),
+    ("research", "Research", false),
+    ("design", "Design", false),
+    ("documentation", "Documentation", false),
+    ("test", "Test", false),
+    ("other", "Other", false),
+    ("memory", "Memory", true),
 ];
 
 #[derive(Debug, Clone, Default)]
@@ -127,6 +129,7 @@ pub struct TaskTypeCreate {
     pub key: String,
     pub label: String,
     pub requires_pull_request: Option<bool>,
+    pub runs_last: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -135,6 +138,7 @@ pub struct TaskTypePatch {
     // Contract TaskTypePatch field; archive is one-way, so only Some(true) is valid.
     pub archived: Option<bool>,
     pub requires_pull_request: Option<bool>,
+    pub runs_last: Option<bool>,
 }
 
 // Contract pattern ^[a-z][a-z0-9_]{0,39}$; keys are immutable once created.

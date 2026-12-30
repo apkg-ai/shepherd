@@ -538,6 +538,7 @@ async fn archived_type_cannot_be_assigned_but_existing_task_renders_label() {
                 key: "ops".to_string(),
                 label: "Operations".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await

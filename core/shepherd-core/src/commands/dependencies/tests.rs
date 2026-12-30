@@ -67,6 +67,10 @@ async fn project(f: &Fixture) -> Project {
             ctx(&f.owner, &f.clock, None),
             ProjectCreate {
                 name: "P".to_string(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )
@@ -342,6 +346,10 @@ async fn missing_or_foreign_endpoints_are_not_found() {
             ctx(&f.owner, &f.clock, None),
             ProjectCreate {
                 name: "Other".to_string(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )

@@ -5,7 +5,7 @@ use crate::commands::CommandContext;
 use crate::model::Clock;
 use crate::model::{
     ActorId, ActorKind, CommandId, DependencyCreate, EpicCreate, GoalCreate, ProjectCreate,
-    TaskCreate, TestClock,
+    ProjectSettings, TaskCreate, TestClock,
 };
 use crate::storage::open;
 use crate::storage::rows::{format_ts as ts_text, insert_actor};
@@ -44,6 +44,10 @@ async fn fixture() -> Fixture {
             ctx(&owner, &clock),
             ProjectCreate {
                 name: "P".to_string(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )

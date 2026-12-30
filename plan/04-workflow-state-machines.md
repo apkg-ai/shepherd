@@ -18,13 +18,17 @@ unclaimed = no active unexpired claim (expiry compared to transaction's now)
 deps_done = every task prerequisite done AND every epic prerequisite done
 plan_ok = !planning_required OR (selected plan exists AND
           accepted plan submission references that revision)
+runs_last_ok = type not runs-last OR (epic has >=1 other required task AND
+               every such task done; required = non-waived, type not runs-last)
 can_plan = base AND accepted AND unblocked AND unclaimed AND phase=planning
 can_execute = base AND accepted AND unblocked AND unclaimed AND
-              phase=execution AND deps_done AND plan_ok
+              phase=execution AND deps_done AND plan_ok AND runs_last_ok
 can_review = base AND accepted AND unblocked AND unclaimed AND
              pending submission exists AND phase in {plan_review,work_review}
              AND caller matches policy AND caller != producer for agent review
 ```
+
+A runs-last task whose condition fails emits the `runs_last` reason (resource_id = the epic id, message "runs last: waits until the epic's other tasks are done") in any nonterminal phase, right after the task_prerequisite reasons; runs-last tasks never wait for each other, so two of them cannot deadlock, and an epic whose only task is its memory task never makes it eligible.
 
 can_review means eligibility to acquire the review phase, not eligibility to submit a decision after acquiring it. Once an agent holds the valid review claim, can_review=false but allowed_actions includes reviewSubmission for that claimant and pending submission. Human review has no claim and uses can_review directly. Renewal/release/report are likewise permitted to the current claimant even when acquisition eligibility is false.
 
@@ -38,7 +42,7 @@ Every row writes audit event(s) inside the same transaction. “Task changed” 
 
 | Trigger | Preconditions/actor | Result | Claims and reviews | Events / error |
 |---|---|---|---|---|
-| create task/epic | writer; valid owner and defaults | proposed or open | no claim | created resource `.changed`; 422 invalid input |
+| create task/epic | writer; valid owner and defaults | proposed or open; createEpic also inserts the epic's memory task (open, execution, planning_required false, work_review human, plan_review from the project) when the project's memory setting is on and the memory type exists unarchived | no claim | created resource `.changed` (epic and memory task events in one transaction); 422 invalid input |
 | accept | owner; proposed; owner scope live | open; initial task phase retained | no claim; accepting epic does not bulk-accept tasks | changed + cascade; 409 wrong state |
 | claim plan | eligible worker; matching task revision | task active/planning | one plan claim | task.changed, claim.changed; 409 not_eligible |
 | plan report failed | claimant, valid lease | active/planning | release; failed immutable session; drafts retained | session.recorded, task.changed, claim.changed |
@@ -70,7 +74,7 @@ TTL default 300 seconds on claim, min 30, max 900. Use injectable UTC clock in c
 
 ## Structural edits and completion (FLOW-03)
 
-Creating a task under a done/cancelled/archived epic is 409 terminal. New task under an open/active epic is allowed even if siblings work; transaction ordering resolves the race with final completion: if epic completes first, creation fails; if creation wins, it becomes required. Do not auto-complete on initial empty epic creation. An explicitly blocked epic cannot complete even if children finished before its block. Unblocking re-evaluates children. Adding an epic dependency rejects when any task in its dependent epic has an active claim/pending submission; changing a task dependency checks that dependent task. Removing links follows the same guard. No backward propagation that reopens completed work.
+Creating a task under a done/cancelled/archived epic is 409 terminal. New task under an open/active epic is allowed even if siblings work; transaction ordering resolves the race with final completion: if epic completes first, creation fails; if creation wins, it becomes required. Do not auto-complete on initial empty epic creation. An explicitly blocked epic cannot complete even if children finished before its block. Unblocking re-evaluates children. Adding an epic dependency rejects when any task in its dependent epic has an active claim/pending submission; changing a task dependency checks that dependent task. Removing links follows the same guard. No backward propagation that reopens completed work. An epic holding a memory task completes only when that task is done too; a cancelled but unwaived memory task still blocks both completion rules, so the owner cancels and waives it to let the epic complete.
 
 ## Failure precedence
 

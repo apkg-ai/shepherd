@@ -40,7 +40,7 @@
     tags:
       - epics
     summary: Create epic
-    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    description: See plan workflow and command catalog for authoritative preconditions and effects. When the project's memory setting is on and its memory task type exists unarchived, the epic's memory task is created in the same transaction.
     x-role: writer
     parameters:
       - $ref: ../parameters.yaml#/ProjectId

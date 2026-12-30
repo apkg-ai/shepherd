@@ -111,6 +111,7 @@ pub(crate) fn document_kind(kind: core::DocumentKind) -> wire::DocumentKind {
         core::DocumentKind::Handoff => wire::DocumentKind::Handoff,
         core::DocumentKind::Note => wire::DocumentKind::Note,
         core::DocumentKind::Decision => wire::DocumentKind::Decision,
+        core::DocumentKind::Memory => wire::DocumentKind::Memory,
     }
 }
 
@@ -154,6 +155,7 @@ pub(crate) fn core_document_create(input: wire::DocumentCreate) -> core::Documen
             wire::DocumentCreateKind::Handoff => core::DocumentKind::Handoff,
             wire::DocumentCreateKind::Note => core::DocumentKind::Note,
             wire::DocumentCreateKind::Decision => core::DocumentKind::Decision,
+            wire::DocumentCreateKind::Memory => core::DocumentKind::Memory,
         },
         title: input.title,
         body: input.body,

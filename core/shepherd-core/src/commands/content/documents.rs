@@ -22,6 +22,26 @@ impl Store {
                 owner.ensure_unarchived()?;
                 owner.ensure_kind_allowed(input.kind)?;
                 let title = validate_document_create(&input)?;
+                if input.kind == DocumentKind::Memory {
+                    if !matches!(input.owner, DocumentOwner::Project(_)) {
+                        return Err(DomainError::Validation {
+                            field: "kind",
+                            message: "a memory document belongs to the project".into(),
+                        });
+                    }
+                    // The unique index is the backstop for the one-per-project rule.
+                    let existing = sqlx::query(
+                        "SELECT 1 FROM documents WHERE project_id = ?1 AND kind = 'memory'",
+                    )
+                    .bind(project.to_string())
+                    .fetch_optional(&mut **tx)
+                    .await?;
+                    if existing.is_some() {
+                        return Err(DomainError::InvalidState(
+                            "the project already has a memory document".into(),
+                        ));
+                    }
+                }
 
                 let document_id = DocumentId::generate(now);
                 let revision_id = DocumentRevisionId::generate(now);

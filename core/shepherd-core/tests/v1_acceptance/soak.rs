@@ -204,7 +204,7 @@ async fn board(store: &Store, owner: &Actor, clock: &TestClock) -> ProjectId {
         planning_required: false,
         plan_review: ReviewPolicy::Agent,
         work_review: ReviewPolicy::Agent,
-        memory: true,
+        memory: false,
     };
     let input = ProjectCreate {
         name: "Soak".into(),

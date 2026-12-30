@@ -229,7 +229,7 @@ impl World {
             "planning_required": false,
             "plan_review": "human",
             "work_review": "human",
-            "memory": true,
+            "memory": false,
         });
         let body = self.body(&serde_json::json!({ "name": "P", "settings": settings }));
         let project = self

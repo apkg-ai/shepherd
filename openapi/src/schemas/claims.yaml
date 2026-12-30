@@ -274,6 +274,13 @@ ContextBundle:
       maxItems: 1
       description: Selected plan. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
       minItems: 0
+    memory:
+      type: array
+      items:
+        $ref: "#/components/schemas/DocumentRevision"
+      maxItems: 1
+      description: Memory. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. The latest revision of the project's memory document, empty when the memory setting is off or no memory exists; mandatory content like the selected plan, never cut by the budget and never listed in documents.
+      minItems: 0
     documents:
       type: array
       items:
@@ -343,6 +350,7 @@ ContextBundle:
     - goal
     - project
     - selected_plan
+    - memory
     - documents
     - submissions
     - reviews

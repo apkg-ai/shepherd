@@ -5,7 +5,17 @@ import { api, get, post } from "./helpers/api";
 import { agentSubmitsWork, createAgent } from "./helpers/seed";
 
 async function seedEpic(name: string, taskTitles: string[]) {
-  const project = await post("/api/v1/projects", { name });
+  const project = await post("/api/v1/projects", {
+    name,
+    // Memory off: the graph text below counts the seeded tasks exactly.
+    settings: {
+      proposal_gate: true,
+      planning_required: false,
+      plan_review: "human",
+      work_review: "human",
+      memory: false,
+    },
+  });
   const goal = await post(`/api/v1/projects/${project.id}/goals`, { title: `${name} goal` });
   const epic = await post(`/api/v1/projects/${project.id}/epics`, {
     goal_id: goal.id,

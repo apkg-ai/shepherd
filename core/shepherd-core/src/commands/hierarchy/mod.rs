@@ -20,6 +20,7 @@ use crate::workflow::{self, AffectedScope, policy};
 
 mod epics;
 mod goals;
+mod memory_task;
 mod projects;
 mod task_types;
 mod tasks;

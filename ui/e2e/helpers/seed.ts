@@ -2,7 +2,17 @@ import { api, get, post } from "./api";
 
 /** A project with one goal, one epic and one task with the given settings. */
 export async function seedTask(name: string, task: object = {}) {
-  const project = await post("/api/v1/projects", { name });
+  const project = await post("/api/v1/projects", {
+    name,
+    // Memory off: these seeded hierarchies are not about the memory task.
+    settings: {
+      proposal_gate: true,
+      planning_required: false,
+      plan_review: "human",
+      work_review: "human",
+      memory: false,
+    },
+  });
   const goal = await post(`/api/v1/projects/${project.id}/goals`, { title: `${name} goal` });
   const epic = await post(`/api/v1/projects/${project.id}/epics`, {
     goal_id: goal.id,

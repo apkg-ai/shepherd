@@ -770,6 +770,7 @@ async fn live_catalog_hierarchy_commands_round_trip() {
                 key: "docs".into(),
                 label: "Docs".into(),
                 requires_pull_request: None,
+                runs_last: None,
             },
             &keyed(),
         )

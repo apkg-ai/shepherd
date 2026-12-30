@@ -6,8 +6,8 @@ use shepherd_core::error::DomainError;
 use shepherd_core::model::{
     Actor, ActorId, ActorKind, ClaimGrant, ClaimInput, ClaimPhase, Clock, CommandId, Document,
     DocumentKind, Epic, EpicCreate, EpicId, GoalCreate, GoalId, Project, ProjectCreate, ProjectId,
-    ReportInput, Review, ReviewDecision, ReviewInput, ReviewPolicy, SelectPlanInput,
-    SessionOutcome, Task, TaskCreate, TaskId, TestClock,
+    ProjectSettings, ReportInput, Review, ReviewDecision, ReviewInput, ReviewPolicy,
+    SelectPlanInput, SessionOutcome, Task, TaskCreate, TaskId, TestClock,
 };
 use shepherd_core::storage::rows::insert_actor;
 use shepherd_core::storage::{Store, open, testing};
@@ -96,6 +96,10 @@ async fn create_project(s: &Setup, name: &str) -> Project {
             ctx(&s.owner, s.clock.now(), None),
             ProjectCreate {
                 name: name.to_string(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )

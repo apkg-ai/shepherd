@@ -20,6 +20,7 @@ impl Store {
                 let key = validate_type_key(&input.key)?;
                 let label = validate_type_label(&input.label)?;
                 let requires_pull_request = input.requires_pull_request.unwrap_or(false);
+                let runs_last = input.runs_last.unwrap_or(false);
                 // Domain error ahead of UNIQUE(project_id, key); the constraint is the backstop.
                 let duplicate =
                     sqlx::query("SELECT 1 FROM task_types WHERE project_id = ?1 AND key = ?2")
@@ -33,8 +34,8 @@ impl Store {
                 let id = TaskTypeId::generate(now);
                 sqlx::query(
                     "INSERT INTO task_types (id, revision, created_at, updated_at, project_id, \
-                     key, label, archived, builtin, requires_pull_request) \
-                     VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, 0, 0, ?7)",
+                     key, label, archived, builtin, requires_pull_request, runs_last) \
+                     VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, 0, 0, ?7, ?8)",
                 )
                 .bind(id.to_string())
                 .bind(Revision::INITIAL.value())
@@ -43,6 +44,7 @@ impl Store {
                 .bind(&key)
                 .bind(&label)
                 .bind(i64::from(requires_pull_request))
+                .bind(i64::from(runs_last))
                 .execute(&mut **tx)
                 .await?;
                 let events = append_events(
@@ -66,8 +68,9 @@ impl Store {
         .await
     }
 
-    // Keys are immutable; the patch covers label, archived and requires_pull_request
-    // (contract TaskTypePatch). task_types has no lifecycle columns, archived is a flag.
+    // Keys are immutable; the patch covers label, archived, requires_pull_request
+    // and runs_last (contract TaskTypePatch). task_types has no lifecycle
+    // columns, archived is a flag.
     pub async fn update_task_type(
         &self,
         ctx: CommandContext,
@@ -91,6 +94,7 @@ impl Store {
                 if patch.label.is_none()
                     && patch.archived.is_none()
                     && patch.requires_pull_request.is_none()
+                    && patch.runs_last.is_none()
                 {
                     return Err(DomainError::Validation {
                         field: "patch",
@@ -110,16 +114,18 @@ impl Store {
                 let requires_pull_request = patch
                     .requires_pull_request
                     .unwrap_or(current.requires_pull_request);
+                let runs_last = patch.runs_last.unwrap_or(current.runs_last);
                 let next = current.revision.next()?;
                 sqlx::query(
                     "UPDATE task_types SET revision = ?1, updated_at = ?2, label = ?3, \
-                     archived = ?4, requires_pull_request = ?5 WHERE id = ?6",
+                     archived = ?4, requires_pull_request = ?5, runs_last = ?6 WHERE id = ?7",
                 )
                 .bind(next.value())
                 .bind(format_ts(&now))
                 .bind(&label)
                 .bind(i64::from(patch.archived.unwrap_or(false)))
                 .bind(i64::from(requires_pull_request))
+                .bind(i64::from(runs_last))
                 .bind(task_type.to_string())
                 .execute(&mut **tx)
                 .await?;

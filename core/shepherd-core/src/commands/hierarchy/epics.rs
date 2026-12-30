@@ -49,15 +49,18 @@ impl Store {
                 .bind(status.as_str())
                 .execute(&mut **tx)
                 .await?;
-                let events = append_events(
+                let mut pending = vec![PendingEvent::epic(id, Revision::INITIAL, goal)];
+                memory_task::insert_memory_task(
                     tx,
-                    &project,
-                    &stamp,
-                    "createEpic",
-                    "",
-                    vec![PendingEvent::epic(id, Revision::INITIAL, goal)],
+                    project,
+                    id,
+                    &proj.settings,
+                    now,
+                    &now_text,
+                    &mut pending,
                 )
                 .await?;
+                let events = append_events(tx, &project, &stamp, "createEpic", "", pending).await?;
                 let epic = find_epic(tx, &project, &id)
                     .await?
                     .ok_or_else(|| missing_after_write("epic"))?;

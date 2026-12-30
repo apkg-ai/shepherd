@@ -54,7 +54,8 @@ Document:
         - handoff
         - note
         - decision
-      description: Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+        - memory
+      description: Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A memory document is project-owned and at most one exists per project.
     title:
       type: string
       maxLength: 200
@@ -159,7 +160,8 @@ DocumentCreate:
         - handoff
         - note
         - decision
-      description: Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md.
+        - memory
+      description: Kind. Exact semantics are specified in plan/03-domain-model.md and plan/04-workflow-state-machines.md. A memory document is project-owned and at most one exists per project.
     title:
       type: string
       maxLength: 200

@@ -122,6 +122,11 @@ pub(crate) fn context_bundle(bundle: ContextBundle) -> wire::ContextBundle {
             .into_iter()
             .map(content::document_revision)
             .collect(),
+        memory: bundle
+            .memory
+            .into_iter()
+            .map(content::document_revision)
+            .collect(),
         documents: bundle
             .documents
             .into_iter()

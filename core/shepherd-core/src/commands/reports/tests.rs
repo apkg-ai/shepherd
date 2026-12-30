@@ -4,8 +4,8 @@ use chrono::TimeDelta;
 
 use super::*;
 use crate::model::{
-    Actor, ActorKind, Clock, CommandId, EpicCreate, GoalCreate, ProjectCreate, Task, TaskCreate,
-    TaskStatus, TestClock,
+    Actor, ActorKind, Clock, CommandId, EpicCreate, GoalCreate, ProjectCreate, ProjectSettings,
+    Task, TaskCreate, TaskStatus, TestClock,
 };
 use crate::model::{DocumentKind, SelectPlanInput};
 use crate::storage::open;
@@ -60,6 +60,10 @@ async fn fixture(
             ctx(&owner, &clock, None),
             ProjectCreate {
                 name: "P".to_string(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )

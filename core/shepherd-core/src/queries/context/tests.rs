@@ -1159,3 +1159,240 @@ async fn measured_settings_name_every_contract_field() {
     declared.sort();
     assert_eq!(measured, declared);
 }
+
+async fn append_revision(f: &Fixture, document: &Document, expected: i64, body: &str) {
+    f.clock.advance(TimeDelta::milliseconds(2));
+    f.store
+        .create_document_revision(
+            ctx(&f.owner, &f.clock, Some(expected)),
+            f.project,
+            document.id,
+            crate::model::RevisionCreate {
+                body: body.into(),
+                links: Vec::new(),
+            },
+            "append-hash",
+        )
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn context_memory_holds_the_latest_revision_and_stays_out_of_documents() {
+    let f = fixture().await;
+    let memory = create_document(
+        &f,
+        DocumentOwner::Project(f.project),
+        DocumentKind::Memory,
+        "v1",
+    )
+    .await;
+    let note = create_document(
+        &f,
+        DocumentOwner::Project(f.project),
+        DocumentKind::Note,
+        "note",
+    )
+    .await;
+
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    assert_eq!(bundle.memory.len(), 1);
+    assert_eq!(bundle.memory[0].body, "v1");
+    let listed: Vec<Uuid> = bundle
+        .documents
+        .iter()
+        .map(|revision| revision.document_id.as_uuid())
+        .collect();
+    assert!(listed.contains(&note.id.as_uuid()));
+    assert!(
+        !listed.contains(&memory.id.as_uuid()),
+        "the memory document is never listed in documents"
+    );
+
+    // A second revision replaces the memory content.
+    append_revision(&f, &memory, 1, "v2").await;
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    assert_eq!(bundle.memory.len(), 1);
+    assert_eq!(bundle.memory[0].number, 2);
+    assert_eq!(bundle.memory[0].body, "v2");
+    assert!(
+        bundle
+            .documents
+            .iter()
+            .all(|revision| revision.document_id != memory.id)
+    );
+}
+
+#[tokio::test]
+async fn context_memory_off_empties_the_section() {
+    let f = fixture().await;
+    let memory = create_document(
+        &f,
+        DocumentOwner::Project(f.project),
+        DocumentKind::Memory,
+        "v1",
+    )
+    .await;
+    // Turn the setting off; the document stays but the section empties.
+    f.clock.advance(TimeDelta::milliseconds(2));
+    f.store
+        .update_project(
+            ctx(&f.owner, &f.clock, Some(1)),
+            f.project,
+            crate::model::ProjectPatch {
+                settings: Some(crate::model::ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    assert!(bundle.memory.is_empty());
+    assert!(
+        bundle
+            .documents
+            .iter()
+            .all(|revision| revision.document_id != memory.id)
+    );
+}
+
+#[tokio::test]
+async fn context_memory_survives_the_budget_cut_of_newer_documents() {
+    let f = fixture().await;
+    let memory = create_document(
+        &f,
+        DocumentOwner::Project(f.project),
+        DocumentKind::Memory,
+        "m",
+    )
+    .await;
+    for _ in 0..5 {
+        create_document(
+            &f,
+            DocumentOwner::Epic(f.epic),
+            DocumentKind::Note,
+            &"x".repeat(60_000),
+        )
+        .await;
+    }
+    let bundle = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap();
+    assert!(bundle.truncated);
+    assert_eq!(bundle.memory.len(), 1);
+    assert_eq!(bundle.memory[0].document_id, memory.id);
+    assert!(
+        bundle
+            .documents
+            .iter()
+            .all(|revision| revision.document_id != memory.id)
+    );
+}
+
+#[tokio::test]
+async fn context_oversized_mandatory_names_the_larger_revision() {
+    // A huge memory over a small selected plan names the memory revision.
+    let f = fixture().await;
+    let plan = create_document(&f, DocumentOwner::Task(f.task), DocumentKind::Plan, "p").await;
+    f.clock.advance(TimeDelta::milliseconds(2));
+    f.store
+        .select_task_plan(
+            ctx(&f.owner, &f.clock, Some(1)),
+            f.project,
+            f.task,
+            SelectPlanInput {
+                document_revision_id: plan.latest_revision_id.as_uuid(),
+            },
+        )
+        .await
+        .unwrap();
+    let memory = create_document(
+        &f,
+        DocumentOwner::Project(f.project),
+        DocumentKind::Memory,
+        &"\u{1F4A5}".repeat(65_536),
+    )
+    .await;
+    let err = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap_err();
+    match err {
+        DomainError::ContextTooLarge { continuation } => {
+            assert_eq!(
+                continuation,
+                format!(
+                    "/api/v1/projects/{}/document-revisions/{}",
+                    f.project,
+                    memory.latest_revision_id.as_uuid()
+                )
+            );
+        }
+        other => panic!("expected ContextTooLarge, got {other:?}"),
+    }
+
+    // A huge plan over a small memory still names the plan revision.
+    let f = fixture().await;
+    create_document(
+        &f,
+        DocumentOwner::Project(f.project),
+        DocumentKind::Memory,
+        "m",
+    )
+    .await;
+    let plan = create_document(
+        &f,
+        DocumentOwner::Task(f.task),
+        DocumentKind::Plan,
+        &"\u{1F4A5}".repeat(65_536),
+    )
+    .await;
+    f.clock.advance(TimeDelta::milliseconds(2));
+    f.store
+        .select_task_plan(
+            ctx(&f.owner, &f.clock, Some(1)),
+            f.project,
+            f.task,
+            SelectPlanInput {
+                document_revision_id: plan.latest_revision_id.as_uuid(),
+            },
+        )
+        .await
+        .unwrap();
+    let err = f
+        .store
+        .get_task_context(&f.project, &f.task, &f.owner)
+        .await
+        .unwrap_err();
+    match err {
+        DomainError::ContextTooLarge { continuation } => {
+            assert_eq!(
+                continuation,
+                format!(
+                    "/api/v1/projects/{}/document-revisions/{}",
+                    f.project,
+                    plan.latest_revision_id.as_uuid()
+                )
+            );
+        }
+        other => panic!("expected ContextTooLarge, got {other:?}"),
+    }
+}

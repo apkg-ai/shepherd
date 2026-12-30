@@ -90,3 +90,17 @@ Your plan, `finding` and `handoff` documents are what the reviewer and the next 
 - open issues and the next action
 
 Do not paste full transcripts, and never include credentials. If your plan or work is rejected, the task goes back to planning or execution. Read the reason with `shepherd api listSubmissionReviews`, claim the task again and submit a revision. Earlier submissions stay readable. When a context has `truncated: true`, read each path in `continuation_paths`: they are REST list endpoints, and longer lists continue with `next_cursor`. Reviews continue through the submissions list; read each submission's review with `shepherd api listSubmissionReviews`.
+
+## Running a memory task
+
+When the project's `memory` setting is on, every epic carries a memory task of the built-in `memory` type. It runs last: it becomes eligible only once the epic's other required tasks are done, and a cancelled task still blocks until the owner waives it. Until then `work list` does not offer it and `task get` shows the `runs_last` reason; an epic whose only task is its memory task never offers it at all.
+
+Its context holds what you need: `memory`, the current project memory (the latest revision of the project's memory document, empty when none exists yet), and `epic_learnings`, the accepted learnings of the epic's other tasks, with the learnings list endpoint named in `continuation_paths` when the budget cut them.
+
+Write a full rewrite of the memory, not a story of what happened — History keeps that. Cover the decisions and why they were made, the conventions future work follows, the pitfalls taken from rejected and failed attempts, and the open follow-ups, in at most 65,536 characters of Markdown.
+
+With no memory yet (`memory` is empty), create it with `shepherd api createDocument` using `owner_kind` `project`, `owner_id` the project id and `kind` `memory`. If that answers 409 `invalid_state`, another session created it first: find it with `shepherd api listDocuments --project-id P --kind memory` and append a revision instead. Otherwise append with `shepherd api createDocumentRevision`, sending `If-Match` set to the `number` of the revision your context carried — a document's revision always equals its latest revision number. On 412 `revision_conflict`, re-read the memory and rewrite on top of the newer revision.
+
+`links` are absolute http(s) URLs; cite the epic's learnings endpoint at the daemon's address, for example `http://127.0.0.1:7437/api/v1/projects/P/epics/E/learnings`.
+
+Report like any execution: cite a task-owned `handoff` revision that names the memory revision you wrote and what changed — the memory document itself is project-owned and cannot be the cited output. If the owner rejects the work, claim the task again and write a corrected revision on top.

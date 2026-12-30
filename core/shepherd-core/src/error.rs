@@ -35,7 +35,7 @@ pub enum DomainError {
     ScopeMismatch(String),
     #[error("graph exceeds contract bounds: {nodes} nodes, {dependencies} dependencies")]
     GraphTooLarge { nodes: i64, dependencies: i64 },
-    #[error("context exceeds the response budget; fetch the plan via {continuation}")]
+    #[error("context exceeds the response budget; fetch the oversized revision via {continuation}")]
     ContextTooLarge { continuation: String },
     #[error("invalid state transition: {0}")]
     InvalidState(String),
@@ -84,7 +84,7 @@ impl DomainError {
             DomainError::ScopeMismatch(_) => "scope_mismatch",
             // 422 per plan/05; plan/07's API-02 table omits it — recorded in the step handoff.
             DomainError::GraphTooLarge { .. } => "graph_too_large",
-            // 422 per plan/05 (mandatory fields + selected plan over budget).
+            // 422 per plan/05 (mandatory fields + selected plan or memory over budget).
             DomainError::ContextTooLarge { .. } => "context_too_large",
             DomainError::InvalidState(_) => "invalid_state",
             DomainError::LeaseInvalid => "lease_invalid",

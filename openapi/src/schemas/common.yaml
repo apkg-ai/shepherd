@@ -91,6 +91,7 @@ GateReason:
         - epic_block
         - epic_prerequisite
         - task_prerequisite
+        - runs_last
         - plan_required
         - plan_review_required
         - work_review_required

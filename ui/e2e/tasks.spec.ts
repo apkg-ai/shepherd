@@ -4,7 +4,17 @@ import { post } from "./helpers/api";
 
 /** A project with two epics, an extra task type and one task per epic. */
 async function seedTasks(name: string) {
-  const project = await post("/api/v1/projects", { name });
+  const project = await post("/api/v1/projects", {
+    name,
+    // Memory off: the table counts below expect one task per epic.
+    settings: {
+      proposal_gate: true,
+      planning_required: false,
+      plan_review: "human",
+      work_review: "human",
+      memory: false,
+    },
+  });
   const projectId = project.id as string;
   const goal = await post(`/api/v1/projects/${projectId}/goals`, { title: `${name} goal` });
   const epicA = await post(`/api/v1/projects/${projectId}/epics`, {

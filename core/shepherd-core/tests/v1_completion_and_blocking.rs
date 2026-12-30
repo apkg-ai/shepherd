@@ -7,7 +7,8 @@ use shepherd_core::error::DomainError;
 use shepherd_core::model::DependencyCreate;
 use shepherd_core::model::{
     Actor, ActorId, ActorKind, Clock, CommandId, Epic, EpicCreate, EpicId, Goal, GoalCreate,
-    GoalId, Project, ProjectCreate, ProjectId, Task, TaskCreate, TaskId, TestClock,
+    GoalId, Project, ProjectCreate, ProjectId, ProjectSettings, Task, TaskCreate, TaskId,
+    TestClock,
 };
 use shepherd_core::queries::{ListParams, WorkFilters, WorkPhase};
 use shepherd_core::storage::rows::{format_ts, insert_actor};
@@ -109,6 +110,10 @@ async fn create_project(s: &Setup, name: &str) -> Project {
             ctx(&s.owner, s.clock.now(), None),
             ProjectCreate {
                 name: name.to_string(),
+                settings: Some(ProjectSettings {
+                    memory: false,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )

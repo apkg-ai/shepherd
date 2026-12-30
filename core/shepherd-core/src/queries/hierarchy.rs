@@ -22,7 +22,7 @@ const PROJECT_COLUMNS: &str = "id, revision, created_at, updated_at, name, descr
 const GOAL_COLUMNS: &str = "id, revision, created_at, updated_at, project_id, title, \
      description, archived, archive_actor_id, archive_reason, archive_created_at";
 const TASK_TYPE_COLUMNS: &str = "id, revision, created_at, updated_at, project_id, key, label, \
-     archived, builtin, requires_pull_request";
+     archived, builtin, requires_pull_request, runs_last";
 
 pub(crate) const EPIC_COLUMNS: &str = "id, revision, created_at, updated_at, project_id, goal_id, \
      title, description, status, archived, \
@@ -98,6 +98,7 @@ pub(crate) fn task_type_from_row(row: &SqliteRow) -> Result<TaskType, DomainErro
             "task_types.requires_pull_request",
             row.try_get("requires_pull_request")?,
         )?,
+        runs_last: parse_flag("task_types.runs_last", row.try_get("runs_last")?)?,
     })
 }
 

@@ -38,3 +38,4 @@ TaskType:
   archived: false
   builtin: false
   requires_pull_request: false
+  runs_last: false

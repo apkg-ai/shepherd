@@ -117,7 +117,17 @@ test.describe("project overview needs attention", () => {
   });
 
   test("an expanded goal's epic nodes count tasks, not epics", async ({ page }) => {
-    const project = await post("/api/v1/projects", { name: "Attention Graph Units" });
+    const project = await post("/api/v1/projects", {
+      name: "Attention Graph Units",
+      // Memory off: the node text below counts one task.
+      settings: {
+        proposal_gate: true,
+        planning_required: false,
+        plan_review: "human",
+        work_review: "human",
+        memory: false,
+      },
+    });
     const projectId = project.id as string;
     const goal = await post(`/api/v1/projects/${projectId}/goals`, { title: "Graph Units goal" });
     const epic = await post(`/api/v1/projects/${projectId}/epics`, {

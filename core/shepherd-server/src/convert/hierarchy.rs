@@ -108,6 +108,7 @@ pub(crate) fn task_type(task_type: core::TaskType) -> wire::TaskType {
         archived: task_type.archived,
         builtin: task_type.builtin,
         requires_pull_request: task_type.requires_pull_request,
+        runs_last: task_type.runs_last,
     }
 }
 
@@ -199,6 +200,7 @@ fn gate_code(code: GateCode) -> wire::GateReasonCode {
         GateCode::EpicBlock => wire::GateReasonCode::EpicBlock,
         GateCode::EpicPrerequisite => wire::GateReasonCode::EpicPrerequisite,
         GateCode::TaskPrerequisite => wire::GateReasonCode::TaskPrerequisite,
+        GateCode::RunsLast => wire::GateReasonCode::RunsLast,
         GateCode::PlanRequired => wire::GateReasonCode::PlanRequired,
         GateCode::PlanReviewRequired => wire::GateReasonCode::PlanReviewRequired,
         GateCode::WorkReviewRequired => wire::GateReasonCode::WorkReviewRequired,
@@ -418,6 +420,7 @@ pub(crate) fn core_task_type_create(input: wire::TaskTypeCreate) -> core::TaskTy
         key: input.key,
         label: input.label,
         requires_pull_request: input.requires_pull_request,
+        runs_last: input.runs_last,
     }
 }
 
@@ -426,5 +429,6 @@ pub(crate) fn core_task_type_patch(input: wire::TaskTypePatch) -> core::TaskType
         label: input.label,
         archived: input.archived,
         requires_pull_request: input.requires_pull_request,
+        runs_last: input.runs_last,
     }
 }

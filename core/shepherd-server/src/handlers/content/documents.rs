@@ -52,6 +52,7 @@ impl DocumentsApi for AppState {
                 ListDocumentsKind::Handoff => DocumentKind::Handoff,
                 ListDocumentsKind::Note => DocumentKind::Note,
                 ListDocumentsKind::Decision => DocumentKind::Decision,
+                ListDocumentsKind::Memory => DocumentKind::Memory,
             }),
         };
         match store

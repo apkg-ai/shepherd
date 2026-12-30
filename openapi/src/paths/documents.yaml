@@ -41,7 +41,8 @@
             - handoff
             - note
             - decision
-        description: kind
+            - memory
+        description: kind; a memory document is project-owned and at most one exists per project
     responses:
       200:
         description: Successful operation.
@@ -56,7 +57,7 @@
     tags:
       - documents
     summary: Create document
-    description: See plan workflow and command catalog for authoritative preconditions and effects.
+    description: See plan workflow and command catalog for authoritative preconditions and effects. A memory document is project-owned and at most one exists per project; creating one owned by an epic or task is 422 validation_error on kind, and creating a second one in the project is 409 invalid_state.
     x-role: writer
     parameters:
       - $ref: ../parameters.yaml#/ProjectId

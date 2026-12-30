@@ -192,6 +192,7 @@ fn registry_and_dependency_records_survive_export_then_import() {
         archived: true,
         builtin: true,
         requires_pull_request: false,
+        runs_last: false,
     };
     let section = Some(Section::TaskTypes);
     let ImportRecord::TaskType(imported) = back(section, hierarchy::task_type(task_type.clone()))

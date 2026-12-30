@@ -319,6 +319,61 @@ async fn appends_bump_the_document_and_enforce_if_match() {
 }
 
 #[tokio::test]
+async fn memory_documents_are_project_owned_and_one_per_project() {
+    let f = fixture(false).await;
+    let memory = doc(&f, DocumentOwner::Project(f.project), DocumentKind::Memory).await;
+    assert_eq!(memory.kind, DocumentKind::Memory);
+    assert_eq!(memory.owner_kind, DocumentOwnerKind::Project);
+    assert_eq!(memory.owner_id, f.project.as_uuid());
+
+    // A second memory document in the project is invalid state.
+    let err = f
+        .store
+        .create_document(
+            ctx(&f.owner, &f.clock, None),
+            f.project,
+            input(DocumentOwner::Project(f.project), DocumentKind::Memory),
+            "h-second",
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(err, DomainError::InvalidState(_)));
+
+    // On an epic or a task the kind is refused.
+    for (owner, hash) in [
+        (DocumentOwner::Epic(f.epic), "h-epic"),
+        (DocumentOwner::Task(f.task.id), "h-task"),
+    ] {
+        let err = f
+            .store
+            .create_document(
+                ctx(&f.owner, &f.clock, None),
+                f.project,
+                input(owner, DocumentKind::Memory),
+                hash,
+            )
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, DomainError::Validation { field: "kind", .. }),
+            "{err:?}"
+        );
+    }
+
+    // Two rewrites based on the same revision: the first stores, the second conflicts.
+    let second = append(&f, &memory, Some(1), "v2").await.unwrap();
+    assert_eq!(second.number, 2);
+    let err = append(&f, &memory, Some(1), "stale").await.unwrap_err();
+    assert!(matches!(
+        err,
+        DomainError::RevisionConflict {
+            expected: 1,
+            actual: 2
+        }
+    ));
+}
+
+#[tokio::test]
 async fn terminal_owner_accepts_only_notes() {
     let f = fixture(false).await;
     let finding = doc(&f, DocumentOwner::Task(f.task.id), DocumentKind::Finding).await;

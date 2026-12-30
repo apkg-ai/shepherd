@@ -15,6 +15,7 @@ async fn task_type_commands_enforce_key_rules_and_revisions() {
                 key: "Bad".to_string(),
                 label: "Bad".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await
@@ -30,6 +31,7 @@ async fn task_type_commands_enforce_key_rules_and_revisions() {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await
@@ -47,6 +49,7 @@ async fn task_type_commands_enforce_key_rules_and_revisions() {
                     key: key.to_string(),
                     label: "Again".to_string(),
                     requires_pull_request: None,
+                    runs_last: None,
                 },
             )
             .await
@@ -128,6 +131,7 @@ async fn update_task_type_rejects_archive_reversal_and_validates_label() {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await
@@ -192,6 +196,7 @@ async fn create_task_type_rejects_agents() {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await
@@ -213,6 +218,7 @@ async fn create_task_type_stores_the_pull_request_flag() {
                 key: "ops".to_string(),
                 label: "Ops".to_string(),
                 requires_pull_request: None,
+                runs_last: None,
             },
         )
         .await
@@ -229,6 +235,7 @@ async fn create_task_type_stores_the_pull_request_flag() {
                 key: "ship".to_string(),
                 label: "Ship".to_string(),
                 requires_pull_request: Some(true),
+                runs_last: None,
             },
         )
         .await
@@ -318,4 +325,73 @@ async fn patching_the_flag_bumps_revision_and_other_patches_keep_it() {
         err,
         DomainError::Validation { field: "patch", .. }
     ));
+}
+
+#[tokio::test]
+async fn runs_last_round_trips_and_only_memory_built_in_runs_last() {
+    let f = fixture().await;
+    let p = project(&f, "P").await;
+
+    // A new project has seven built-ins; only memory runs last.
+    let builtins: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT key, runs_last FROM task_types WHERE project_id = ?1 AND builtin = 1 ORDER BY key",
+    )
+    .bind(p.id.to_string())
+    .fetch_all(f.store.pool())
+    .await
+    .unwrap();
+    assert_eq!(builtins.len(), 7);
+    let running: Vec<&str> = builtins
+        .iter()
+        .filter(|(_, runs_last)| *runs_last == 1)
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert_eq!(running, ["memory"]);
+
+    // Create with runs_last and read it back through the list.
+    let created = f
+        .store
+        .create_task_type(
+            ctx(&f.owner, &f.clock, None),
+            p.id,
+            TaskTypeCreate {
+                key: "wrap".to_string(),
+                label: "Wrap".to_string(),
+                requires_pull_request: None,
+                runs_last: Some(true),
+            },
+        )
+        .await
+        .unwrap()
+        .value;
+    assert!(created.runs_last);
+    let page = f
+        .store
+        .list_task_types(&p.id, &crate::queries::ListParams::default())
+        .await
+        .unwrap();
+    let listed = page
+        .items
+        .iter()
+        .find(|t| t.id == created.id)
+        .expect("the created type is listed");
+    assert!(listed.runs_last);
+
+    // A patch carrying only runs_last passes the guard and bumps the revision.
+    let patched = f
+        .store
+        .update_task_type(
+            ctx(&f.owner, &f.clock, Some(1)),
+            p.id,
+            created.id,
+            TaskTypePatch {
+                runs_last: Some(false),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .value;
+    assert!(!patched.runs_last);
+    assert_eq!(patched.revision.value(), 2);
 }
