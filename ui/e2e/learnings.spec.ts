@@ -17,6 +17,10 @@ test("reported learnings show on the submission, the epic and the task sessions"
   const learnings = "Keep retries idempotent and verify signatures before trusting payloads.";
 
   await login(page);
+  // Load the epic's learnings while empty, so the end checks a cached list refreshes.
+  await page.goto(`/#/projects/${projectId}/epics/${epicId}`);
+  const epicLearnings = page.getByRole("region", { name: "Epic learnings" });
+  await expect(epicLearnings.getByText(/No accepted learnings yet/)).toBeVisible();
   await page.goto(`/#/projects/${projectId}/tasks/${task.id}`);
 
   // Claim execution and follow "Write a finding" out of the report dialog.
@@ -63,9 +67,9 @@ test("reported learnings show on the submission, the epic and the task sessions"
   await expect(approve).toBeHidden();
   await expect(page.getByText("This submission was accepted. It is read-only.")).toBeVisible();
 
-  // The accepted learnings appear on the epic page and in the task's sessions.
-  await page.goto(`/#/projects/${projectId}/epics/${epicId}`);
-  const epicLearnings = page.getByRole("region", { name: "Epic learnings" });
+  // In-app navigation keeps the cache: the epic's learnings must refresh without a reload.
+  await page.getByRole("main").getByRole("link", { name: taskTitle, exact: true }).click();
+  await breadcrumb(page).getByRole("link", { name: "Learnings Flow epic", exact: true }).click();
   await expect(epicLearnings.getByText(learnings)).toBeVisible();
   await expect(epicLearnings.getByRole("link", { name: taskTitle })).toHaveAttribute(
     "href",
