@@ -44,6 +44,7 @@ Every PR runs the full pipeline (`.github/workflows/`):
 
 | Gate | What it checks |
 |---|---|
+| Commits | Every commit in the PR against the commit-sentinel `hardened` preset (`commit-sentinel.config.json`) |
 | Core | `cargo fmt`, Clippy `-D warnings`, tests with llvm-cov |
 | Contract | Live responses validated against the served OpenAPI spec; `scripts/check-v1-contracts.sh` checks the contract examples, generator, operation freeze and `plan/validate.py` (handbook links, step DAG, every step complete) |
 | UI | oxlint + oxfmt, `tsc -b`, Vitest with coverage, Vite build |

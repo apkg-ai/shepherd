@@ -49,4 +49,5 @@ Working conventions for AI coding agents in this repository. These encode review
 ## Process
 
 - Commit after each verified task; imperative commit messages.
+- Commits must pass the `Commit Sentinel` gate: a lowercase `type(scope): subject` of at most 72 characters, a body, a `Refs: #N` footer, `git commit -s` and a signature. No AI credit other than `Assisted-by`, and at most 5 commits per PR.
 - Never push without being asked.
